@@ -1,0 +1,23 @@
+{
+  "bundle_name": "Formula GT Bahrain GP 2023",
+  "created_at_utc": "2026-12-11T16:02:42.103585+00:00",
+  "source_database": "formula_gt_bahrain_2023.sqlite",
+  "scope": "2023 Bahrain Grand Prix, Round 1 only",
+  "table_counts": {
+    "seasons": 1,
+    "circuits": 1,
+    "drivers": 20,
+    "constructors": 10,
+    "races": 1,
+    "sessions": 2,
+    "race_results": 20,
+    "qualifying_results": 20,
+    "pit_stops": 50
+  },
+  "verification_policy": "Rows retain source_status; PARTIALLY_VERIFIED is not equivalent to independently VERIFIED.",
+  "notes": [
+    "Missing values are represented as JSON null, not zero.",
+    "Pit-stop duration is pit_lane_duration_ms; stationary_duration_ms is null because source data do not establish stationary tyre-change time.",
+    "This JSON runtime path needs no SQLite plugin."
+  ]
+}

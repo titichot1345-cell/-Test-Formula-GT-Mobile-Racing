@@ -1,0 +1,26 @@
+[
+  {
+    "session_id": "openf1-7953",
+    "race_id": 202301,
+    "session_name": "Race",
+    "session_type": "Race",
+    "session_number": null,
+    "scheduled_start_utc": "2023-03-05T15:00:00+00:00",
+    "actual_start_utc": "2023-03-05T15:00:00+00:00",
+    "actual_end_utc": "2023-03-05T17:00:00+00:00",
+    "session_status": "COMPLETED",
+    "source_status": "PARTIALLY_VERIFIED"
+  },
+  {
+    "session_id": "jolpica-2023-1-qualifying",
+    "race_id": 202301,
+    "session_name": "Qualifying",
+    "session_type": "Qualifying",
+    "session_number": null,
+    "scheduled_start_utc": null,
+    "actual_start_utc": null,
+    "actual_end_utc": null,
+    "session_status": "COMPLETED",
+    "source_status": "UNVERIFIED"
+  }
+]
