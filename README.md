@@ -38,3 +38,8 @@ The current game has no opponent-car simulation, so AI strategy is a reusable mo
 - Current archive coverage is one event only. Race, qualifying and pit-stop data are marked PARTIALLY_VERIFIED because the completed audit checked consistency against source API responses rather than complete independent official verification.
 - Smoke test command: `godot --headless --path . --script res://tests/historical_data_smoke_test.gd`.
 - This environment does not have the Godot executable, so this smoke test must still be run in Godot 4 on the project device before calling the integration runtime-tested.
+
+## Android export note for JSON data
+- The historical archive uses `FileAccess.get_file_as_string()` to read plain JSON files.
+- Before exporting an APK, make sure the Android export preset includes these non-resource files. Use an export mode that includes all project files or add `*.json` to the non-resource export filter.
+- The Godot editor can read these files during development even when an export preset would omit them. Confirm the files are present in the exported package before treating an APK build as data-tested.
