@@ -47,7 +47,12 @@ func update_driver(id: String, progress: float, speed_mps: float, compound: Stri
 	_recalculate_positions()
 func advance_time(delta: float) -> void:
 	if state in ["RACING","SAFETY CAR","VIRTUAL SAFETY CAR"]: elapsed+=delta
-	if not entries.is_empty() and finish_order.size()>=entries.size(): _set_state("FINISHED")
+	if not entries.is_empty() and finish_order.size() + _retired_count() >= entries.size(): _set_state("FINISHED")
+func _retired_count() -> int:
+	var count:=0
+	for id in entries:
+		if bool(entries[id].retired): count+=1
+	return count
 func retire_driver(id: String) -> void:
 	if not entries.has(id): return
 	var e: Dictionary=entries[id]
