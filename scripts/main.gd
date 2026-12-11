@@ -52,11 +52,22 @@ func _ready() -> void:
 	weather_manager = WeatherManager.new()
 	pit_manager = PitStopManager.new()
 	tyre_manager.set_compound("C3")
+	_load_default_circuit_profile()
 	_build_environment()
 	_build_track()
 	_build_car()
 	_build_camera()
 	_build_hud()
+
+func _load_default_circuit_profile() -> void:
+	var path := "res://data/circuits/circuit_tyre_profiles.json"
+	if not FileAccess.file_exists(path):
+		return
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if parsed is Dictionary and parsed.has("circuits"):
+		var profiles: Dictionary = parsed["circuits"]
+		if profiles.has("Bahrain"):
+			tyre_manager.set_circuit_profile(profiles["Bahrain"])
 
 func _build_environment() -> void:
 	var env_node := WorldEnvironment.new()
