@@ -1,0 +1,47 @@
+# Formula GT Mobile Racing — QA and Tool Usage Log
+
+Updated: 2026-12-11
+
+## Current verified environment
+- GitHub repository: titichot1345-cell/-Test-Formula-GT-Mobile-Racing
+- Default branch: main; repository is private.
+- Deepnote project: Formula GT — F1 Historical Data
+- Deepnote project has one notebook and no attached integrations.
+- Deepnote machine: CPU Basic, 2 vCPU / 5 GiB RAM; currently running.
+- Deepnote machine availability check: Basic is available. CPU Plus, CPU Performance, CPU High memory, GPU T4 and GPU L4 are unavailable; Deepnote reports that free monthly machine quota may be exhausted or paid machines are unavailable.
+- No new machine was started and no billing setting was changed.
+- Existing Deepnote exports include a Bahrain 2023 SQLite database, audit CSV/JSON and a Godot import ZIP.
+- The historical-data notebook is not scheduled. Its latest recorded run is 2026-12-11 15:45:49 UTC.
+- No external data integrations are attached to the Deepnote project.
+
+## Game repository inspection
+- README documents tyre simulation, telemetry/LIVE dashboard and an initial RaceManager/AI integration.
+- Smoke-test scripts exist:
+  - godot --headless --path . --script res://tests/tyre_system_smoke_test.gd
+  - godot --headless --path . --script res://tests/race_manager_smoke_test.gd
+- The README explicitly says the race-manager smoke test has not been run in its environment.
+- The README contains an inconsistency: one section says opponent-car simulation is absent, while a later section describes three spawned AI cars. Reconcile this with the actual scenes/scripts and an in-engine test before treating AI racing as complete.
+- Godot runtime and physical Android validation are not confirmed by this inspection.
+- No GitHub Actions workflow was added or run; CI minutes/remaining quota were not verified.
+
+## Test status
+| Check | Status | Notes |
+|---|---|---|
+| GitHub repository access | PASS | Repository metadata and README retrieved |
+| Deepnote project inventory | PASS | Project, notebook, files and integrations inspected |
+| Free machine availability | PARTIAL | Basic available; larger machines unavailable |
+| Tyre smoke test | NOT RUN | Godot runtime not invoked |
+| RaceManager smoke test | NOT RUN | Godot runtime not invoked |
+| Android device test | NOT RUN | No device-side execution evidence |
+| CI workflow | NOT CONFIGURED | Avoided pending quota verification |
+
+## Known issues / next verification
+1. Reconcile the README's conflicting statements about AI opponents.
+2. Run both Godot smoke tests in Godot 4 and record the exact engine version and output.
+3. Inspect the previously reported Variant type-inference warning at the speed_factor calculation; confirm whether it still exists before editing.
+4. Validate the SQLite schema, row counts, foreign keys and audit status before expanding beyond Bahrain 2023.
+5. Verify Android touch controls, orientation, performance and GLB asset import on the actual target device.
+
+## Change log
+- 2026-12-11: Added this free-only tooling policy and initial QA inventory.
+- 2026-12-11: No paid services, subscriptions, credits, cloud machine changes or CI runs were initiated.
