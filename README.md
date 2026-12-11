@@ -12,3 +12,12 @@ Tyre and circuit parameters are gameplay estimates, not official Pirelli enginee
 
 ## Limitations
 The current game has no opponent-car simulation, so AI strategy is a reusable module and not yet attached to racing opponents. Weather changes the tyre simulation but rain visuals and wet-road rendering are not implemented. This is not a validated F1 vehicle model. Godot runtime and physical Android tests are still required.
+
+## Live timing and telemetry dashboard
+- Toggle the LIVE panel during a session; timing, onboard, sector, telemetry, delta, pit strategy and race-control views are available.
+- Timing and sector records are calculated from the player's actual in-game lap progression and timer.
+- Tyre telemetry reads the four live wheel states from TyreManager.
+- The current prototype is single-player: opponent gaps, AI positions and intervals are intentionally marked unavailable until opponent cars exist.
+- DRS, ERS, engine/brake temperature, pit window and remaining race distance are not simulated yet and are marked N/A rather than fabricated.
+- Race-control state is exposed through RaceControlManager; green is the initial session state. Yellow/red flags, penalties and pit closure require game events to call its API.
+- Mobile dashboard uses anchored panels and a LIVE toggle. Runtime layout and orientation still require testing on Android.

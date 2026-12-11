@@ -26,6 +26,10 @@ var telemetry_label: Label
 var tyre_manager: TyreManager
 var weather_manager: WeatherManager
 var pit_manager: PitStopManager
+var timing_manager: RaceTimingManager
+var race_control: RaceControlManager
+var dashboard: RaceDashboard
+var last_pit_duration := 0.0
 var tyre_compound := 2
 var tyre_wear := 0.0
 var tyre_temperature := 82.0
@@ -55,6 +59,11 @@ func _ready() -> void:
 	tyre_manager = TyreManager.new()
 	weather_manager = WeatherManager.new()
 	pit_manager = PitStopManager.new()
+	timing_manager = RaceTimingManager.new()
+	race_control = RaceControlManager.new()
+	dashboard = RaceDashboard.new()
+	dashboard.setup(self, timing_manager)
+	add_child(dashboard)
 	tyre_manager.set_compound("C3")
 	_load_default_circuit_profile()
 	_build_environment()
@@ -354,6 +363,8 @@ func _do_pit_stop() -> void:
 	speed = 0.0
 	var loss := pit_manager.service(tyre_manager, TYRE_NAMES[tyre_compound])
 	lap_time += loss
+	last_pit_duration = loss
+	timing_manager.add_pit_time(loss)
 	status_label.text = "PIT SERVICE COMPLETE +%.1fs" % loss
 	pit_message_time = 3.0
 
@@ -377,7 +388,6 @@ func _format_time(value: float) -> String:
 
 func _process(delta: float) -> void:
 	session_time += delta
-	lap_time += delta
 
 	var gas := throttle_pressed or Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W)
 	var brake := brake_pressed or Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S)
@@ -411,9 +421,9 @@ func _process(delta: float) -> void:
 
 	_update_gear()
 	var angle := atan2(car.global_position.z, car.global_position.x)
-	if previous_track_angle > 2.8 and angle < -2.8:
-		lap += 1
-		lap_time = 0.0
+	timing_manager.update(delta, angle)
+	lap = timing_manager.lap_number
+	lap_time = timing_manager.lap_time
 	previous_track_angle = angle
 
 	var target_camera := car.global_position + car.global_transform.basis * Vector3(0.0, 6.0, 10.0)
@@ -424,7 +434,7 @@ func _process(delta: float) -> void:
 	gear_label.text = "GEAR %d" % gear
 	rpm_label.text = "RPM %05d" % roundi(engine_rpm)
 	lap_label.text = "LAP %d" % lap
-	timer_label.text = _format_time(lap_time)
+	timer_label.text = timing_manager.format_time(lap_time)
 	if pit_message_time > 0.0:
 		pit_message_time = maxf(0.0, pit_message_time - delta)
 	else:
