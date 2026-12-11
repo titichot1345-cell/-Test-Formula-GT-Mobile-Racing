@@ -107,10 +107,11 @@ func _refresh() -> void:
 	var lines := ""
 	match active_screen:
 		"TIMING":
-			lines = "[b]POS  DRIVER     LAP   LAST LAP    BEST LAP[/b]\n"
-			lines += "[color=#ffffff]P1   YOU        %03d   %s   %s[/color]\n" % [timing.lap_number, last_lap, best_lap]
-			lines += "[color=#aaaaaa]GAP / INTERVAL: -- (NO AI OPPONENT DATA)[/color]\n"
-			lines += "TYRE: %s  AGE: %.1f min  STATUS: ON TRACK" % [compound, _tyre_age_minutes(tyres)]
+			lines = "[b]POS  DRIVER       TEAM          LAP  GAP    INT   LAST / BEST[/b]\\n"
+			for entry in game.race_manager.get_standings():
+				var tint := "#ffffff" if not bool(entry.retired) else "#ff5555"
+				lines += "[color=%s]P%d  %-11s %-12s %02d  %5.2fs %5.2fs %s / %s[/color]\\n" % [tint, int(entry.position), String(entry.name), String(entry.team), int(entry.lap) + 1, float(entry.gap), float(entry.interval), timing.format_time(float(entry.last_lap)), timing.format_time(float(entry.best_lap))]
+			lines += "RACE: %s  |  %d / %d LAPS" % [game.race_manager.state, timing.lap_number, game.race_manager.total_laps]
 		"ONBOARD":
 			lines = "[b]DRIVER ONBOARD[/b]\n"
 			lines += "[font_size=30][b]%03d km/h[/b][/font_size]\n" % roundi(speed)

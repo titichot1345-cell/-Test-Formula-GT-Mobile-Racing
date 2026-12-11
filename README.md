@@ -21,3 +21,11 @@ The current game has no opponent-car simulation, so AI strategy is a reusable mo
 - DRS, ERS, engine/brake temperature, pit window and remaining race distance are not simulated yet and are marked N/A rather than fabricated.
 - Race-control state is exposed through RaceControlManager; green is the initial session state. Yellow/red flags, penalties and pit closure require game events to call its API.
 - Mobile dashboard uses anchored panels and a LIVE toggle. Runtime layout and orientation still require testing on Android.
+
+## Race manager and AI opponents (initial integration)
+- RaceManager tracks race state, configured lap count, registered drivers, lap completion, finish order, retirements and standings.
+- Three AI cars spawn with distinct target paces and follow the oval using the existing TyreManager and WeatherManager classes.
+- Timing Tower reads shared RaceManager standings. Gap and interval are estimated from track-progress distance and the speed of the car ahead.
+- AI profiles currently differ in target pace; overtaking, pit strategy, DRS and ERS are not implemented yet.
+- Smoke test: godot --headless --path . --script res://tests/race_manager_smoke_test.gd
+- The smoke test has not been run in this environment; Godot runtime validation is required.

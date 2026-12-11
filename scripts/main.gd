@@ -29,6 +29,9 @@ var pit_manager: PitStopManager
 var timing_manager: RaceTimingManager
 var race_control: RaceControlManager
 var dashboard: RaceDashboard
+var race_manager: RaceManager
+var ai_cars: Array[AIOpponent] = []
+var player_progress := 0.0
 var last_pit_duration := 0.0
 var tyre_compound := 2
 var tyre_wear := 0.0
@@ -61,6 +64,12 @@ func _ready() -> void:
 	pit_manager = PitStopManager.new()
 	timing_manager = RaceTimingManager.new()
 	race_control = RaceControlManager.new()
+	race_manager = RaceManager.new()
+	race_manager.configure(5)
+	race_manager.register_driver("PLAYER", "YOU", "FORMULA GT", 1, true)
+	race_manager.register_driver("AI_1", "A. NOVA", "BLUE ARROW", 2)
+	race_manager.register_driver("AI_2", "M. VEGA", "RED COMET", 3)
+	race_manager.register_driver("AI_3", "L. KAI", "SILVERLINE", 4)
 	dashboard = RaceDashboard.new()
 	dashboard.setup(self, timing_manager)
 	add_child(dashboard)
@@ -69,7 +78,9 @@ func _ready() -> void:
 	_build_environment()
 	_build_track()
 	_build_car()
+	_build_ai_grid()
 	_build_camera()
+	race_manager.start_race()
 	_build_hud()
 	_load_circuit_names()
 
@@ -267,6 +278,15 @@ func _build_car() -> void:
 			tyre.material_override = rubber
 			car.add_child(tyre)
 
+func _build_ai_grid() -> void:
+	var definitions := [["AI_1", "A. NOVA", "BLUE ARROW", "AMATEUR"], ["AI_2", "M. VEGA", "RED COMET", "PROFESSIONAL"], ["AI_3", "L. KAI", "SILVERLINE", "EXPERT"]]
+	for i in range(definitions.size()):
+		var d: Array = definitions[i]
+		var ai := AIOpponent.new()
+		ai.setup(String(d[0]), String(d[1]), String(d[2]), String(d[3]), -float(i + 1) * 5.5 / (TAU * TRACK_RADIUS), TyreManager.new(), weather_manager)
+		add_child(ai)
+		ai_cars.append(ai)
+
 func _build_camera() -> void:
 	camera = Camera3D.new()
 	camera.current = true
@@ -421,7 +441,13 @@ func _process(delta: float) -> void:
 
 	_update_gear()
 	var angle := atan2(car.global_position.z, car.global_position.x)
+	player_progress = fposmod(angle + PI / 2.0, TAU) / TAU
 	timing_manager.update(delta, angle)
+	race_manager.advance_time(delta)
+	race_manager.update_driver("PLAYER", float(timing_manager.lap_number - 1) + player_progress, speed, String(tyre_manager.selected_compound), tyre_manager.get_average_wear())
+	for ai in ai_cars:
+		ai.update_ai(delta, race_manager.state, player_progress)
+		race_manager.update_driver(ai.driver_id, ai.progress, ai.speed, String(ai.tyre_manager.selected_compound), ai.tyre_manager.get_average_wear())
 	lap = timing_manager.lap_number
 	lap_time = timing_manager.lap_time
 	previous_track_angle = angle
