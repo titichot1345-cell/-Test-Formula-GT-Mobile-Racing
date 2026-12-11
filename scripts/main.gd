@@ -20,6 +20,18 @@ var rpm_label: Label
 var lap_label: Label
 var timer_label: Label
 var status_label: Label
+var tyre_label: Label
+var tyre_temp_label: Label
+var tyre_compound := 0
+var tyre_wear := 0.0
+var tyre_temperature := 82.0
+var pit_message_time := 0.0
+
+const TYRE_NAMES := ["SOFT", "MEDIUM", "HARD", "INTERMEDIATE", "FULL WET"]
+const TYRE_COLOURS := [Color(0.9, 0.08, 0.08), Color(0.95, 0.75, 0.08), Color(0.95, 0.95, 0.95), Color(0.12, 0.72, 0.28), Color(0.08, 0.35, 0.9)]
+const TYRE_OPTIMAL_TEMP := [100.0, 95.0, 90.0, 82.0, 75.0]
+const TYRE_WEAR_RATE := [0.030, 0.020, 0.013, 0.022, 0.018]
+const TYRE_LIFE_GRIP := [0.48, 0.58, 0.68, 0.60, 0.62]
 
 var speed := 0.0
 var steering := 0.0
@@ -234,11 +246,15 @@ func _build_hud() -> void:
 	lap_label = _make_label(hud, "LAP 1", Vector2(24.0, 120.0), 18)
 	timer_label = _make_label(hud, "00:00.000", Vector2(24.0, 148.0), 18)
 	status_label = _make_label(hud, "TRACK", Vector2(24.0, 178.0), 18)
+	tyre_label = _make_label(hud, "TYRE SOFT  100%", Vector2(24.0, 208.0), 18)
+	tyre_temp_label = _make_label(hud, "TYRE TEMP 82 C", Vector2(24.0, 236.0), 18)
 
 	_add_touch_button(hud, "◀", Vector2(24.0, -112.0), Vector2(100.0, 82.0), "left")
 	_add_touch_button(hud, "▶", Vector2(136.0, -112.0), Vector2(100.0, 82.0), "right")
 	_add_touch_button(hud, "BRAKE", Vector2(-254.0, -112.0), Vector2(108.0, 82.0), "brake")
 	_add_touch_button(hud, "THROTTLE", Vector2(-136.0, -112.0), Vector2(120.0, 82.0), "gas")
+	_add_touch_button(hud, "CHANGE TYRE", Vector2(-260.0, -205.0), Vector2(126.0, 58.0), "tyre")
+	_add_touch_button(hud, "PIT STOP", Vector2(-126.0, -205.0), Vector2(126.0, 58.0), "pit")
 
 func _add_touch_button(parent: Control, caption: String, offset: Vector2, button_size: Vector2, action: String) -> void:
 	var button := Button.new()
@@ -264,6 +280,42 @@ func _set_control(action: String, pressed: bool) -> void:
 			brake_pressed = pressed
 		"gas":
 			throttle_pressed = pressed
+		"tyre":
+			if pressed:
+				_cycle_tyre()
+		"pit":
+			if pressed:
+				_do_pit_stop()
+
+func _cycle_tyre() -> void:
+	tyre_compound = (tyre_compound + 1) % TYRE_NAMES.size()
+	status_label.text = "SELECTED " + TYRE_NAMES[tyre_compound]
+
+func _do_pit_stop() -> void:
+	if speed > 1.5:
+		status_label.text = "SLOW DOWN TO PIT"
+		pit_message_time = 2.5
+		return
+	speed = 0.0
+	tyre_wear = 0.0
+	tyre_temperature = 75.0
+	lap_time += 20.0
+	status_label.text = "PIT SERVICE COMPLETE +20s"
+	pit_message_time = 3.0
+
+func _update_tyre(delta: float, gas: bool, brake: bool, grip: float) -> float:
+	var optimal: float = TYRE_OPTIMAL_TEMP[tyre_compound]
+	var heat := (speed * 0.018) + (absf(steering) * 9.0) + (4.0 if brake else 0.0) + (2.0 if gas else 0.0)
+	var cooling := (tyre_temperature - 24.0) * (0.012 if speed > 8.0 else 0.035)
+	tyre_temperature = clampf(tyre_temperature + (heat - cooling) * delta, 20.0, 150.0)
+	var wear_multiplier := 1.0 + maxf(0.0, tyre_temperature - optimal) * 0.018
+	if off_track:
+		wear_multiplier *= 1.7
+	tyre_wear = clampf(tyre_wear + TYRE_WEAR_RATE[tyre_compound] * wear_multiplier * delta, 0.0, 100.0)
+	var temp_window := 1.0 - absf(tyre_temperature - optimal) / 65.0
+	var temp_grip := clampf(temp_window, 0.55, 1.0)
+	var wear_grip := lerpf(1.0, TYRE_LIFE_GRIP[tyre_compound], tyre_wear / 100.0)
+	return grip * temp_grip * wear_grip
 
 func _update_gear() -> void:
 	var target_gear := clampi(int(speed / 11.0) + 1, 1, 8)
@@ -298,7 +350,8 @@ func _process(delta: float) -> void:
 	var brake_force := BRAKE_FORCE if brake else 0.0
 	var aero_drag := AERO_DRAG * speed * speed
 	var downforce := DOWNFORCE * speed * speed
-	var acceleration := (throttle_force - brake_force - aero_drag) * grip
+	var tyre_grip := _update_tyre(delta, gas, brake, grip)
+	var acceleration := (throttle_force - brake_force - aero_drag) * tyre_grip
 	speed = clampf(speed + acceleration * delta, 0.0, 94.0)
 
 	var steer_target := 0.0
@@ -309,7 +362,7 @@ func _process(delta: float) -> void:
 	steering = move_toward(steering, steer_target, 1.8 * delta)
 	var speed_factor := clampf(speed / 12.0, 0.0, 1.0)
 	var yaw_rate := (speed / WHEELBASE) * tan(steering) * (1.0 / (1.0 + downforce * 0.012))
-	car.rotate_y(-yaw_rate * delta * grip * speed_factor)
+	car.rotate_y(-yaw_rate * delta * tyre_grip * speed_factor)
 	car.translate(Vector3(0.0, 0.0, -speed * delta))
 
 	_update_gear()
@@ -328,4 +381,9 @@ func _process(delta: float) -> void:
 	rpm_label.text = "RPM %05d" % roundi(engine_rpm)
 	lap_label.text = "LAP %d" % lap
 	timer_label.text = _format_time(lap_time)
-	status_label.text = "OFF TRACK - LOW GRIP" if off_track else "TRACK - FULL GRIP"
+	if pit_message_time > 0.0:
+		pit_message_time = maxf(0.0, pit_message_time - delta)
+	else:
+		status_label.text = "OFF TRACK - LOW GRIP" if off_track else "TRACK - FULL GRIP"
+	tyre_label.text = "TYRE %s  %d%%" % [TYRE_NAMES[tyre_compound], roundi(100.0 - tyre_wear)]
+	tyre_temp_label.text = "TYRE TEMP %d C" % roundi(tyre_temperature)
