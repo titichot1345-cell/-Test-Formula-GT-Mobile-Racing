@@ -163,11 +163,11 @@ func _refresh() -> void:
 			lines += "PENALTIES  %d\n" % rc.penalties.size()
 			lines += "PIT LANE  %s" % ("CLOSED" if rc.pit_closed else "OPEN")
 		"ARCHIVE":
-			lines = "[b]F1 HISTORICAL ARCHIVE[/b]\\n"
-			lines += "[color=#ffd34d]STATIC EVENT DATA — NOT LIVE TIMING[/color]\\n"
-			var archive = game.historical_data
+			lines = "[b]F1 HISTORICAL ARCHIVE[/b]\n"
+			lines += "[color=#ffd34d]STATIC EVENT DATA — NOT LIVE TIMING[/color]\n"
+			var archive: Variant = game.historical_data
 			if archive == null or not archive.is_loaded():
-				lines += "[color=#ff7777]Historical JSON data could not be loaded.\\n"
+				lines += "[color=#ff7777]Historical JSON data could not be loaded.\n"
 				lines += "Check res://data/formula_gt/ and the import guide.[/color]"
 			else:
 				var race_record: Dictionary = archive.get_race_by_year_round(2023, 1)
@@ -175,13 +175,13 @@ func _refresh() -> void:
 					lines += "Bahrain GP 2023 Round 1 was not found in the archive."
 				else:
 					var circuit: Dictionary = race_record.get("circuit", {})
-					lines += "%s\\n%s | %s\\n" % [race_record.get("race_name", "Bahrain Grand Prix"), circuit.get("circuit_name", "Bahrain International Circuit"), race_record.get("race_date", "2023-03-05")]
-					lines += "CLASSIFICATION\\n"
+					lines += "%s\n%s | %s\n" % [race_record.get("race_name", "Bahrain Grand Prix"), circuit.get("circuit_name", "Bahrain International Circuit"), race_record.get("race_date", "2023-03-05")]
+					lines += "CLASSIFICATION\n"
 					for item in archive.get_race_results(2023, 1):
 						var driver: Dictionary = item.get("driver", {})
 						var team: Dictionary = item.get("constructor", {})
-						lines += "P%02d  %-18s %-12s  %2d LAPS  %4.1f PTS\\n" % [int(item.get("finish_position", 0)), String(driver.get("full_name", "Unknown")), String(team.get("constructor_name", "Unknown")), int(item.get("laps_completed", 0)), float(item.get("points", 0.0))]
-					lines += "\\n[color=#ffd34d]Source status: PARTIALLY_VERIFIED[/color]\\n"
+						lines += "P%02d  %-18s %-12s  %2d LAPS  %4.1f PTS\n" % [int(item.get("finish_position", 0)), String(driver.get("full_name", "Unknown")), String(team.get("constructor_name", "Unknown")), int(item.get("laps_completed", 0)), float(item.get("points", 0.0))]
+					lines += "\n[color=#ffd34d]Source status: PARTIALLY_VERIFIED[/color]\n"
 					lines += "One event loaded. More seasons/events are not yet included."
 	content_label.text = lines
 
