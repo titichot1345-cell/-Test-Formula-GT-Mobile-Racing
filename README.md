@@ -1,21 +1,20 @@
-# Formula Racing Mobile (Godot 4)
+# Formula GT Mobile Racing (Godot 4)
 
-A mobile-first, original formula-style racing prototype built with Godot 4.
-
-## Current prototype systems
-- Procedural 3D circuit with road surface, edge lines, curbs and start/finish markings
-- Original open-wheel car model made from primitive meshes
-- Touch controls for steering, throttle and braking
-- Speed display, automatic 8-speed gear logic and engine RPM
-- Simplified vehicle dynamics: acceleration, braking, aerodynamic drag, downforce influence, steering response and reduced grip off track
-- Lap counter and lap timer
-- Camera that follows the car
+## Tyre simulation foundation
+- Data-driven C1-C5 dry compounds, Intermediate and Full Wet.
+- Four independent wheel states (FL, FR, RL, RR).
+- Per-wheel surface/core temperature, pressure response, age, wear and grip.
+- Thermal/mechanical degradation indicators, graining and blistering.
+- 23 circuit profiles with distinct abrasion, lateral-load, traction and braking multipliers.
+- Rainfall/water-depth/drying model and compound-dependent wet grip/aquaplaning approximation.
+- Pit service with configurable lane and tyre-change time.
+- Telemetry summary API for future HUD and engineer integration.
 
 ## Run
-1. Download the repository ZIP.
-2. Extract it on your Android device.
-3. Open Godot 4, choose **Import**, and select `project.godot`.
-4. Run the project.
+Import `project.godot` in Godot 4 and run in landscape mode on Android or desktop.
 
-## Notes
-This is a playable foundation, not a complete commercial-grade simulator. Vehicle dynamics are simplified and should be tuned through in-engine testing. The project uses original placeholder geometry and does not include official F1 cars, teams, logos, tracks, or licensed assets.
+## Data accuracy
+JSON values are **gameplay tuning estimates**, not official Pirelli compound specifications, team tyre set-ups, FIA minimum pressures or measured circuit telemetry. C1-C5 identify a dry-compound hardness range; event allocations vary. Season/event-specific FIA sporting rules are not yet implemented.
+
+## Limitations
+This remains a simplified prototype, not a validated F1 vehicle/tyre engineering model. Wet-weather controls and road visuals, full damage events, AI strategy, undercut/overcut, Safety Car/VSC and season-specific FIA rules remain future work. Import/runtime and physical Android testing are still required; this commit has not been run in Godot here. All car/track assets are original placeholders.

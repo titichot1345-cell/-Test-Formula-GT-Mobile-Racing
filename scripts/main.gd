@@ -22,16 +22,16 @@ var timer_label: Label
 var status_label: Label
 var tyre_label: Label
 var tyre_temp_label: Label
-var tyre_compound := 0
+var tyre_manager: TyreManager
+var weather_manager: WeatherManager
+var pit_manager: PitStopManager
+var tyre_compound := 2
 var tyre_wear := 0.0
 var tyre_temperature := 82.0
 var pit_message_time := 0.0
 
-const TYRE_NAMES := ["SOFT", "MEDIUM", "HARD", "INTERMEDIATE", "FULL WET"]
+const TYRE_NAMES := ["C1", "C2", "C3", "C4", "C5", "INTERMEDIATE", "FULL WET"]
 const TYRE_COLOURS := [Color(0.9, 0.08, 0.08), Color(0.95, 0.75, 0.08), Color(0.95, 0.95, 0.95), Color(0.12, 0.72, 0.28), Color(0.08, 0.35, 0.9)]
-const TYRE_OPTIMAL_TEMP := [100.0, 95.0, 90.0, 82.0, 75.0]
-const TYRE_WEAR_RATE := [0.030, 0.020, 0.013, 0.022, 0.018]
-const TYRE_LIFE_GRIP := [0.48, 0.58, 0.68, 0.60, 0.62]
 
 var speed := 0.0
 var steering := 0.0
@@ -48,6 +48,10 @@ var right_pressed := false
 var off_track := false
 
 func _ready() -> void:
+	tyre_manager = TyreManager.new()
+	weather_manager = WeatherManager.new()
+	pit_manager = PitStopManager.new()
+	tyre_manager.set_compound("C3")
 	_build_environment()
 	_build_track()
 	_build_car()
@@ -289,6 +293,7 @@ func _set_control(action: String, pressed: bool) -> void:
 
 func _cycle_tyre() -> void:
 	tyre_compound = (tyre_compound + 1) % TYRE_NAMES.size()
+	tyre_manager.set_compound(TYRE_NAMES[tyre_compound])
 	status_label.text = "SELECTED " + TYRE_NAMES[tyre_compound]
 
 func _do_pit_stop() -> void:
@@ -297,25 +302,14 @@ func _do_pit_stop() -> void:
 		pit_message_time = 2.5
 		return
 	speed = 0.0
-	tyre_wear = 0.0
-	tyre_temperature = 75.0
-	lap_time += 20.0
-	status_label.text = "PIT SERVICE COMPLETE +20s"
+	var loss := pit_manager.service(tyre_manager, TYRE_NAMES[tyre_compound])
+	lap_time += loss
+	status_label.text = "PIT SERVICE COMPLETE +%.1fs" % loss
 	pit_message_time = 3.0
 
 func _update_tyre(delta: float, gas: bool, brake: bool, grip: float) -> float:
-	var optimal: float = TYRE_OPTIMAL_TEMP[tyre_compound]
-	var heat := (speed * 0.018) + (absf(steering) * 9.0) + (4.0 if brake else 0.0) + (2.0 if gas else 0.0)
-	var cooling := (tyre_temperature - 24.0) * (0.012 if speed > 8.0 else 0.035)
-	tyre_temperature = clampf(tyre_temperature + (heat - cooling) * delta, 20.0, 150.0)
-	var wear_multiplier := 1.0 + maxf(0.0, tyre_temperature - optimal) * 0.018
-	if off_track:
-		wear_multiplier *= 1.7
-	tyre_wear = clampf(tyre_wear + TYRE_WEAR_RATE[tyre_compound] * wear_multiplier * delta, 0.0, 100.0)
-	var temp_window := 1.0 - absf(tyre_temperature - optimal) / 65.0
-	var temp_grip := clampf(temp_window, 0.55, 1.0)
-	var wear_grip := lerpf(1.0, TYRE_LIFE_GRIP[tyre_compound], tyre_wear / 100.0)
-	return grip * temp_grip * wear_grip
+	var value := tyre_manager.update(delta, speed, steering, 1.0 if gas else 0.0, 1.0 if brake else 0.0, off_track, weather_manager)
+	return grip * value
 
 func _update_gear() -> void:
 	var target_gear := clampi(int(speed / 11.0) + 1, 1, 8)
@@ -385,5 +379,8 @@ func _process(delta: float) -> void:
 		pit_message_time = maxf(0.0, pit_message_time - delta)
 	else:
 		status_label.text = "OFF TRACK - LOW GRIP" if off_track else "TRACK - FULL GRIP"
+	tyre_wear = tyre_manager.get_average_wear()
+	tyre_temperature = tyre_manager.get_average_temperature()
 	tyre_label.text = "TYRE %s  %d%%" % [TYRE_NAMES[tyre_compound], roundi(100.0 - tyre_wear)]
-	tyre_temp_label.text = "TYRE TEMP %d C" % roundi(tyre_temperature)
+	tyre_temp_label.text = "AVG %dC | WATER %.1fmm" % [roundi(tyre_temperature), weather_manager.water_depth_mm]
+	if tyre_manager.last_warning != "" and pit_message_time <= 0.0: status_label.text = tyre_manager.last_warning
