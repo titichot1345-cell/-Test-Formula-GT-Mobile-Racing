@@ -1,0 +1,28 @@
+extends RefCounted
+class_name AITyreManager
+var skill := 0.7
+var preferred_compound := "C3"
+var pit_threshold_wear := 72.0
+func configure_difficulty(level: String) -> void:
+	match level.to_upper():
+		"EASY":
+			skill = 0.42
+			pit_threshold_wear = 58.0
+		"HARD":
+			skill = 0.88
+			pit_threshold_wear = 82.0
+		"EXPERT":
+			skill = 0.97
+			pit_threshold_wear = 88.0
+		_:
+			skill = 0.68
+			pit_threshold_wear = 72.0
+func recommend_compound(weather: WeatherManager) -> String:
+	if weather.get_wetness() > 0.72: return "FULL WET"
+	if weather.get_wetness() > 0.22: return "INTERMEDIATE"
+	return preferred_compound
+func should_pit(tyres: TyreManager, weather: WeatherManager, laps_remaining: int) -> bool:
+	if laps_remaining <= 0: return false
+	return tyres.get_average_wear() >= pit_threshold_wear or (weather.get_wetness() > 0.5 and tyres.selected_compound.begins_with("C"))
+func driving_saving_factor(tyres: TyreManager) -> float:
+	return lerpf(1.0, 0.86, clampf((tyres.get_average_wear()-45.0)/55.0,0.0,1.0)) * (0.75+skill*0.25)

@@ -22,6 +22,7 @@ var timer_label: Label
 var status_label: Label
 var tyre_label: Label
 var tyre_temp_label: Label
+var telemetry_label: Label
 var tyre_manager: TyreManager
 var weather_manager: WeatherManager
 var pit_manager: PitStopManager
@@ -29,6 +30,9 @@ var tyre_compound := 2
 var tyre_wear := 0.0
 var tyre_temperature := 82.0
 var pit_message_time := 0.0
+var circuit_names: Array = []
+var circuit_index := 0
+var rain_mode := 0
 
 const TYRE_NAMES := ["C1", "C2", "C3", "C4", "C5", "INTERMEDIATE", "FULL WET"]
 const TYRE_COLOURS := [Color(0.9, 0.08, 0.08), Color(0.95, 0.75, 0.08), Color(0.95, 0.95, 0.95), Color(0.12, 0.72, 0.28), Color(0.08, 0.35, 0.9)]
@@ -58,6 +62,7 @@ func _ready() -> void:
 	_build_car()
 	_build_camera()
 	_build_hud()
+	_load_circuit_names()
 
 func _load_default_circuit_profile() -> void:
 	var path := "res://data/circuits/circuit_tyre_profiles.json"
@@ -68,6 +73,31 @@ func _load_default_circuit_profile() -> void:
 		var profiles: Dictionary = parsed["circuits"]
 		if profiles.has("Bahrain"):
 			tyre_manager.set_circuit_profile(profiles["Bahrain"])
+
+
+func _load_circuit_names() -> void:
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string("res://data/circuits/circuit_tyre_profiles.json"))
+	if parsed is Dictionary and parsed.has("circuits"):
+		circuit_names = parsed["circuits"].keys()
+		circuit_names.sort()
+
+func _cycle_circuit() -> void:
+	if circuit_names.is_empty():
+		return
+	circuit_index = (circuit_index + 1) % circuit_names.size()
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string("res://data/circuits/circuit_tyre_profiles.json"))
+	var profile: Dictionary = parsed["circuits"][circuit_names[circuit_index]]
+	tyre_manager.set_circuit_profile(profile)
+	weather_manager.track_temperature_c = float(profile.get("track_temperature_c", 32.0))
+	status_label.text = "CIRCUIT: " + String(circuit_names[circuit_index])
+	pit_message_time = 2.5
+
+func _cycle_weather() -> void:
+	rain_mode = (rain_mode + 1) % 4
+	var levels := [0.0, 0.18, 0.48, 0.9]
+	weather_manager.set_rain(levels[rain_mode])
+	status_label.text = "WEATHER: " + ["DRY", "LIGHT RAIN", "MEDIUM RAIN", "HEAVY RAIN"][rain_mode]
+	pit_message_time = 2.5
 
 func _build_environment() -> void:
 	var env_node := WorldEnvironment.new()
@@ -263,6 +293,7 @@ func _build_hud() -> void:
 	status_label = _make_label(hud, "TRACK", Vector2(24.0, 178.0), 18)
 	tyre_label = _make_label(hud, "TYRE SOFT  100%", Vector2(24.0, 208.0), 18)
 	tyre_temp_label = _make_label(hud, "TYRE TEMP 82 C", Vector2(24.0, 236.0), 18)
+	telemetry_label = _make_label(hud, "FL -- | FR --\nRL -- | RR --", Vector2(24.0, 266.0), 15)
 
 	_add_touch_button(hud, "◀", Vector2(24.0, -112.0), Vector2(100.0, 82.0), "left")
 	_add_touch_button(hud, "▶", Vector2(136.0, -112.0), Vector2(100.0, 82.0), "right")
@@ -270,6 +301,8 @@ func _build_hud() -> void:
 	_add_touch_button(hud, "THROTTLE", Vector2(-136.0, -112.0), Vector2(120.0, 82.0), "gas")
 	_add_touch_button(hud, "CHANGE TYRE", Vector2(-260.0, -205.0), Vector2(126.0, 58.0), "tyre")
 	_add_touch_button(hud, "PIT STOP", Vector2(-126.0, -205.0), Vector2(126.0, 58.0), "pit")
+	_add_touch_button(hud, "WEATHER", Vector2(-260.0, -270.0), Vector2(126.0, 52.0), "weather")
+	_add_touch_button(hud, "CIRCUIT", Vector2(-126.0, -270.0), Vector2(126.0, 52.0), "circuit")
 
 func _add_touch_button(parent: Control, caption: String, offset: Vector2, button_size: Vector2, action: String) -> void:
 	var button := Button.new()
@@ -301,6 +334,12 @@ func _set_control(action: String, pressed: bool) -> void:
 		"pit":
 			if pressed:
 				_do_pit_stop()
+		"weather":
+			if pressed:
+				_cycle_weather()
+		"circuit":
+			if pressed:
+				_cycle_circuit()
 
 func _cycle_tyre() -> void:
 	tyre_compound = (tyre_compound + 1) % TYRE_NAMES.size()
@@ -394,4 +433,10 @@ func _process(delta: float) -> void:
 	tyre_temperature = tyre_manager.get_average_temperature()
 	tyre_label.text = "TYRE %s  %d%%" % [TYRE_NAMES[tyre_compound], roundi(100.0 - tyre_wear)]
 	tyre_temp_label.text = "AVG %dC | WATER %.1fmm" % [roundi(tyre_temperature), weather_manager.water_depth_mm]
-	if tyre_manager.last_warning != "" and pit_message_time <= 0.0: status_label.text = tyre_manager.last_warning
+	if tyre_manager.last_warning != "" and pit_message_time <= 0.0:
+		status_label.text = tyre_manager.last_warning
+	var wheel_lines: Array[String] = []
+	for wheel_id in TyreManager.IDS:
+		var wheel: Dictionary = tyre_manager.wheels[wheel_id]
+		wheel_lines.append("%s %dC %2.1fpsi %d%%" % [wheel_id, roundi(float(wheel["core_temp_c"])), float(wheel["pressure_psi"]), roundi(float(wheel["wear"]))])
+	telemetry_label.text = "\n".join(wheel_lines)

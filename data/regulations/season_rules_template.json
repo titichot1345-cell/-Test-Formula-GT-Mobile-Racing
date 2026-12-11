@@ -1,0 +1,15 @@
+{
+  "season": 2026,
+  "status": "TEMPLATE_NOT_VERIFIED",
+  "source_required": "Official FIA Formula One Sporting Regulations and event-specific tyre documents",
+  "rules": {
+    "dry_compound_requirement": null,
+    "wet_tyre_usage": null,
+    "minimum_pressure_by_event": null,
+    "qualifying_tyre_rules": null,
+    "pit_lane_speed_limit_kph": null,
+    "safety_car_procedure": null,
+    "vsc_procedure": null
+  },
+  "warning": "Null fields are intentionally unfilled. Verify the official season and event documents before implementing rules."
+}
