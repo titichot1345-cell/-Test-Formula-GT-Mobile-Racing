@@ -1,164 +1,246 @@
 extends Node3D
 
-# First playable prototype: a simple 3D circuit and touch controls.
-const TRACK_RADIUS: float = 22.0
-const ACCELERATION: float = 17.0
-const MAX_SPEED: float = 38.0
-const BRAKE_POWER: float = 27.0
-const COAST_POWER: float = 4.0
-const STEERING_RATE: float = 1.8
-
-var speed: float = 0.0
-var steer_input: float = 0.0
-var throttle_pressed: bool = false
-var brake_pressed: bool = false
-var left_pressed: bool = false
-var right_pressed: bool = false
+# Mobile-friendly formula racing simulator prototype.
+# Units: metres, seconds, metres/second, radians.
+const TRACK_RADIUS := 42.0
+const TRACK_WIDTH := 13.0
+const MAX_STEER_ANGLE := 0.42
+const WHEELBASE := 3.6
+const ENGINE_FORCE := 34.0
+const BRAKE_FORCE := 48.0
+const AERO_DRAG := 0.012
+const DOWNFORCE := 0.035
+const GRIP_BASE := 1.0
 
 var car: Node3D
 var camera: Camera3D
 var speed_label: Label
+var gear_label: Label
+var rpm_label: Label
+var lap_label: Label
+var timer_label: Label
+var status_label: Label
+
+var speed := 0.0
+var steering := 0.0
+var engine_rpm := 1200.0
+var gear := 1
+var lap := 1
+var lap_time := 0.0
+var session_time := 0.0
+var previous_track_angle := -PI / 2.0
+var throttle_pressed := false
+var brake_pressed := false
+var left_pressed := false
+var right_pressed := false
+var off_track := false
 
 func _ready() -> void:
-	_build_world()
+	_build_environment()
 	_build_track()
 	_build_car()
 	_build_camera()
 	_build_hud()
 
-func _build_world() -> void:
-	var world := WorldEnvironment.new()
+func _build_environment() -> void:
+	var env_node := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.48, 0.70, 0.84)
+	env.background_color = Color(0.40, 0.63, 0.78)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.78, 0.82, 0.86)
-	env.ambient_light_energy = 0.8
-	world.environment = env
-	add_child(world)
+	env.ambient_light_color = Color(0.78, 0.82, 0.88)
+	env.ambient_light_energy = 0.75
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env_node.environment = env
+	add_child(env_node)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52.0, -28.0, 0.0)
+	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
 	sun.light_energy = 1.15
+	sun.shadow_enabled = true
 	add_child(sun)
 
 	var ground := MeshInstance3D.new()
-	var ground_mesh := PlaneMesh.new()
-	ground_mesh.size = Vector2(150.0, 150.0)
-	ground.mesh = ground_mesh
-	ground.position.y = -0.16
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(190.0, 190.0)
+	ground.mesh = plane
+	ground.position.y = -0.22
 	var grass := StandardMaterial3D.new()
-	grass.albedo_color = Color(0.12, 0.34, 0.17)
+	grass.albedo_color = Color(0.10, 0.29, 0.13)
+	grass.roughness = 1.0
 	ground.material_override = grass
 	add_child(ground)
 
+func _make_ring_mesh(inner_radius: float, outer_radius: float, segments: int) -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for i in range(segments):
+		var a0 := TAU * float(i) / float(segments)
+		var a1 := TAU * float(i + 1) / float(segments)
+		var base := vertices.size()
+		vertices.append(Vector3(cos(a0) * inner_radius, 0.0, sin(a0) * inner_radius))
+		vertices.append(Vector3(cos(a0) * outer_radius, 0.0, sin(a0) * outer_radius))
+		vertices.append(Vector3(cos(a1) * inner_radius, 0.0, sin(a1) * inner_radius))
+		vertices.append(Vector3(cos(a1) * outer_radius, 0.0, sin(a1) * outer_radius))
+		for j in range(4):
+			normals.append(Vector3.UP)
+		indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
 func _build_track() -> void:
-	# TorusMesh is horizontal by default in Godot 4.
 	var road := MeshInstance3D.new()
-	var road_mesh := TorusMesh.new()
-	road_mesh.inner_radius = TRACK_RADIUS - 4.0
-	road_mesh.outer_radius = TRACK_RADIUS + 4.0
-	road_mesh.rings = 96
-	road_mesh.ring_segments = 12
-	road.mesh = road_mesh
+	road.mesh = _make_ring_mesh(TRACK_RADIUS - TRACK_WIDTH * 0.5, TRACK_RADIUS + TRACK_WIDTH * 0.5, 192)
 	road.position.y = 0.015
 	var asphalt := StandardMaterial3D.new()
-	asphalt.albedo_color = Color(0.12, 0.13, 0.15)
-	asphalt.roughness = 1.0
+	asphalt.albedo_color = Color(0.105, 0.11, 0.125)
+	asphalt.roughness = 0.92
 	road.material_override = asphalt
 	add_child(road)
 
-	var infield := MeshInstance3D.new()
-	var infield_mesh := CylinderMesh.new()
-	infield_mesh.top_radius = TRACK_RADIUS - 4.08
-	infield_mesh.bottom_radius = TRACK_RADIUS - 4.08
-	infield_mesh.height = 0.12
-	infield.mesh = infield_mesh
-	infield.position.y = -0.09
-	var infield_material := StandardMaterial3D.new()
-	infield_material.albedo_color = Color(0.15, 0.40, 0.19)
-	infield.material_override = infield_material
-	add_child(infield)
+	var inner_grass := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = TRACK_RADIUS - TRACK_WIDTH * 0.5 - 0.12
+	disc.bottom_radius = disc.top_radius
+	disc.height = 0.18
+	inner_grass.mesh = disc
+	inner_grass.position.y = -0.13
+	var green := StandardMaterial3D.new()
+	green.albedo_color = Color(0.13, 0.36, 0.16)
+	inner_grass.material_override = green
+	add_child(inner_grass)
 
-	# Simple red-and-white trackside markers.
-	for i in range(32):
-		var angle := TAU * float(i) / 32.0
-		var marker := MeshInstance3D.new()
-		var marker_mesh := BoxMesh.new()
-		marker_mesh.size = Vector3(0.65, 0.35, 0.65)
-		marker.mesh = marker_mesh
-		marker.position = Vector3(cos(angle) * (TRACK_RADIUS + 4.8), 0.18, sin(angle) * (TRACK_RADIUS + 4.8))
-		var marker_material := StandardMaterial3D.new()
-		if i % 2 == 0:
-			marker_material.albedo_color = Color(0.88, 0.08, 0.08)
-		else:
-			marker_material.albedo_color = Color(0.92, 0.92, 0.92)
-		marker.material_override = marker_material
-		add_child(marker)
+	_add_track_edge(TRACK_RADIUS - TRACK_WIDTH * 0.5 - 0.25, Color(0.92, 0.92, 0.92))
+	_add_track_edge(TRACK_RADIUS + TRACK_WIDTH * 0.5 + 0.25, Color(0.92, 0.92, 0.92))
+	_add_curbs(TRACK_RADIUS - TRACK_WIDTH * 0.5 + 0.65)
+	_add_curbs(TRACK_RADIUS + TRACK_WIDTH * 0.5 - 0.65)
+	_add_start_line()
 
-func _add_box(parent: Node3D, box_size: Vector3, color: Color, local_position: Vector3) -> void:
+func _add_track_edge(radius: float, color: Color) -> void:
+	var edge := MeshInstance3D.new()
+	edge.mesh = _make_ring_mesh(radius - 0.12, radius + 0.12, 192)
+	edge.position.y = 0.035
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	edge.material_override = mat
+	add_child(edge)
+
+func _add_curbs(radius: float) -> void:
+	for i in range(96):
+		var angle := TAU * float(i) / 96.0
+		var curb := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(2.4, 0.16, 0.85)
+		curb.mesh = box
+		curb.position = Vector3(cos(angle) * radius, 0.12, sin(angle) * radius)
+		curb.rotation.y = -angle
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.86, 0.055, 0.045) if i % 2 == 0 else Color(0.93, 0.93, 0.91)
+		curb.material_override = mat
+		add_child(curb)
+
+func _add_start_line() -> void:
+	for i in range(12):
+		var tile := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(1.05, 0.035, 0.65)
+		tile.mesh = box
+		tile.position = Vector3(-5.8 + float(i) * 1.05, 0.055, -TRACK_RADIUS)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.95, 0.95, 0.95) if i % 2 == 0 else Color(0.06, 0.06, 0.06)
+		tile.material_override = mat
+		add_child(tile)
+
+func _add_box(parent: Node3D, size: Vector3, color: Color, pos: Vector3) -> void:
 	var part := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
-	mesh.size = box_size
+	mesh.size = size
 	part.mesh = mesh
-	part.position = local_position
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	part.material_override = material
+	part.position = pos
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.metallic = 0.18
+	mat.roughness = 0.42
+	part.material_override = mat
 	parent.add_child(part)
 
 func _build_car() -> void:
 	car = Node3D.new()
-	car.position = Vector3(0.0, 0.52, -TRACK_RADIUS)
+	car.position = Vector3(0.0, 0.48, -TRACK_RADIUS)
 	car.rotation.y = -PI / 2.0
 	add_child(car)
 
-	# Stylized original formula-style car; no real team branding.
-	_add_box(car, Vector3(1.75, 0.34, 3.55), Color(0.82, 0.035, 0.055), Vector3(0.0, 0.0, 0.0))
-	_add_box(car, Vector3(0.95, 0.48, 1.1), Color(0.10, 0.12, 0.15), Vector3(0.0, 0.34, -0.10))
-	_add_box(car, Vector3(2.15, 0.12, 0.42), Color(0.07, 0.07, 0.08), Vector3(0.0, 0.02, -1.55))
-	_add_box(car, Vector3(1.95, 0.12, 0.38), Color(0.07, 0.07, 0.08), Vector3(0.0, 0.02, 1.50))
-	_add_box(car, Vector3(0.12, 0.12, 1.0), Color(0.95, 0.72, 0.08), Vector3(0.0, 0.18, -1.85))
+	# Original open-wheel race car model.
+	_add_box(car, Vector3(0.92, 0.30, 4.6), Color(0.78, 0.035, 0.045), Vector3(0.0, 0.0, 0.0))
+	_add_box(car, Vector3(1.45, 0.22, 1.35), Color(0.82, 0.045, 0.05), Vector3(0.0, -0.015, -1.45))
+	_add_box(car, Vector3(1.65, 0.16, 0.55), Color(0.10, 0.10, 0.12), Vector3(0.0, -0.02, -2.18))
+	_add_box(car, Vector3(1.75, 0.14, 0.52), Color(0.10, 0.10, 0.12), Vector3(0.0, 0.0, 2.02))
+	_add_box(car, Vector3(0.72, 0.38, 1.05), Color(0.12, 0.14, 0.17), Vector3(0.0, 0.30, 0.18))
+	_add_box(car, Vector3(0.12, 0.16, 0.8), Color(0.95, 0.72, 0.08), Vector3(0.0, 0.20, -2.55))
 
-	for x in [-0.94, 0.94]:
-		for z in [-1.12, 1.12]:
-			var wheel := MeshInstance3D.new()
-			var wheel_mesh := CylinderMesh.new()
-			wheel_mesh.top_radius = 0.34
-			wheel_mesh.bottom_radius = 0.34
-			wheel_mesh.height = 0.24
-			wheel.mesh = wheel_mesh
-			wheel.rotation_degrees.z = 90.0
-			wheel.position = Vector3(x, -0.07, z)
+	for x in [-0.86, 0.86]:
+		for z in [-1.42, 1.42]:
+			var tyre := MeshInstance3D.new()
+			var tyre_mesh := CylinderMesh.new()
+			tyre_mesh.top_radius = 0.43
+			tyre_mesh.bottom_radius = 0.43
+			tyre_mesh.height = 0.28
+			tyre.mesh = tyre_mesh
+			tyre.rotation_degrees.z = 90.0
+			tyre.position = Vector3(x, -0.08, z)
 			var rubber := StandardMaterial3D.new()
 			rubber.albedo_color = Color(0.018, 0.018, 0.02)
-			wheel.material_override = rubber
-			car.add_child(wheel)
+			rubber.roughness = 0.95
+			tyre.material_override = rubber
+			car.add_child(tyre)
 
 func _build_camera() -> void:
 	camera = Camera3D.new()
 	camera.current = true
-	camera.position = car.global_position + Vector3(0.0, 6.5, 10.5)
-	camera.look_at(car.global_position + Vector3(0.0, 0.5, -4.0), Vector3.UP)
+	camera.fov = 72.0
+	camera.position = car.global_position + Vector3(0.0, 6.0, 10.0)
+	camera.look_at(car.global_position + Vector3(0.0, 0.4, -5.0), Vector3.UP)
 	add_child(camera)
+
+func _make_label(parent: Control, text_value: String, pos: Vector2, font_size: int) -> Label:
+	var label := Label.new()
+	label.text = text_value
+	label.position = pos
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", Color(0.96, 0.97, 1.0))
+	label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+	label.add_theme_constant_override("shadow_offset_x", 2)
+	label.add_theme_constant_override("shadow_offset_y", 2)
+	parent.add_child(label)
+	return label
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	var hud := Control.new()
+	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(hud)
 
-	speed_label = Label.new()
-	speed_label.position = Vector2(22.0, 18.0)
-	speed_label.text = "0 km/h"
-	speed_label.add_theme_font_size_override("font_size", 32)
-	speed_label.add_theme_color_override("font_color", Color.WHITE)
-	layer.add_child(speed_label)
+	speed_label = _make_label(hud, "000 km/h", Vector2(24.0, 18.0), 34)
+	gear_label = _make_label(hud, "GEAR 1", Vector2(24.0, 60.0), 21)
+	rpm_label = _make_label(hud, "RPM 1200", Vector2(24.0, 88.0), 18)
+	lap_label = _make_label(hud, "LAP 1", Vector2(24.0, 120.0), 18)
+	timer_label = _make_label(hud, "00:00.000", Vector2(24.0, 148.0), 18)
+	status_label = _make_label(hud, "TRACK", Vector2(24.0, 178.0), 18)
 
-	_add_touch_button(layer, "LEFT", Vector2(24.0, -104.0), Vector2(112.0, 76.0), "left")
-	_add_touch_button(layer, "RIGHT", Vector2(148.0, -104.0), Vector2(112.0, 76.0), "right")
-	_add_touch_button(layer, "BRAKE", Vector2(-264.0, -104.0), Vector2(112.0, 76.0), "brake")
-	_add_touch_button(layer, "GAS", Vector2(-140.0, -104.0), Vector2(116.0, 76.0), "gas")
+	_add_touch_button(hud, "◀", Vector2(24.0, -112.0), Vector2(100.0, 82.0), "left")
+	_add_touch_button(hud, "▶", Vector2(136.0, -112.0), Vector2(100.0, 82.0), "right")
+	_add_touch_button(hud, "BRAKE", Vector2(-254.0, -112.0), Vector2(108.0, 82.0), "brake")
+	_add_touch_button(hud, "THROTTLE", Vector2(-136.0, -112.0), Vector2(120.0, 82.0), "gas")
 
-func _add_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, button_size: Vector2, action: String) -> void:
+func _add_touch_button(parent: Control, caption: String, offset: Vector2, button_size: Vector2, action: String) -> void:
 	var button := Button.new()
 	button.text = caption
 	button.size = button_size
@@ -170,42 +252,80 @@ func _add_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, but
 	button.add_theme_font_size_override("font_size", 19)
 	button.button_down.connect(_set_control.bind(action, true))
 	button.button_up.connect(_set_control.bind(action, false))
-	layer.add_child(button)
+	parent.add_child(button)
 
-func _set_control(action: String, is_pressed: bool) -> void:
+func _set_control(action: String, pressed: bool) -> void:
 	match action:
 		"left":
-			left_pressed = is_pressed
+			left_pressed = pressed
 		"right":
-			right_pressed = is_pressed
+			right_pressed = pressed
 		"brake":
-			brake_pressed = is_pressed
+			brake_pressed = pressed
 		"gas":
-			throttle_pressed = is_pressed
+			throttle_pressed = pressed
+
+func _update_gear() -> void:
+	var target_gear := clampi(int(speed / 11.0) + 1, 1, 8)
+	if target_gear > gear and engine_rpm > 7600.0:
+		gear = target_gear
+	elif target_gear < gear and engine_rpm < 3200.0:
+		gear = target_gear
+	var ratio := [3.2, 2.55, 2.08, 1.72, 1.45, 1.24, 1.08, 0.96][gear - 1]
+	engine_rpm = clampf(1100.0 + speed * ratio * 185.0, 1100.0, 11500.0)
+
+func _format_time(value: float) -> String:
+	var minutes := int(value / 60.0)
+	var seconds := fmod(value, 60.0)
+	return "%02d:%06.3f" % [minutes, seconds]
 
 func _process(delta: float) -> void:
+	session_time += delta
+	lap_time += delta
+
 	var gas := throttle_pressed or Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W)
 	var brake := brake_pressed or Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S)
 	var left := left_pressed or Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A)
 	var right := right_pressed or Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D)
 
-	if gas:
-		speed = minf(speed + ACCELERATION * delta, MAX_SPEED)
-	else:
-		speed = move_toward(speed, 0.0, COAST_POWER * delta)
+	var track_distance := Vector2(car.global_position.x, car.global_position.z).length()
+	off_track = absf(track_distance - TRACK_RADIUS) > TRACK_WIDTH * 0.5
+	var grip := GRIP_BASE
+	if off_track:
+		grip = 0.48
 
-	if brake:
-		speed = move_toward(speed, 0.0, BRAKE_POWER * delta)
+	var throttle_force := ENGINE_FORCE if gas else 0.0
+	var brake_force := BRAKE_FORCE if brake else 0.0
+	var aero_drag := AERO_DRAG * speed * speed
+	var downforce := DOWNFORCE * speed * speed
+	var acceleration := (throttle_force - brake_force - aero_drag) * grip
+	speed = clampf(speed + acceleration * delta, 0.0, 94.0)
 
-	steer_input = float(right) - float(left)
-	var speed_ratio := clampf(speed / MAX_SPEED, 0.0, 1.0)
-	car.rotate_y(-steer_input * STEERING_RATE * maxf(speed_ratio, 0.12) * delta)
+	var steer_target := 0.0
+	if left:
+		steer_target -= MAX_STEER_ANGLE
+	if right:
+		steer_target += MAX_STEER_ANGLE
+	steering = move_toward(steering, steer_target, 1.8 * delta)
+	var speed_factor := clampf(speed / 12.0, 0.0, 1.0)
+	var yaw_rate := (speed / WHEELBASE) * tan(steering) * (1.0 / (1.0 + downforce * 0.012))
+	car.rotate_y(-yaw_rate * delta * grip * speed_factor)
 	car.translate(Vector3(0.0, 0.0, -speed * delta))
 
-	var camera_offset := car.global_transform.basis * Vector3(0.0, 6.5, 10.5)
-	var target_camera_position := car.global_position + camera_offset
-	camera.global_position = camera.global_position.lerp(target_camera_position, minf(5.0 * delta, 1.0))
-	var look_target := car.global_position + car.global_transform.basis * Vector3(0.0, 0.5, -4.5)
-	camera.look_at(look_target, Vector3.UP)
+	_update_gear()
+	var angle := atan2(car.global_position.z, car.global_position.x)
+	if previous_track_angle > 2.8 and angle < -2.8:
+		lap += 1
+		lap_time = 0.0
+	previous_track_angle = angle
 
-	speed_label.text = str(roundi(speed * 3.6)) + " km/h"
+	var target_camera := car.global_position + car.global_transform.basis * Vector3(0.0, 6.0, 10.0)
+	camera.global_position = camera.global_position.lerp(target_camera, minf(delta * 4.5, 1.0))
+	camera.look_at(car.global_position + car.global_transform.basis * Vector3(0.0, 0.45, -5.5), Vector3.UP)
+
+	speed_label.text = "%03d km/h" % roundi(speed * 3.6)
+	gear_label.text = "GEAR %d" % gear
+	rpm_label.text = "RPM %05d" % roundi(engine_rpm)
+	lap_label.text = "LAP %d" % lap
+	timer_label.text = _format_time(lap_time)
+	status_label.text = "OFF TRACK - LOW GRIP" if off_track else "TRACK - FULL GRIP"

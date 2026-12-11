@@ -1,10 +1,8 @@
-; Engine configuration file.
-; F1 Mobile Racing - Godot 4
-
+; Godot 4 mobile racing project
 config_version=5
 
 [application]
-config/name="F1 Mobile Racing"
+config/name="Formula Racing Mobile"
 run/main_scene="res://scenes/main.tscn"
 
 [display]
@@ -17,4 +15,5 @@ window/handheld/orientation=1
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/default_filters/use_nearest_mipmap_filter=false
-environment/defaults/default_clear_color=Color(0.12, 0.16, 0.19, 1)
+environment/defaults/default_clear_color=Color(0.40, 0.63, 0.78)
+anti_aliasing/quality/msaa_3d=2
