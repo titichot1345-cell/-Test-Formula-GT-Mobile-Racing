@@ -23,49 +23,113 @@ jobs:
 
       - name: Install SQLite
         run: |
+          set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y sqlite3
           sqlite3 --version
 
-      - name: Build disposable schema database
+      - name: Build master and modular schema databases
         run: |
           set -euo pipefail
-          DB="$RUNNER_TEMP/f1_schema_test.db"
-          sqlite3 -bail "$DB" < F1_MODERN_DATABASE/schema/00_complete_schema.sql
-          echo "DB_PATH=$DB" >> "$GITHUB_ENV"
+          MASTER_DB="$RUNNER_TEMP/f1_master_test.db"
+          MODULAR_DB="$RUNNER_TEMP/f1_modular_test.db"
 
-      - name: Run schema, foreign-key, index and query tests
+          sqlite3 -bail "$MASTER_DB" < F1_MODERN_DATABASE/schema/00_complete_schema.sql
+
+          for schema_file in F1_MODERN_DATABASE/schema/[0-9][0-9]_*.sql; do
+            echo "Applying $schema_file"
+            sqlite3 -bail "$MODULAR_DB" < "$schema_file"
+          done
+
+          echo "MASTER_DB=$MASTER_DB" >> "$GITHUB_ENV"
+          echo "MODULAR_DB=$MODULAR_DB" >> "$GITHUB_ENV"
+
+      - name: Compare master and modular schema definitions
         run: |
           set -euo pipefail
-          sqlite3 -bail "$DB_PATH" < F1_MODERN_DATABASE/tests/01_schema_query_index_tests.sql
+          dump_schema() {
+            sqlite3 -separator '|' "$1" "
+              SELECT type || '|' || name || '|' || tbl_name || '|' || COALESCE(sql, '')
+              FROM sqlite_master
+              WHERE type IN ('table', 'index') AND name NOT LIKE 'sqlite_%'
+              ORDER BY type, name;
+            "
+          }
 
-      - name: Verify foreign keys and database integrity
+          diff -u <(dump_schema "$MASTER_DB") <(dump_schema "$MODULAR_DB")
+
+          for db in "$MASTER_DB" "$MODULAR_DB"; do
+            TABLES="$(sqlite3 "$db" "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';")"
+            INDEXES="$(sqlite3 "$db" "SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name LIKE 'idx_%';")"
+            [ "$TABLES" = "25" ]
+            [ "$INDEXES" = "7" ]
+            echo "PASS: $db has $TABLES tables and $INDEXES explicit indexes"
+          done
+
+      - name: Run query, provenance-default and index regression tests
         run: |
           set -euo pipefail
-          FK_OUTPUT="$(sqlite3 -bail "$DB_PATH" 'PRAGMA foreign_key_check;')"
-          if [ -n "$FK_OUTPUT" ]; then
-            echo "Foreign key check failed:"
-            echo "$FK_OUTPUT"
-            exit 1
-          fi
-          INTEGRITY="$(sqlite3 -bail "$DB_PATH" 'PRAGMA integrity_check;')"
-          echo "integrity_check: $INTEGRITY"
-          [ "$INTEGRITY" = "ok" ]
+          for db in "$MASTER_DB" "$MODULAR_DB"; do
+            echo "Testing $db"
+            TEST_OUTPUT="$(sqlite3 -bail "$db" < F1_MODERN_DATABASE/tests/01_schema_query_index_tests.sql)"
+            printf '%s\n' "$TEST_OUTPUT"
 
-      - name: Verify invalid foreign keys are rejected
+            if grep -q 'ASSERT .* =FAIL\|ASSERT .*FAIL' <<< "$TEST_OUTPUT"; then
+              echo "A SQL assertion failed."
+              exit 1
+            fi
+
+            for assertion in race_join result_join lap_telemetry safe_status_defaults explicit_index_count; do
+              grep -q "ASSERT ${assertion}=PASS" <<< "$TEST_OUTPUT"
+            done
+          done
+
+      - name: Verify clean foreign keys and database integrity
         run: |
           set -euo pipefail
-          if sqlite3 -bail "$DB_PATH" < F1_MODERN_DATABASE/tests/02_foreign_key_rejection_test.sql; then
-            echo "ERROR: invalid foreign key insert unexpectedly succeeded"
-            exit 1
-          else
-            echo "PASS: SQLite rejected the orphan foreign-key row as expected"
-          fi
+          for db in "$MASTER_DB" "$MODULAR_DB"; do
+            FK_OUTPUT="$(sqlite3 -bail "$db" 'PRAGMA foreign_key_check;')"
+            if [ -n "$FK_OUTPUT" ]; then
+              echo "Foreign key check failed for $db:"
+              echo "$FK_OUTPUT"
+              exit 1
+            fi
 
-      - name: Upload disposable test database
+            INTEGRITY="$(sqlite3 -bail "$db" 'PRAGMA integrity_check;')"
+            echo "$db integrity_check: $INTEGRITY"
+            [ "$INTEGRITY" = "ok" ]
+          done
+
+      - name: Verify invalid Foreign Keys fail for the correct reason
+        run: |
+          set -euo pipefail
+          expect_fk_failure() {
+            db="$1"
+            test_file="$2"
+            if output="$(sqlite3 -bail "$db" < "$test_file" 2>&1)"; then
+              echo "ERROR: $test_file unexpectedly succeeded"
+              exit 1
+            elif ! grep -Fq "FOREIGN KEY constraint failed" <<< "$output"; then
+              echo "ERROR: $test_file failed for an unexpected reason:"
+              echo "$output"
+              exit 1
+            else
+              echo "PASS: $test_file rejected by Foreign Key constraint"
+            fi
+          }
+
+          for db in "$MASTER_DB" "$MODULAR_DB"; do
+            expect_fk_failure "$db" F1_MODERN_DATABASE/tests/02_foreign_key_rejection_test.sql
+            expect_fk_failure "$db" F1_MODERN_DATABASE/tests/03_winner_driver_fk_rejection_test.sql
+            expect_fk_failure "$db" F1_MODERN_DATABASE/tests/04_fastest_lap_driver_fk_rejection_test.sql
+          done
+
+      - name: Upload disposable schema regression databases
         uses: actions/upload-artifact@v4
         with:
-          name: f1-sqlite-schema-test-db
-          path: ${{ env.DB_PATH }}
+          name: f1-sqlite-schema-regression-tests
+          path: |
+            ${{ env.MASTER_DB }}
+            ${{ env.MODULAR_DB }}
           if-no-files-found: error
           retention-days: 7
