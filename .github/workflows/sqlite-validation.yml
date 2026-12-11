@@ -1,0 +1,71 @@
+name: SQLite Database Validation
+
+on:
+  push:
+    paths:
+      - 'F1_MODERN_DATABASE/**'
+      - '.github/workflows/sqlite-validation.yml'
+  pull_request:
+    paths:
+      - 'F1_MODERN_DATABASE/**'
+      - '.github/workflows/sqlite-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sqlite-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install SQLite
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y sqlite3
+          sqlite3 --version
+
+      - name: Build disposable schema database
+        run: |
+          set -euo pipefail
+          DB="$RUNNER_TEMP/f1_schema_test.db"
+          sqlite3 -bail "$DB" < F1_MODERN_DATABASE/schema/00_complete_schema.sql
+          echo "DB_PATH=$DB" >> "$GITHUB_ENV"
+
+      - name: Run schema, foreign-key, index and query tests
+        run: |
+          set -euo pipefail
+          sqlite3 -bail "$DB_PATH" < F1_MODERN_DATABASE/tests/01_schema_query_index_tests.sql
+
+      - name: Verify foreign keys and database integrity
+        run: |
+          set -euo pipefail
+          FK_OUTPUT="$(sqlite3 -bail "$DB_PATH" 'PRAGMA foreign_key_check;')"
+          if [ -n "$FK_OUTPUT" ]; then
+            echo "Foreign key check failed:"
+            echo "$FK_OUTPUT"
+            exit 1
+          fi
+          INTEGRITY="$(sqlite3 -bail "$DB_PATH" 'PRAGMA integrity_check;')"
+          echo "integrity_check: $INTEGRITY"
+          [ "$INTEGRITY" = "ok" ]
+
+      - name: Verify invalid foreign keys are rejected
+        run: |
+          set -euo pipefail
+          if sqlite3 -bail "$DB_PATH" < F1_MODERN_DATABASE/tests/02_foreign_key_rejection_test.sql; then
+            echo "ERROR: invalid foreign key insert unexpectedly succeeded"
+            exit 1
+          else
+            echo "PASS: SQLite rejected the orphan foreign-key row as expected"
+          fi
+
+      - name: Upload disposable test database
+        uses: actions/upload-artifact@v4
+        with:
+          name: f1-sqlite-schema-test-db
+          path: ${{ env.DB_PATH }}
+          if-no-files-found: error
+          retention-days: 7
