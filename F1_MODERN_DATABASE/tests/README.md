@@ -1,49 +1,45 @@
-# SQLite test suite
+# SQLite regression test suite
 
-These tests validate the schema behavior. They do not create or populate the production database.
+The suite tests both schema installation paths:
 
-## 1. Create a disposable test database
+- `schema/00_complete_schema.sql` (master schema)
+- `schema/01_*.sql` through `schema/16_*.sql` (modular schema in numeric order)
 
-From the repository root, using the SQLite CLI:
+CI compares the resulting SQLite schema objects and fails if the master and modular definitions drift.
 
-```sh
-sqlite3 f1_schema_test.db
-```
+## Test coverage
 
-Then, inside SQLite:
+- Expected JOIN/query results are asserted, not merely printed.
+- Foreign keys are checked for clean data and for rejection of invalid season, winner-driver and fastest-lap-driver references.
+- All seven explicitly named indexes are forced with `INDEXED BY` to prove they exist and are usable.
+- Lap lookup relies on the existing `UNIQUE(session_id, driver_id, lap_number)` autoindex. A duplicate named index was removed to avoid redundant write and storage cost.
+- Data-status defaults are checked: race and qualifying results default to `MISSING`; telemetry, positions and race-control events default to `UNVERIFIED`. No unreviewed row silently becomes `VERIFIED`.
+- `PRAGMA foreign_key_check` and `PRAGMA integrity_check` run on both schema builds.
 
-```sql
-.read F1_MODERN_DATABASE/schema/00_complete_schema.sql
-.read F1_MODERN_DATABASE/tests/01_schema_query_index_tests.sql
-```
+## Run locally
 
-The first test script inserts only synthetic rows under IDs beginning with `99001`, runs joins and query-plan checks, checks foreign-key integrity, and rolls back all fixtures.
-
-## 2. Test that invalid foreign keys are rejected
-
-Run this separately. A non-zero exit / `FOREIGN KEY constraint failed` is the expected result:
+From repository root:
 
 ```sh
-sqlite3 f1_schema_test.db < F1_MODERN_DATABASE/tests/02_foreign_key_rejection_test.sql
+sqlite3 -bail master_test.db < F1_MODERN_DATABASE/schema/00_complete_schema.sql
+sqlite3 -bail master_test.db < F1_MODERN_DATABASE/tests/01_schema_query_index_tests.sql
+sqlite3 -bail master_test.db 'PRAGMA foreign_key_check; PRAGMA integrity_check;'
 ```
 
-If the insert unexpectedly succeeds, verify that `PRAGMA foreign_keys;` returns `1` on that same connection.
+To test the modular installation:
 
-## 3. Integrity and index checks
-
-```sql
-PRAGMA foreign_key_check; -- expected: zero rows
-PRAGMA integrity_check;   -- expected: ok
-PRAGMA index_list('race_results');
-PRAGMA index_list('lap_times');
-PRAGMA index_list('car_telemetry');
+```sh
+for file in F1_MODERN_DATABASE/schema/[0-9][0-9]_*.sql; do
+  sqlite3 -bail modular_test.db < "$file"
+done
+sqlite3 -bail modular_test.db < F1_MODERN_DATABASE/tests/01_schema_query_index_tests.sql
 ```
 
-The query-plan tests use `EXPLAIN QUERY PLAN`. On a tiny synthetic fixture SQLite may choose a table scan instead of an index; this is not by itself an index failure. Confirm index existence with `sqlite_master` / `PRAGMA index_list`, and evaluate plan selection with representative production-sized data.
+Run each negative Foreign Key test separately. Each must exit non-zero and include the exact text `FOREIGN KEY constraint failed`.
 
 ## Important limitations
 
-- Test fixtures are synthetic and are rolled back.
-- No official or community F1 race data is imported by these scripts.
-- Passing these tests does not mean the final `.db` file has been generated or that the 2023 Bahrain GP import has been verified.
-- Apply either the complete master schema (`schema/00_complete_schema.sql`) or the modular schema files in numeric order, never both.
+- All fixtures are synthetic and rolled back.
+- These checks do not import Jolpica/OpenF1 data and do not verify any real race result.
+- Passing this suite does not mean the production `.db` has been generated or that 2023 records are `VERIFIED`.
+- Apply either the master schema or modular files, never both to the same database.

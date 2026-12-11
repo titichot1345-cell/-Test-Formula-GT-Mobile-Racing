@@ -7,4 +7,3 @@ CREATE TABLE IF NOT EXISTS lap_times(lap_time_id INTEGER PRIMARY KEY,session_id 
 CREATE TABLE IF NOT EXISTS lap_sectors(lap_sector_id INTEGER PRIMARY KEY,lap_time_id INTEGER REFERENCES lap_times,sector_number INTEGER CHECK(sector_number BETWEEN 1 AND 3),duration_ms INTEGER,UNIQUE(lap_time_id,sector_number));
 
 -- Indexes
-CREATE INDEX IF NOT EXISTS idx_laps_session_driver_number ON lap_times(session_id,driver_id,lap_number);
