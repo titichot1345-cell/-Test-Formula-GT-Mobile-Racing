@@ -1,0 +1,62 @@
+[
+  {
+    "constructor_id": "red_bull",
+    "constructor_name": "Red Bull",
+    "nationality": "Austrian",
+    "source_status": "UNVERIFIED"
+  },
+  {
+    "constructor_id": "aston_martin",
+    "constructor_name": "Aston Martin",
+    "nationality": "British",
+    "source_status": "UNVERIFIED"
+  },
+  {
+    "constructor_id": "ferrari",
+    "constructor_name": "Ferrari",
+    "nationality": "Italian",
+    "source_status": "UNVERIFIED"
+  },
+  {
+    "constructor_id": "mercedes",
+    "constructor_name": "Mercedes",
+    "nationality": "German",
+    "source_status": "UNVERIFIED"
+  },
+  {
+    "constructor_id": "alfa",
+    "constructor_name": "Alfa Romeo",
+    "nationality": "Swiss",
+    "source_status": "UNVERIFIED"
+  },
+  {
+    "constructor_id": "alpine",
+    "constructor_name": "Alpine F1 Team",
+    "nationality": "French",
+    "source_status": "UNVERIFIED"
+  },
+  {
+    "constructor_id": "williams",
+    "constructor_name": "Williams",
+    "nationality": "British",
+    "source_status": "UNVERIFIED"
+  },
+  {
+    "constructor_id": "alphatauri",
+    "constructor_name": "AlphaTauri",
+    "nationality": "Italian",
+    "source_status": "UNVERIFIED"
+  },
+  {
+    "constructor_id": "haas",
+    "constructor_name": "Haas F1 Team",
+    "nationality": "American",
+    "source_status": "UNVERIFIED"
+  },
+  {
+    "constructor_id": "mclaren",
+    "constructor_name": "McLaren",
+    "nationality": "British",
+    "source_status": "UNVERIFIED"
+  }
+]

@@ -1,0 +1,12 @@
+[
+  {
+    "season_id": 1,
+    "season_year": 2023,
+    "season_status": "COMPLETED",
+    "regulation_version": null,
+    "scheduled_races": null,
+    "completed_races": null,
+    "points_system": null,
+    "source_status": "UNVERIFIED"
+  }
+]

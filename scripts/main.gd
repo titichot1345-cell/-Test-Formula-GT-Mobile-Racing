@@ -11,6 +11,7 @@ const BRAKE_FORCE := 48.0
 const AERO_DRAG := 0.012
 const DOWNFORCE := 0.035
 const GRIP_BASE := 1.0
+const HistoricalDataReader = preload("res://systems/data/formula_gt_historical_data.gd")
 
 var car: Node3D
 var camera: Camera3D
@@ -30,6 +31,7 @@ var timing_manager: RaceTimingManager
 var race_control: RaceControlManager
 var dashboard: RaceDashboard
 var race_manager: RaceManager
+var historical_data
 var ai_cars: Array[AIOpponent] = []
 var player_progress := 0.0
 var last_pit_duration := 0.0
@@ -66,6 +68,9 @@ func _ready() -> void:
 	race_control = RaceControlManager.new()
 	race_manager = RaceManager.new()
 	race_manager.configure(5)
+	historical_data = HistoricalDataReader.new()
+	if not historical_data.load_all():
+		push_warning("Historical archive unavailable: " + historical_data.load_error)
 	race_manager.register_driver("PLAYER", "YOU", "FORMULA GT", 1, true)
 	race_manager.register_driver("AI_1", "A. NOVA", "BLUE ARROW", 2)
 	race_manager.register_driver("AI_2", "M. VEGA", "RED COMET", 3)

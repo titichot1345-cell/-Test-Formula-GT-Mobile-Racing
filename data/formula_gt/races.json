@@ -1,0 +1,19 @@
+[
+  {
+    "race_id": 202301,
+    "season_id": 1,
+    "circuit_id": "bahrain",
+    "round": 1,
+    "race_name": "Bahrain Grand Prix",
+    "race_date": "2023-03-05",
+    "scheduled_laps": 57,
+    "completed_laps": null,
+    "duration_ms": null,
+    "race_status": "COMPLETED",
+    "weather_summary": null,
+    "winner_driver_id": null,
+    "fastest_lap_driver_id": null,
+    "safety_car_periods": null,
+    "red_flag_periods": null
+  }
+]

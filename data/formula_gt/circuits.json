@@ -1,0 +1,19 @@
+[
+  {
+    "circuit_id": "bahrain",
+    "circuit_name": "Bahrain International Circuit",
+    "country": "Bahrain",
+    "city": "Sakhir",
+    "latitude": 26.0325,
+    "longitude": 50.5106,
+    "track_length_km": null,
+    "corner_count": null,
+    "circuit_type": null,
+    "layout_url": null,
+    "elevation_m": null,
+    "surface_characteristics": null,
+    "overtaking_characteristics": null,
+    "drs_zones_json": null,
+    "source_status": "UNVERIFIED"
+  }
+]

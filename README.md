@@ -29,3 +29,12 @@ The current game has no opponent-car simulation, so AI strategy is a reusable mo
 - AI profiles currently differ in target pace; overtaking, pit strategy, DRS and ERS are not implemented yet.
 - Smoke test: godot --headless --path . --script res://tests/race_manager_smoke_test.gd
 - The smoke test has not been run in this environment; Godot runtime validation is required.
+
+
+## Historical race archive (first data integration)
+- A built-in JSON data reader is integrated at `systems/data/formula_gt_historical_data.gd`.
+- The LIVE dashboard now includes an ARCHIVE page for the Bahrain Grand Prix 2023 Round 1 classification.
+- Data is loaded from `res://data/formula_gt/` using Godot's built-in FileAccess and JSON APIs; no SQLite plugin or paid add-on is required.
+- Current archive coverage is one event only. Race, qualifying and pit-stop data are marked PARTIALLY_VERIFIED because the completed audit checked consistency against source API responses rather than complete independent official verification.
+- Smoke test command: `godot --headless --path . --script res://tests/historical_data_smoke_test.gd`.
+- This environment does not have the Godot executable, so this smoke test must still be run in Godot 4 on the project device before calling the integration runtime-tested.
