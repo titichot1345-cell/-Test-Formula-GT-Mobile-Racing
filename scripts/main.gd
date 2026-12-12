@@ -40,6 +40,9 @@ var tyre_compound := 2
 var tyre_wear := 0.0
 var tyre_temperature := 82.0
 var pit_message_time := 0.0
+var pit_lane_progress := 0.0
+const PIT_ENTRY_PROGRESS := 0.955
+const PIT_BOX_PROGRESS := 0.43
 var circuit_names: Array = []
 var circuit_index := 0
 var rain_mode := 0
@@ -316,17 +319,12 @@ func _cycle_tyre() -> void:
 	status_label.text = "SELECTED " + TYRE_NAMES[tyre_compound]
 
 func _do_pit_stop() -> void:
-	if speed > 1.5:
-		status_label.text = "SLOW DOWN TO PIT"
-		pit_message_time = 2.5
-		return
-	speed = 0.0
-	var loss := pit_manager.service(tyre_manager, TYRE_NAMES[tyre_compound])
-	last_pit_duration = loss
-	timing_manager.add_pit_time(loss)
-	race_manager.advance_time(loss)
-	status_label.text = "PIT SERVICE COMPLETE +%.1fs" % loss
-	pit_message_time = 3.0
+	if pit_manager.request_pit(TYRE_NAMES[tyre_compound]):
+		status_label.text = "PIT REQUESTED - BOX THIS LAP"
+	else:
+		status_label.text = "PIT REQUEST UNAVAILABLE"
+	pit_message_time = 2.5
+
 
 func _update_tyre(delta: float, gas: bool, brake: bool, grip: float) -> float:
 	var value := tyre_manager.update(delta, speed, steering, 1.0 if gas else 0.0, 1.0 if brake else 0.0, off_track, weather_manager)
@@ -402,20 +400,66 @@ func _physics_process(delta: float) -> void:
 		steer_target += 1.0
 	steering = move_toward(steering, steer_target, 1.8 * delta)
 	if not player_finished:
-		player_progress = fposmod(player_progress + speed * delta / maxf(1.0, spa_circuit.get_track_length_world()), 1.0)
-		lateral_offset = move_toward(lateral_offset, steering * 3.2, 5.0 * delta)
-		var track_sample: Dictionary = spa_circuit.sample_track(player_progress)
-		var tangent: Vector3 = track_sample.tangent
-		var normal := Vector3(-tangent.z, 0.0, tangent.x)
-		car.global_position = track_sample.position + normal * lateral_offset + Vector3.UP * 0.48
-		car.rotation.y = atan2(-tangent.x, -tangent.z) - steering * 0.08
+		if pit_manager.phase == PitStopManager.APPROACH and player_progress >= PIT_ENTRY_PROGRESS:
+			pit_manager.enter_pit_lane()
+			pit_lane_progress = 0.0
+			speed = minf(speed, pit_manager.pit_speed_limit_mps)
+		if pit_manager.phase == PitStopManager.APPROACH:
+			player_progress = fposmod(player_progress + speed * delta / maxf(1.0, spa_circuit.get_track_length_world()), 1.0)
+			lateral_offset = move_toward(lateral_offset, steering * 3.2, 5.0 * delta)
+			var approach_sample: Dictionary = spa_circuit.sample_track(player_progress)
+			var approach_tangent: Vector3 = approach_sample.tangent
+			var approach_normal := Vector3(-approach_tangent.z, 0.0, approach_tangent.x)
+			car.global_position = approach_sample.position + approach_normal * lateral_offset + Vector3.UP * 0.48
+			car.rotation.y = atan2(-approach_tangent.x, -approach_tangent.z) - steering * 0.08
+		elif pit_manager.phase == PitStopManager.PIT_LANE:
+			speed = minf(speed, pit_manager.pit_speed_limit_mps)
+			pit_lane_progress = minf(PIT_BOX_PROGRESS, pit_lane_progress + speed * delta / maxf(1.0, spa_circuit.get_pit_lane_length_world()))
+			var pit_sample: Dictionary = spa_circuit.sample_pit(pit_lane_progress)
+			car.global_position = pit_sample.position + Vector3.UP * 0.48
+			car.rotation.y = atan2(-pit_sample.tangent.x, -pit_sample.tangent.z)
+			if pit_lane_progress >= PIT_BOX_PROGRESS:
+				pit_manager.arrive_at_box()
+				pit_manager.begin_service()
+				speed = 0.0
+		elif pit_manager.phase == PitStopManager.SERVICE:
+			speed = 0.0
+			pit_manager.update_service(delta, tyre_manager)
+			var box_sample: Dictionary = spa_circuit.sample_pit(PIT_BOX_PROGRESS)
+			car.global_position = box_sample.position + Vector3.UP * 0.48
+			car.rotation.y = atan2(-box_sample.tangent.x, -box_sample.tangent.z)
+		elif pit_manager.phase == PitStopManager.EXIT:
+			speed = minf(maxf(speed, 12.0), pit_manager.pit_speed_limit_mps)
+			pit_lane_progress = minf(1.0, pit_lane_progress + speed * delta / maxf(1.0, spa_circuit.get_pit_lane_length_world()))
+			var exit_sample: Dictionary = spa_circuit.sample_pit(pit_lane_progress)
+			car.global_position = exit_sample.position + Vector3.UP * 0.48
+			car.rotation.y = atan2(-exit_sample.tangent.x, -exit_sample.tangent.z)
+			if pit_lane_progress >= 1.0:
+				pit_manager.finish_pit_stop()
+				last_pit_duration = pit_manager.last_total_loss_seconds
+				player_progress = 0.006
+				lateral_offset = 0.0
+				status_label.text = "PIT EXIT - RELEASED"
+				pit_message_time = 3.0
+		else:
+			player_progress = fposmod(player_progress + speed * delta / maxf(1.0, spa_circuit.get_track_length_world()), 1.0)
+			lateral_offset = move_toward(lateral_offset, steering * 3.2, 5.0 * delta)
+			var track_sample: Dictionary = spa_circuit.sample_track(player_progress)
+			var tangent: Vector3 = track_sample.tangent
+			var normal := Vector3(-tangent.z, 0.0, tangent.x)
+			car.global_position = track_sample.position + normal * lateral_offset + Vector3.UP * 0.48
+			car.rotation.y = atan2(-tangent.x, -tangent.z) - steering * 0.08
 
 	_update_gear()
 	var angle := -PI / 2.0 + player_progress * TAU
 	race_manager.advance_time(delta)
+	pit_manager.advance_elapsed(delta)
 	if not player_finished:
-		timing_manager.update(delta, angle)
-		race_manager.update_driver("PLAYER", float(timing_manager.lap_number - 1) + player_progress, speed, String(tyre_manager.selected_compound), tyre_manager.get_average_wear())
+		if pit_manager.is_in_pit():
+			timing_manager.add_pit_time(delta)
+		else:
+			timing_manager.update(delta, angle)
+		race_manager.update_driver("PLAYER", float(timing_manager.lap_number - 1) + player_progress, speed, String(tyre_manager.selected_compound), tyre_manager.get_average_wear(), pit_manager.is_in_pit())
 	for ai in ai_cars:
 		var ai_entry: Dictionary = race_manager.entries.get(ai.driver_id, {})
 		if bool(ai_entry.get("finished", false)) or bool(ai_entry.get("retired", false)):
