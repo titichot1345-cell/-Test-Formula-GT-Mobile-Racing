@@ -72,7 +72,7 @@ func _ready() -> void:
 	timing_manager = RaceTimingManager.new()
 	race_control = RaceControlManager.new()
 	vsc_manager = VSCSectorManager.new()
-	vsc_manager.configure_track(spa_circuit.get_track_length_world() if spa_circuit != null else 7004.0)
+	vsc_manager.configure_track(7004.0)
 	race_control.status_changed.connect(_on_race_control_status_changed)
 	race_manager = RaceManager.new()
 	race_manager.configure(5)
@@ -183,6 +183,7 @@ func _build_track() -> void:
 	spa_circuit = SpaCircuitBuilder.new()
 	spa_circuit.name = "SpaFrancorchamps"
 	add_child(spa_circuit)
+	vsc_manager.configure_track(spa_circuit.get_track_length_world(), 12)
 
 func _add_box(parent: Node3D, size: Vector3, color: Color, pos: Vector3) -> void:
 	var part := MeshInstance3D.new()
@@ -398,7 +399,7 @@ func _physics_process(delta: float) -> void:
 	if race_manager.state == "SAFETY CAR":
 		speed = minf(speed, 23.0)
 	elif race_manager.state == "VIRTUAL SAFETY CAR":
-		speed = minf(speed, 30.0)
+		speed = minf(speed, vsc_manager.get_speed_cap_mps("PLAYER"))
 
 	var steer_target := 0.0
 	if left:
