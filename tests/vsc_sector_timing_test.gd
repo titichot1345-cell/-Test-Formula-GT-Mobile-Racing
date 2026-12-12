@@ -22,7 +22,12 @@ func _run_tests() -> void:
 	assert(String(player_status.sector_id) == "SPA-SIM-02", "Crossing must advance to second simulation sector")
 	assert(int(player_status.violation_count) == 1, "Early crossing must be counted")
 	assert(violation_events.size() == 1, "Early crossing must emit one violation event")
-	assert(vsc.get_event_log().any(func(event: Dictionary) -> bool: return String(event.event_type) == "VSC_VIOLATION"), "Violation must be recorded in the event log")
+	var has_violation_event := false
+	for event in vsc.get_event_log():
+		if String(event.get("event_type", "")) == "VSC_VIOLATION":
+			has_violation_event = true
+	assert(has_violation_event, "Violation must be recorded in the event log")
+	assert(not vsc.load_official_profile({"verification_status":"REFERENCE_ONLY_NOT_YET_DIGITISED","marshalling_sectors":[]} ), "Incomplete public reference data must not activate official profile mode")
 
 	var race := RaceManager.new()
 	race.register_driver("PLAYER", "YOU", "FORMULA GT", 1, true)
