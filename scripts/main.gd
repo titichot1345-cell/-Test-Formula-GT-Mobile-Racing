@@ -3,12 +3,6 @@ extends Node3D
 # Mobile-friendly formula racing simulator prototype.
 # Units: metres, seconds, metres/second, radians.
 const TRACK_WIDTH := 13.0
-const MAX_STEER_ANGLE := 0.42
-const WHEELBASE := 3.6
-const ENGINE_FORCE := 34.0
-const BRAKE_FORCE := 48.0
-const AERO_DRAG := 0.012
-const DOWNFORCE := 0.035
 const GRIP_BASE := 1.0
 const HistoricalDataReader = preload("res://systems/data/formula_gt_historical_data.gd")
 
@@ -31,6 +25,10 @@ var race_control: RaceControlManager
 var vsc_manager: VSCSectorManager
 var dashboard: RaceDashboard
 var race_manager: RaceManager
+var vehicle_config: VehicleConfig
+var vehicle_state: VehicleState
+var vehicle_dynamics: VehicleDynamics
+var last_dynamics_output: Dictionary = {}
 var historical_data
 var ai_cars: Array[AIOpponent] = []
 var vsc_penalty_count_by_driver: Dictionary = {}
@@ -78,6 +76,10 @@ func _ready() -> void:
 	race_control.status_changed.connect(_on_race_control_status_changed)
 	race_manager = RaceManager.new()
 	race_manager.configure(5)
+	vehicle_config = VehicleConfig.new()
+	vehicle_state = VehicleState.new()
+	vehicle_dynamics = VehicleDynamics.new()
+	vehicle_dynamics.configure(vehicle_config)
 	historical_data = HistoricalDataReader.new()
 	if not historical_data.load_all():
 		push_warning("Historical archive unavailable: " + historical_data.load_error)
@@ -372,6 +374,8 @@ func _physics_process(delta: float) -> void:
 	weather_manager.update_weather(delta)
 	if race_manager.state not in ["RACING", "SAFETY CAR", "VIRTUAL SAFETY CAR"]:
 		speed = 0.0
+		vehicle_state.speed_mps = 0.0
+		vehicle_state.lateral_velocity_mps = 0.0
 		steering = 0.0
 		lap_time = timing_manager.lap_time
 		speed_label.text = "%03d km/h" % roundi(speed * 3.6)
@@ -404,24 +408,34 @@ func _physics_process(delta: float) -> void:
 	if off_track:
 		grip = 0.48
 
-	var throttle_force := ENGINE_FORCE if gas else 0.0
-	var brake_force := BRAKE_FORCE if brake else 0.0
-	var aero_drag := AERO_DRAG * speed * speed
-	var downforce := DOWNFORCE * speed * speed
-	var tyre_grip := 1.0 if player_finished else _update_tyre(delta, gas, brake, grip)
-	var acceleration := (throttle_force - brake_force - aero_drag) * tyre_grip
-	speed = clampf(speed + acceleration * delta, 0.0, 94.0)
-	if race_manager.state == "SAFETY CAR":
-		speed = minf(speed, 23.0)
-	elif race_manager.state == "VIRTUAL SAFETY CAR":
-		speed = minf(speed, vsc_manager.get_speed_cap_mps("PLAYER"))
-
 	var steer_target := 0.0
 	if left:
 		steer_target -= 1.0
 	if right:
 		steer_target += 1.0
 	steering = move_toward(steering, steer_target, 1.8 * delta)
+
+	var tyre_grip := 1.0 if player_finished else _update_tyre(delta, gas, brake, grip)
+	if player_finished:
+		vehicle_state.speed_mps = 0.0
+		vehicle_state.lateral_velocity_mps = 0.0
+		speed = 0.0
+	else:
+		last_dynamics_output = vehicle_dynamics.step(
+			vehicle_state,
+			steering,
+			1.0 if gas else 0.0,
+			1.0 if brake else 0.0,
+			tyre_grip,
+			delta
+		)
+		speed = vehicle_state.speed_mps
+
+	if race_manager.state == "SAFETY CAR":
+		speed = minf(speed, 23.0)
+	elif race_manager.state == "VIRTUAL SAFETY CAR":
+		speed = minf(speed, vsc_manager.get_speed_cap_mps("PLAYER"))
+	vehicle_state.speed_mps = speed
 	if not player_finished:
 		if pit_manager.phase == PitStopManager.APPROACH and player_progress >= PIT_ENTRY_PROGRESS:
 			pit_manager.enter_pit_lane()
@@ -473,6 +487,8 @@ func _physics_process(delta: float) -> void:
 			car.global_position = track_sample.position + normal * lateral_offset + Vector3.UP * 0.48
 			car.rotation.y = atan2(-tangent.x, -tangent.z) - steering * 0.08
 
+	# Keep the dynamics state synchronized with pit-lane/service speed overrides.
+	vehicle_state.speed_mps = speed
 	_update_gear()
 	var angle := -PI / 2.0 + player_progress * TAU
 	race_manager.advance_time(delta)
@@ -532,4 +548,13 @@ func _physics_process(delta: float) -> void:
 	for wheel_id in TyreManager.IDS:
 		var wheel: Dictionary = tyre_manager.wheels[wheel_id]
 		wheel_lines.append("%s %dC %2.1fpsi %d%%" % [wheel_id, roundi(float(wheel["core_temp_c"])), float(wheel["pressure_psi"]), roundi(float(wheel["wear"]))])
+	wheel_lines.append("LAT G %.2f | SLIP F/R %.1f/%.1f deg" % [
+		vehicle_state.lateral_accel_mps2 / 9.81,
+		rad_to_deg(vehicle_state.front_slip_angle_rad),
+		rad_to_deg(vehicle_state.rear_slip_angle_rad)
+	])
+	wheel_lines.append("AERO %.1f kN | LOAD %.1f kN" % [
+		float(last_dynamics_output.get("downforce_n", 0.0)) / 1000.0,
+		float(last_dynamics_output.get("total_vertical_load_n", 0.0)) / 1000.0
+	])
 	telemetry_label.text = "\n".join(wheel_lines)

@@ -54,3 +54,19 @@ Updated: 2026-12-12
 - RaceManager gap/interval estimates previously multiplied progress difference by a hard-coded `TAU * 42.0`. Added a configurable circuit length and wired it to the active Spa circuit length.
 - Updated README to resolve contradictory statements about whether AI opponents exist.
 - Godot runtime, smoke tests and Android device validation remain NOT RUN. No claim of runtime success is made.
+
+
+## 2026-12-12 — Phase 1 core vehicle-physics foundation
+- Created isolated branch `feature/phase1-core-vehicle-physics` from `fix/runtime-ai-race-progress`; the source branch remains unchanged.
+- Re-inspected the live branch contents before editing.
+- Fixed the startup identifier mismatch in `scripts/main.gd`: all initialization references now use the declared `race_manager` member rather than the undeclared `trace_manager`.
+- Added `systems/physics/vehicle_config.gd`, `vehicle_state.gd`, `tyre_force_model.gd` and `vehicle_dynamics.gd`.
+- Routed player longitudinal speed calculation through VehicleDynamics, using the existing TyreManager grip output. Kept the existing steering controls, track-following position, pit flow, AI and race management integration.
+- Added telemetry for lateral acceleration, front/rear slip angles, aerodynamic downforce and total vertical load.
+- Added `tests/vehicle_physics_test.gd` for acceleration, braking, slip-angle, wheel-load and combined-slip checks.
+- Set the project physics tick rate explicitly to 60 Hz.
+- Static source review only. Godot parser/runtime, smoke tests and Android device tests are NOT RUN in this environment. No runtime or performance success is claimed.
+- Known limitation: this phase uses a 2-axle bicycle model and a hybrid track-following visual path. It is not yet a full 4-wheel suspension/rigid-body F1 simulator. Further work must integrate wheel-specific suspension, tyre forces and vehicle pose without replacing existing race systems.
+
+- Follow-up static review: synchronized VehicleState speed after the existing pit-lane/service overrides so the model does not carry stale speed through a stationary service phase.
+- Execution environment check: no `godot` or `godot4` executable is available in the connected shell; GDScript parsing and test execution therefore remain NOT RUN.
