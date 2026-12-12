@@ -54,3 +54,16 @@ Updated: 2026-12-11
 - DRS/ERS are prototype gameplay approximations; no FIA DRS zone logic or ERS energy-harvesting model is claimed.
 - Static source review completed; Godot is not installed in this execution environment, so the smoke test and Android device test were NOT RUN.
 - No paid tools, cloud machines, paid APIs or CI workflows were used.
+
+
+## Monoposto-inspired control expansion (2026-12-12)
+- Added five input modes: on-screen wheel, buttons, accelerometer tilt, gyroscope steering and controller.
+- Added Driving Controls panel for steer sensitivity, accelerator/brake pressure, steering helper, anti-spin and pedal slide sensitivity.
+- Touch and controller analog pedal values now feed both the engine/brake force calculation and tyre model.
+- Anti-spin reduces engine force under combined steering and throttle; this is a simplified game traction-control approximation, not a measured tyre-slip model.
+- Added controller stick/triggers and shoulder-button shifting.
+- Enabled Android accelerometer and gyroscope project settings.
+- Optional haptic track-limit warning was added; check Android export VIBRATE permission.
+- Smoke test expanded for new modes and settings.
+- No Monoposto source code, assets or exact screen design copied.
+- Godot runtime and actual Android/gyro/gamepad tests remain NOT RUN.
