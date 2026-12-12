@@ -35,6 +35,7 @@ var race_manager: RaceManager
 var touch_control: Control
 var touch_steering := 0.0
 var steering_assist := 0.5
+var steering_sensitivity := 1.0
 var drs_enabled := false
 var ers_enabled := false
 var pit_limiter_enabled := false
@@ -65,6 +66,11 @@ var session_time := 0.0
 var previous_track_angle := -PI / 2.0
 var throttle_pressed := false
 var brake_pressed := false
+var throttle_input := 0.0
+var brake_input := 0.0
+var anti_spin_level := 0.25
+var haptics_enabled := true
+var previous_off_track := false
 var left_pressed := false
 var right_pressed := false
 var off_track := false
@@ -383,13 +389,18 @@ func _on_touch_control_changed(state: Dictionary) -> void:
 			gear = maxi(1, gear - 1)
 			return
 	touch_steering = float(state.get("steering", touch_steering))
-	throttle_pressed = float(state.get("throttle", 0.0)) > 0.5
-	brake_pressed = float(state.get("brake", 0.0)) > 0.5
+	throttle_input = clampf(float(state.get("throttle", throttle_input)), 0.0, 1.0)
+	brake_input = clampf(float(state.get("brake", brake_input)), 0.0, 1.0)
+	throttle_pressed = throttle_input > 0.01
+	brake_pressed = brake_input > 0.01
 	drs_enabled = bool(state.get("drs", drs_enabled))
 	ers_enabled = bool(state.get("ers", ers_enabled))
 	pit_limiter_enabled = bool(state.get("pit_limiter", pit_limiter_enabled))
 	manual_gear_enabled = bool(state.get("manual_gear", manual_gear_enabled))
 	steering_assist = float(state.get("assist", steering_assist))
+	steering_sensitivity = float(state.get("sensitivity", steering_sensitivity))
+	anti_spin_level = float(state.get("anti_spin", anti_spin_level))
+	haptics_enabled = bool(state.get("haptics", haptics_enabled))
 
 func _set_control(action: String, pressed: bool) -> void:
 	match action:
@@ -432,8 +443,8 @@ func _do_pit_stop() -> void:
 	status_label.text = "PIT SERVICE COMPLETE +%.1fs" % loss
 	pit_message_time = 3.0
 
-func _update_tyre(delta: float, gas: bool, brake: bool, grip: float) -> float:
-	var value := tyre_manager.update(delta, speed, steering, 1.0 if gas else 0.0, 1.0 if brake else 0.0, off_track, weather_manager)
+func _update_tyre(delta: float, throttle_value: float, brake_value: float, grip: float) -> float:
+	var value := tyre_manager.update(delta, speed, steering, throttle_value, brake_value, off_track, weather_manager)
 	return grip * value
 
 func _update_gear() -> void:
@@ -454,13 +465,20 @@ func _format_time(value: float) -> String:
 func _process(delta: float) -> void:
 	session_time += delta
 
-	var gas := throttle_pressed or Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W)
-	var brake := brake_pressed or Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S)
+	var gas_input: float = maxf(throttle_input, 1.0 if (Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W)) else 0.0)
+	var brake_input_value: float = maxf(brake_input, 1.0 if (Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S)) else 0.0)
+	gas_input = clampf(gas_input, 0.0, 1.0)
+	brake_input_value = clampf(brake_input_value, 0.0, 1.0)
+	var gas := gas_input > 0.01
+	var brake := brake_input_value > 0.01
 	var left := left_pressed or Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A)
 	var right := right_pressed or Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D)
 
 	var track_distance := Vector2(car.global_position.x, car.global_position.z).length()
 	off_track = absf(track_distance - TRACK_RADIUS) > TRACK_WIDTH * 0.5
+	if off_track and not previous_off_track and haptics_enabled:
+		Input.vibrate_handheld(70, 0.35)
+	previous_off_track = off_track
 	var grip := GRIP_BASE
 	if off_track:
 		grip = 0.48
@@ -470,22 +488,23 @@ func _process(delta: float) -> void:
 		ers_energy_percent = maxf(0.0, ers_energy_percent - 8.0 * delta)
 	elif brake:
 		ers_energy_percent = minf(100.0, ers_energy_percent + 3.5 * delta)
-	var drs_active := drs_enabled and absf(touch_steering) < 0.12 and not left and not right and speed > 18.0
-	var throttle_force := ENGINE_FORCE * (1.18 if ers_active else 1.0) if gas else 0.0
-	var brake_force := BRAKE_FORCE if brake else 0.0
-	var aero_drag := AERO_DRAG * speed * speed * (0.68 if drs_active else 1.0)
-	var downforce := DOWNFORCE * speed * speed
-	var tyre_grip := _update_tyre(delta, gas, brake, grip)
-	var acceleration := (throttle_force - brake_force - aero_drag) * tyre_grip
-	speed = clampf(speed + acceleration * delta, 0.0, 22.22 if pit_limiter_enabled else 94.0)
-
 	var steer_input := touch_steering
 	if left:
 		steer_input -= 1.0
 	if right:
 		steer_input += 1.0
-	steer_input = clampf(steer_input, -1.0, 1.0)
+	steer_input = clampf(steer_input * steering_sensitivity, -1.0, 1.0)
 	var speed_factor := clampf(speed / 12.0, 0.0, 1.0)
+	var spin_cut := clampf(absf(steer_input) * gas_input * anti_spin_level * speed_factor, 0.0, 0.65)
+	var drs_active := drs_enabled and absf(steer_input) < 0.12 and not left and not right and speed > 18.0
+	var throttle_force := ENGINE_FORCE * gas_input * (1.18 if ers_active else 1.0) * (1.0 - spin_cut)
+	var brake_force := BRAKE_FORCE * brake_input_value
+	var aero_drag := AERO_DRAG * speed * speed * (0.68 if drs_active else 1.0)
+	var downforce := DOWNFORCE * speed * speed
+	var tyre_grip := _update_tyre(delta, gas_input, brake_input_value, grip)
+	var acceleration := (throttle_force - brake_force - aero_drag) * tyre_grip
+	speed = clampf(speed + acceleration * delta, 0.0, 22.22 if pit_limiter_enabled else 94.0)
+
 	var steer_target := steer_input * MAX_STEER_ANGLE * lerpf(1.0, 0.78, steering_assist * speed_factor)
 	steering = move_toward(steering, steer_target, (1.8 + steering_assist * 1.6) * delta)
 	var yaw_rate := (speed / WHEELBASE) * tan(steering) * (1.0 / (1.0 + downforce * 0.012))
