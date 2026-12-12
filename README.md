@@ -43,3 +43,14 @@ The game currently spawns three basic AI opponent cars and registers them with R
 - The historical archive uses `FileAccess.get_file_as_string()` to read plain JSON files.
 - Before exporting an APK, make sure the Android export preset includes these non-resource files. Use an export mode that includes all project files or add `*.json` to the non-resource export filter.
 - The Godot editor can read these files during development even when an export preset would omit them. Confirm the files are present in the exported package before treating an APK build as data-tested.
+
+
+## Phase 1 — core vehicle physics foundation
+- Added typed SI-unit vehicle configuration and state resources under `systems/physics/`.
+- Added a first 2-axle bicycle-dynamics model: power-limited drive, braking, aerodynamic drag/downforce, longitudinal load transfer, front/rear slip angles, yaw response and combined-slip force limiting.
+- The existing TyreManager remains the source of the live grip multiplier; no duplicate tyre lifecycle or wear model was introduced.
+- The player speed update now goes through VehicleDynamics. Existing circuit sampling, pit-lane movement, AI, race-control flow and touch buttons are retained.
+- Four-corner vertical load estimates, slip angles and lateral acceleration are exposed to the current telemetry HUD.
+- This is an initial hybrid integration: visual position still follows the existing circuit path, so the car is not yet a fully unconstrained rigid-body vehicle. Suspension travel, per-wheel suspension forces, tyre relaxation, engine/ERS thermal states, detailed differential/gearbox physics and track-surface evolution remain future phases.
+- The baseline coefficients are configurable gameplay starting values, not official F1 team data or validated vehicle measurements.
+- Test script: `godot --headless --path . --script res://tests/vehicle_physics_test.gd`. It has been added but has not yet been run in this environment.
