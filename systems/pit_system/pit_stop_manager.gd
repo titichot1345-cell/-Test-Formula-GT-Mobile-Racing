@@ -25,7 +25,9 @@ func request_pit(compound: String) -> bool:
 	_set_phase(APPROACH)
 	return true
 func enter_pit_lane() -> void:
-	if phase == APPROACH: _set_phase(PIT_LANE)
+	if phase == APPROACH:
+		total_elapsed = 0.0
+		_set_phase(PIT_LANE)
 func arrive_at_box() -> void:
 	if phase == PIT_LANE: _set_phase(BOX)
 func begin_service() -> void:
@@ -47,9 +49,9 @@ func finish_pit_stop() -> void:
 	last_total_loss_seconds = total_elapsed
 	_set_phase(IDLE)
 func advance_elapsed(delta: float) -> void:
-	if phase != IDLE: total_elapsed += maxf(0.0, delta)
+	if is_in_pit(): total_elapsed += maxf(0.0, delta)
 func is_in_pit() -> bool:
-	return phase in [APPROACH, PIT_LANE, BOX, SERVICE, EXIT]
+	return phase in [PIT_LANE, BOX, SERVICE, EXIT]
 func _set_phase(value: String) -> void:
 	if phase == value: return
 	phase = value
