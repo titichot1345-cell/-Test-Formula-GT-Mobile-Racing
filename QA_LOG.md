@@ -67,3 +67,14 @@ Updated: 2026-12-11
 - Smoke test expanded for new modes and settings.
 - No Monoposto source code, assets or exact screen design copied.
 - Godot runtime and actual Android/gyro/gamepad tests remain NOT RUN.
+
+
+## Touch-control recovery and final source review (2026-12-12)
+- Replaced the incomplete TouchControl script with a complete, self-contained implementation after static inspection identified a truncated file.
+- Confirmed the control script now contains the input, multi-touch, layout save/load, settings save/load, state publication and drawing functions.
+- Confirmed the game script consumes analog throttle/brake values in both engine/brake force and tyre simulation, and receives steering, assist, sensitivity, anti-spin, DRS/ERS and pit-limiter state.
+- Confirmed the project enables accelerometer and gyroscope settings; controller support reads the left stick and analog triggers and uses shoulder buttons for gear changes.
+- Updated the smoke test to cover all five input modes, pedal pressure normalization, two-touch pedal input, simultaneous left/right cancelation, steering, settings and layout persistence logic.
+- Static repository checks completed. Godot parser/runtime, the smoke test, actual Android sensors, controller hardware, haptics and performance remain NOT RUN in this environment.
+- Android export must be checked for VIBRATE permission before haptic feedback can be relied on. Sensor axes and controller mappings need device calibration.
+- All work used the existing free GitHub repository tools; no paid tools, cloud machines, paid APIs, or CI workflows used.
