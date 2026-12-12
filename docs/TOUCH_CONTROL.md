@@ -13,7 +13,7 @@ Android-first touch controls for Godot 4. The system supports wheel drag, left/r
 - Touch the mode control to cycle WHEEL → BUTTONS → TILT.
 - Touch ASSIST to cycle steering assistance from 0% to 100%.
 - Hold THROTTLE and/or BRAKE while steering with another finger. Separate touch indices are tracked, so concurrent inputs are supported.
-- DRS, ERS and PIT are toggle controls. G+ and G- request manual gear changes.
+- DRS, ERS and PIT are toggle controls. G+ and G- request manual gear changes; AUTO/MAN switches automatic/manual shifting.
 
 ## Physics integration
 The current project uses a custom Node3D kinematic-style movement model in `scripts/main.gd`, not a RigidBody3D/VehicleBody3D chassis. Touch inputs feed the existing throttle force, brake force, steering/yaw and speed-cap calculations. DRS/ERS are gameplay approximations and must not be described as FIA-accurate energy/aero simulation.
