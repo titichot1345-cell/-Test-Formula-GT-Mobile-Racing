@@ -182,6 +182,7 @@ func _on_setting_changed(value: float, setting: String) -> void:
 			anti_spin_level = value
 		"pedal_slide_sensitivity":
 			pedal_slide_sensitivity = value
+	_recalculate_hold_controls()
 	_save_settings()
 	_publish_state()
 
