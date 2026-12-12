@@ -45,3 +45,12 @@ Updated: 2026-12-11
 ## Change log
 - 2026-12-11: Added this free-only tooling policy and initial QA inventory.
 - 2026-12-11: No paid services, subscriptions, credits, cloud machine changes or CI runs were initiated.
+
+
+## Touch Control implementation (2026-12-12)
+- Added `systems/input/touch_control.gd` with independent touch-index tracking for concurrent steering/pedal inputs, three steering modes, adjustable assist, editable saved layout, DRS/ERS/pit-limiter toggles and gear controls.
+- Connected touch values to the existing custom player movement model in `scripts/main.gd`.
+- Added `tests/touch_control_smoke_test.gd` and `docs/TOUCH_CONTROL.md`.
+- DRS/ERS are prototype gameplay approximations; no FIA DRS zone logic or ERS energy-harvesting model is claimed.
+- Static source review completed; Godot is not installed in this execution environment, so the smoke test and Android device test were NOT RUN.
+- No paid tools, cloud machines, paid APIs or CI workflows were used.
