@@ -41,7 +41,7 @@ func _build_visual()->void:
 	mat.albedo_color=Color(0.08,0.32,0.88)
 	body.material_override=mat
 	add_child(body)
-func update_ai(delta: float, race_state: String, player_progress: float) -> void:
+func update_ai(delta: float, race_state: String, player_progress: float, vsc: VSCSectorManager = null) -> void:
 	if race_state not in ["RACING", "SAFETY CAR", "VIRTUAL SAFETY CAR"]:
 		return
 	var angle: float = -PI / 2.0 + fposmod(progress, 1.0) * TAU
@@ -50,7 +50,7 @@ func update_ai(delta: float, race_state: String, player_progress: float) -> void
 	if race_state == "SAFETY CAR":
 		desired = minf(desired, 23.0)
 	elif race_state == "VIRTUAL SAFETY CAR":
-		desired = minf(desired, 30.0)
+		desired = minf(desired, vsc.get_speed_cap_mps(driver_id) if vsc != null else 32.0)
 	var gap: float = fposmod(player_progress - progress, 1.0)
 	if gap > 0.5:
 		gap = 1.0 - gap
@@ -66,8 +66,10 @@ func update_ai(delta: float, race_state: String, player_progress: float) -> void
 	if race_state == "SAFETY CAR":
 		speed = minf(speed, 23.0)
 	elif race_state == "VIRTUAL SAFETY CAR":
-		speed = minf(speed, 30.0)
+		speed = minf(speed, vsc.get_speed_cap_mps(driver_id) if vsc != null else 32.0)
 	progress = fposmod(progress + speed * delta / maxf(1.0, circuit.get_track_length_world() if circuit != null else 260.0), 1.0)
+	if race_state == "VIRTUAL SAFETY CAR" and vsc != null:
+		vsc.update_driver(driver_id, progress, delta, speed)
 	if circuit != null:
 		var sample: Dictionary = circuit.sample_track(progress)
 		var tangent: Vector3 = sample.tangent
