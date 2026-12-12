@@ -402,6 +402,27 @@
   "runtime_policy": {
     "status": "REFERENCE_ONLY_NOT_YET_DIGITISED",
     "simulation_fallback": "The game currently uses equal-distance test sectors and a 32 m/s reference speed. These values are simulation-only and must be visibly labelled as such.",
-    "do_not_claim_fia_accuracy": true
+    "do_not_claim_fia_accuracy": true,
+    "pending_compliance_items": [
+      "Digitise the 22 light-panel positions against the original 2026 FIA circuit map and calibrate them to the project's independent Spa spline.",
+      "Digitise Safety Car Line 1 and Safety Car Line 2 and map their progress values.",
+      "Import the actual FIA ECU timing thresholds for each marshalling sector and both Safety Car Lines before enabling an FIA-verified timing mode."
+    ]
+  },
+  "safety_car_lines": {
+    "line_1": {
+      "label": "Safety Car Line 1",
+      "progress": null,
+      "godot_world_position": null,
+      "status": "VISUALLY_MARKED_IN_EVENT_DRAWING_NOT_DIGITISED"
+    },
+    "line_2": {
+      "label": "Safety Car Line 2",
+      "progress": null,
+      "godot_world_position": null,
+      "status": "VISUALLY_MARKED_IN_EVENT_DRAWING_NOT_DIGITISED"
+    },
+    "minimum_time_seconds": null,
+    "minimum_time_status": "FIA_ECU_VALUE_NOT_PUBLISHED_IN_PUBLIC_EVENT_DOCUMENTS"
   }
 }
