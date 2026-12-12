@@ -182,6 +182,7 @@ func _toggle_settings() -> void:
 
 func _save_settings() -> void:
 	var config := ConfigFile.new()
+	config.load("user://touch_controls.cfg")
 	config.set_value("settings", "steering_sensitivity", steering_sensitivity)
 	config.set_value("settings", "throttle_pressure", throttle_pressure)
 	config.set_value("settings", "brake_pressure", brake_pressure)
@@ -438,6 +439,7 @@ func _publish_state() -> void:
 
 func _save_layout() -> void:
 	var config := ConfigFile.new()
+	config.load("user://touch_controls.cfg")
 	for action_variant in layout.keys():
 		var action := String(action_variant)
 		var point: Vector2 = layout[action]
