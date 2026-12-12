@@ -16,11 +16,9 @@ const DEFAULT_LAYOUT := {
 	"ers": Vector2(0.81, 0.31),
 	"pit_limiter": Vector2(0.68, 0.31),
 	"mode": Vector2(0.36, 0.62),
-	"settings": Vector2(0.95, 0.20),
-	"haptics": Vector2(0.82, 0.20),
-	"settings": Vector2(0.95, 0.20),
-	"haptics": Vector2(0.82, 0.20),
 	"assist": Vector2(0.49, 0.62),
+	"settings": Vector2(0.95, 0.20),
+	"haptics": Vector2(0.82, 0.20),
 	"edit": Vector2(0.95, 0.10)
 }
 const ACTION_RADIUS := 43.0
@@ -39,9 +37,6 @@ var anti_spin_level := 0.25
 var pedal_slide_sensitivity := 1.0
 var gyro_steering := 0.0
 var controller_steering := 0.0
-var haptics_enabled := true
-var settings_panel: PanelContainer
-var settings_visible := false
 var throttle := 0.0
 var brake := 0.0
 var steering := 0.0
@@ -49,7 +44,10 @@ var drs_enabled := false
 var ers_enabled := false
 var pit_limiter_enabled := false
 var manual_gear_enabled := false
+var haptics_enabled := true
 var layout_edit_mode := false
+var settings_visible := false
+var settings_panel: PanelContainer
 var _last_state: Dictionary = {}
 
 func _ready() -> void:
@@ -94,42 +92,42 @@ func _poll_controller() -> void:
 		return
 	var device_id: int = int(devices[0])
 	var axis: float = Input.get_joy_axis(device_id, JOY_AXIS_LEFT_X)
-	var deadzone: float = 0.12
+	var deadzone := 0.12
 	if absf(axis) <= deadzone:
 		controller_steering = 0.0
 	else:
 		controller_steering = signf(axis) * ((absf(axis) - deadzone) / (1.0 - deadzone))
 	steering = clampf(controller_steering, -1.0, 1.0)
-	var controller_throttle: float = _trigger_value(Input.get_joy_axis(device_id, JOY_AXIS_TRIGGER_RIGHT))
-	var controller_brake: float = _trigger_value(Input.get_joy_axis(device_id, JOY_AXIS_TRIGGER_LEFT))
-	throttle = pow(controller_throttle, pedal_slide_sensitivity) * throttle_pressure
-	brake = pow(controller_brake, pedal_slide_sensitivity) * brake_pressure
+	var trigger_gas := _trigger_value(Input.get_joy_axis(device_id, JOY_AXIS_TRIGGER_RIGHT))
+	var trigger_brake := _trigger_value(Input.get_joy_axis(device_id, JOY_AXIS_TRIGGER_LEFT))
+	throttle = pow(trigger_gas, pedal_slide_sensitivity) * throttle_pressure
+	brake = pow(trigger_brake, pedal_slide_sensitivity) * brake_pressure
 	_publish_state()
 
 func _build_settings_panel() -> void:
 	settings_panel = PanelContainer.new()
-	settings_panel.anchor_left = 0.25
-	settings_panel.anchor_right = 0.75
-	settings_panel.anchor_top = 0.12
-	settings_panel.anchor_bottom = 0.88
+	settings_panel.anchor_left = 0.20
+	settings_panel.anchor_right = 0.80
+	settings_panel.anchor_top = 0.08
+	settings_panel.anchor_bottom = 0.92
 	settings_panel.visible = false
 	settings_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	settings_panel.z_index = 100
 	add_child(settings_panel)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
+	column.add_theme_constant_override("separation", 6)
 	settings_panel.add_child(column)
 	var heading := Label.new()
 	heading.text = "DRIVING CONTROLS"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.add_theme_font_size_override("font_size", 22)
 	column.add_child(heading)
-	_add_setting_slider(column, "Steer sensitivity", "steering_sensitivity", 0.5, 1.8, 0.05)
+	_add_setting_slider(column, "Steering sensitivity", "steering_sensitivity", 0.5, 1.8, 0.05)
 	_add_setting_slider(column, "Accelerator pressure", "throttle_pressure", 0.3, 1.0, 0.05)
 	_add_setting_slider(column, "Brake pressure", "brake_pressure", 0.3, 1.0, 0.05)
 	_add_setting_slider(column, "Steer helper", "steering_assist", 0.0, 1.0, 0.05)
 	_add_setting_slider(column, "Anti-spin", "anti_spin_level", 0.0, 1.0, 0.05)
-	_add_setting_slider(column, "Pedal slide sensitivity", "pedal_slide_sensitivity", 0.5, 2.0, 0.05)
+	_add_setting_slider(column, "Pedal response", "pedal_slide_sensitivity", 0.5, 2.0, 0.05)
 	var note := Label.new()
 	note.text = "Settings are saved on this device."
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -148,7 +146,7 @@ func _add_setting_slider(parent: VBoxContainer, caption: String, setting: String
 	slider.min_value = minimum
 	slider.max_value = maximum
 	slider.step = step
-	slider.custom_minimum_size = Vector2(260.0, 34.0)
+	slider.custom_minimum_size = Vector2(220.0, 30.0)
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.value = _get_setting_value(setting)
 	slider.value_changed.connect(_on_setting_changed.bind(setting))
@@ -156,22 +154,34 @@ func _add_setting_slider(parent: VBoxContainer, caption: String, setting: String
 
 func _get_setting_value(setting: String) -> float:
 	match setting:
-		"steering_sensitivity": return steering_sensitivity
-		"throttle_pressure": return throttle_pressure
-		"brake_pressure": return brake_pressure
-		"steering_assist": return steering_assist
-		"anti_spin_level": return anti_spin_level
-		"pedal_slide_sensitivity": return pedal_slide_sensitivity
+		"steering_sensitivity":
+			return steering_sensitivity
+		"throttle_pressure":
+			return throttle_pressure
+		"brake_pressure":
+			return brake_pressure
+		"steering_assist":
+			return steering_assist
+		"anti_spin_level":
+			return anti_spin_level
+		"pedal_slide_sensitivity":
+			return pedal_slide_sensitivity
 	return 0.0
 
 func _on_setting_changed(value: float, setting: String) -> void:
 	match setting:
-		"steering_sensitivity": steering_sensitivity = value
-		"throttle_pressure": throttle_pressure = value
-		"brake_pressure": brake_pressure = value
-		"steering_assist": steering_assist = value
-		"anti_spin_level": anti_spin_level = value
-		"pedal_slide_sensitivity": pedal_slide_sensitivity = value
+		"steering_sensitivity":
+			steering_sensitivity = value
+		"throttle_pressure":
+			throttle_pressure = value
+		"brake_pressure":
+			brake_pressure = value
+		"steering_assist":
+			steering_assist = value
+		"anti_spin_level":
+			anti_spin_level = value
+		"pedal_slide_sensitivity":
+			pedal_slide_sensitivity = value
 	_save_settings()
 	_publish_state()
 
@@ -210,10 +220,8 @@ func _load_settings() -> void:
 
 func _input(event: InputEvent) -> void:
 	if settings_visible:
-		var event_position: Vector2 = Vector2.ZERO
-		if event is InputEventScreenTouch or event is InputEventScreenDrag:
-			event_position = event.position
-		elif event is InputEventMouseButton or event is InputEventMouseMotion:
+		var event_position := Vector2.ZERO
+		if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouseButton or event is InputEventMouseMotion:
 			event_position = event.position
 		if settings_panel.get_global_rect().has_point(event_position):
 			return
@@ -243,3 +251,260 @@ func _input(event: InputEvent) -> void:
 			manual_gear_enabled = true
 			control_changed.emit({"action": "gear_down"})
 			_publish_state()
+
+func _viewport_size() -> Vector2:
+	return get_viewport_rect().size
+
+func _screen_position(action: String) -> Vector2:
+	var size := _viewport_size()
+	var point: Vector2 = layout[action]
+	return Vector2(point.x * size.x, point.y * size.y)
+
+func _hit_test(position: Vector2) -> String:
+	var best_action := ""
+	var best_distance := INF
+	for action_variant in layout.keys():
+		var action := String(action_variant)
+		if action == "edit":
+			continue
+		if steering_mode != "wheel" and action == "steering":
+			continue
+		if steering_mode != "buttons" and (action == "left" or action == "right"):
+			continue
+		var distance := position.distance_to(_screen_position(action))
+		var radius := PEDAL_RADIUS if action == "throttle" or action == "brake" else ACTION_RADIUS
+		if distance <= radius * 1.35 and distance < best_distance:
+			best_action = action
+			best_distance = distance
+	return best_action
+
+func _begin_touch(index: int, position: Vector2, raw_pressure: float = 1.0) -> void:
+	if active_touches.has(index):
+		return
+	if position.distance_to(_screen_position("edit")) <= ACTION_RADIUS * 1.35:
+		layout_edit_mode = not layout_edit_mode
+		active_touches[index] = {"action": "edit_toggle", "position": position}
+		_publish_state()
+		queue_redraw()
+		return
+	if layout_edit_mode:
+		var target := _hit_test(position)
+		if target != "":
+			active_touches[index] = {"action": "edit_move", "target": target, "position": position}
+		return
+	var action := _hit_test(position)
+	if action == "":
+		return
+	active_touches[index] = {
+		"action": action,
+		"position": position,
+		"pressure": _normalize_pressure(raw_pressure)
+	}
+	match action:
+		"drs":
+			drs_enabled = not drs_enabled
+		"ers":
+			ers_enabled = not ers_enabled
+		"pit_limiter":
+			pit_limiter_enabled = not pit_limiter_enabled
+		"settings":
+			_toggle_settings()
+		"haptics":
+			haptics_enabled = not haptics_enabled
+			_save_settings()
+		"auto_gear":
+			manual_gear_enabled = not manual_gear_enabled
+		"mode":
+			var next_index := (MODES.find(steering_mode) + 1) % MODES.size()
+			set_control_mode(MODES[next_index])
+		"assist":
+			var assist_index := int(round(steering_assist * 4.0))
+			set_steering_assist(ASSIST_LEVELS[(assist_index + 1) % ASSIST_LEVELS.size()])
+		"gear_up", "gear_down":
+			manual_gear_enabled = true
+			control_changed.emit({"action": action})
+	_recalculate_hold_controls()
+	_publish_state()
+	queue_redraw()
+
+func _move_touch(index: int, position: Vector2, raw_pressure: float = 1.0) -> void:
+	if not active_touches.has(index):
+		return
+	var touch: Dictionary = active_touches[index]
+	var action := String(touch.get("action", ""))
+	if action == "throttle" or action == "brake":
+		touch["pressure"] = _normalize_pressure(raw_pressure)
+		active_touches[index] = touch
+		_recalculate_hold_controls()
+	if action == "edit_move":
+		var target := String(touch.get("target", ""))
+		if target != "":
+			var size := _viewport_size()
+			layout[target] = Vector2(
+				clampf(position.x / maxf(size.x, 1.0), 0.03, 0.97),
+				clampf(position.y / maxf(size.y, 1.0), 0.05, 0.95)
+			)
+			queue_redraw()
+		return
+	if action == "steering" and steering_mode == "wheel":
+		var centre := _screen_position("steering")
+		steering = clampf((position.x - centre.x) / (ACTION_RADIUS * 1.5), -1.0, 1.0)
+		_publish_state()
+	elif action == "left" or action == "right":
+		_publish_state()
+
+func _end_touch(index: int) -> void:
+	if not active_touches.has(index):
+		return
+	var touch: Dictionary = active_touches[index]
+	if String(touch.get("action", "")) == "edit_move":
+		_save_layout()
+	active_touches.erase(index)
+	_recalculate_hold_controls()
+	_publish_state()
+	queue_redraw()
+
+func _normalize_pressure(raw_pressure: float) -> float:
+	if raw_pressure <= 0.001:
+		return 1.0
+	return clampf(raw_pressure, 0.0, 1.0)
+
+func _recalculate_hold_controls() -> void:
+	if steering_mode == "controller":
+		return
+	throttle = 0.0
+	brake = 0.0
+	var left_down := false
+	var right_down := false
+	var wheel_down := false
+	for touch_variant in active_touches.values():
+		var action := String(touch_variant.get("action", ""))
+		var touch_pressure := float(touch_variant.get("pressure", 1.0))
+		var pedal_value := pow(touch_pressure, pedal_slide_sensitivity)
+		if action == "throttle":
+			throttle = maxf(throttle, pedal_value * throttle_pressure)
+		elif action == "brake":
+			brake = maxf(brake, pedal_value * brake_pressure)
+		elif action == "left":
+			left_down = true
+		elif action == "right":
+			right_down = true
+		elif action == "steering":
+			wheel_down = true
+	if steering_mode == "buttons":
+		steering = (1.0 if right_down else 0.0) - (1.0 if left_down else 0.0)
+	elif steering_mode == "wheel" and not wheel_down:
+		steering = 0.0
+
+func set_control_mode(mode_name: String) -> void:
+	if not MODES.has(mode_name):
+		return
+	steering_mode = mode_name
+	if steering_mode != "gyro":
+		gyro_steering = 0.0
+	if steering_mode == "tilt" or steering_mode == "gyro" or steering_mode == "controller":
+		steering = 0.0
+	_save_settings()
+	_publish_state()
+	queue_redraw()
+
+func set_steering_assist(value: float) -> void:
+	steering_assist = clampf(value, 0.0, 1.0)
+	_save_settings()
+	_publish_state()
+	queue_redraw()
+
+func set_layout_position(action: String, normalized_position: Vector2) -> void:
+	if not layout.has(action):
+		return
+	layout[action] = Vector2(
+		clampf(normalized_position.x, 0.03, 0.97),
+		clampf(normalized_position.y, 0.05, 0.95)
+	)
+	_save_layout()
+	queue_redraw()
+
+func get_control_state() -> Dictionary:
+	return {
+		"steering": steering,
+		"throttle": throttle,
+		"brake": brake,
+		"drs": drs_enabled,
+		"ers": ers_enabled,
+		"pit_limiter": pit_limiter_enabled,
+		"manual_gear": manual_gear_enabled,
+		"mode": steering_mode,
+		"assist": steering_assist,
+		"sensitivity": steering_sensitivity,
+		"throttle_pressure": throttle_pressure,
+		"brake_pressure": brake_pressure,
+		"anti_spin": anti_spin_level,
+		"pedal_slide_sensitivity": pedal_slide_sensitivity,
+		"haptics": haptics_enabled
+	}
+
+func _publish_state() -> void:
+	var state := get_control_state()
+	if state != _last_state:
+		_last_state = state.duplicate(true)
+		control_changed.emit(state)
+
+func _save_layout() -> void:
+	var config := ConfigFile.new()
+	config.load("user://touch_controls.cfg")
+	for action_variant in layout.keys():
+		var action := String(action_variant)
+		var point: Vector2 = layout[action]
+		config.set_value("layout", action, [point.x, point.y])
+	config.save("user://touch_controls.cfg")
+
+func _load_layout() -> void:
+	var config := ConfigFile.new()
+	if config.load("user://touch_controls.cfg") != OK:
+		return
+	for action_variant in DEFAULT_LAYOUT.keys():
+		var action := String(action_variant)
+		var stored = config.get_value("layout", action, null)
+		if stored is Array and stored.size() == 2:
+			layout[action] = Vector2(float(stored[0]), float(stored[1]))
+
+func _draw_control(action: String, label: String, active: bool, radius: float = ACTION_RADIUS) -> void:
+	var centre := _screen_position(action)
+	var fill := Color(0.025, 0.045, 0.075, 0.58)
+	if active:
+		fill = Color(0.05, 0.52, 0.78, 0.78)
+	if layout_edit_mode:
+		fill = Color(0.72, 0.36, 0.06, 0.72)
+	draw_circle(centre, radius, fill)
+	draw_arc(centre, radius, 0.0, TAU, 48, Color(0.8, 0.9, 1.0, 0.9), 2.0)
+	var font := ThemeDB.fallback_font
+	if font != null:
+		draw_string(font, centre + Vector2(-radius + 5.0, 6.0), label, HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0 - 10.0, 15, Color.WHITE)
+
+func _draw() -> void:
+	if steering_mode == "wheel":
+		_draw_control("steering", "STEER", absf(steering) > 0.05, 62.0)
+		var centre := _screen_position("steering")
+		draw_line(centre, centre + Vector2(steering * 48.0, -12.0), Color(1.0, 0.82, 0.18), 5.0)
+	elif steering_mode == "buttons":
+		_draw_control("left", "LEFT", steering < -0.05, 48.0)
+		_draw_control("right", "RIGHT", steering > 0.05, 48.0)
+	elif steering_mode == "tilt":
+		_draw_control("steering", "TILT", absf(steering) > 0.05, 62.0)
+	elif steering_mode == "gyro":
+		_draw_control("steering", "GYRO", absf(steering) > 0.05, 62.0)
+	else:
+		_draw_control("steering", "PAD", absf(steering) > 0.05, 62.0)
+	_draw_control("brake", "BRAKE", brake > 0.0, PEDAL_RADIUS)
+	_draw_control("throttle", "THROTTLE", throttle > 0.0, PEDAL_RADIUS)
+	_draw_control("gear_down", "G-", false)
+	_draw_control("gear_up", "G+", false)
+	_draw_control("auto_gear", "MAN" if manual_gear_enabled else "AUTO", manual_gear_enabled)
+	_draw_control("drs", "DRS", drs_enabled)
+	_draw_control("ers", "ERS", ers_enabled)
+	_draw_control("pit_limiter", "PIT", pit_limiter_enabled)
+	_draw_control("mode", steering_mode.to_upper(), false)
+	_draw_control("assist", "ASSIST %d%%" % roundi(steering_assist * 100.0), false)
+	_draw_control("settings", "SET", settings_visible, 36.0)
+	_draw_control("haptics", "HAPTIC", haptics_enabled, 36.0)
+	_draw_control("edit", "EDIT", layout_edit_mode, 36.0)
