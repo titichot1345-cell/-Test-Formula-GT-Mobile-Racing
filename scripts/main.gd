@@ -92,6 +92,7 @@ func _ready() -> void:
 	_load_default_circuit_profile()
 	_build_environment()
 	_build_track()
+	race_manager.set_track_length(spa_circuit.get_track_length_world())
 	_build_car()
 	_build_ai_grid()
 	_build_camera()
@@ -489,7 +490,7 @@ func _physics_process(delta: float) -> void:
 		if bool(ai_entry.get("finished", false)) or bool(ai_entry.get("retired", false)):
 			continue
 		ai.update_ai(delta, race_manager.state, player_progress, vsc_manager)
-		race_manager.update_driver(ai.driver_id, ai.progress, ai.speed, String(ai.tyre_manager.selected_compound), ai.tyre_manager.get_average_wear())
+		race_manager.update_driver(ai.driver_id, ai.race_progress, ai.speed, String(ai.tyre_manager.selected_compound), ai.tyre_manager.get_average_wear())
 	lap = timing_manager.lap_number
 	lap_time = timing_manager.lap_time
 	previous_track_angle = player_progress
