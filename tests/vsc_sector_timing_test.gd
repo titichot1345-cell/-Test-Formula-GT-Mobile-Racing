@@ -5,19 +5,31 @@ func _initialize() -> void:
 
 func _run_tests() -> void:
 	var vsc := VSCSectorManager.new()
-	vsc.configure_track(1200.0, 3)
-	assert(vsc.sectors.size() == 3, "VSC must build configured sectors")
-	assert(is_equal_approx(float(vsc.sectors[0].minimum_time_seconds), 12.5), "Minimum time must derive from sector length / reference speed")
+	vsc.configure_track(2200.0, 22)
+	assert(vsc.sectors.size() == 22, "Fallback must use 22 test sectors")
+	assert(String(vsc.profile_status) == VSCSectorManager.SIMULATION_STATUS, "Fallback must be marked simulated")
+	assert(is_equal_approx(float(vsc.sectors[0].minimum_time_seconds), 100.0 / 32.0), "Fallback minimum time must be explicitly derived from the simulation reference speed")
+
+	var violation_events: Array[Dictionary] = []
+	vsc.violation_detected.connect(func(driver_id: String, sector_id: String, delta: float, count: int) -> void:
+		violation_events.append({"driver": driver_id, "sector": sector_id, "delta": delta, "count": count})
+	)
 	vsc.start_vsc()
 	assert(vsc.active, "VSC must activate")
-	var first := vsc.update_driver("PLAYER", 0.05, 0.1, 20.0)
-	assert(String(first.sector_id) == "SPA-MSEC-01", "Player must be assigned to first sector")
-	assert(float(first.speed_cap_mps) <= VSCSectorManager.STANDARD_SPEED_CAP_MPS, "VSC speed cap must not exceed standard cap")
-	vsc.update_driver("PLAYER", 0.34, 20.0, 20.0)
-	var second := vsc.get_driver_status("PLAYER")
-	assert(String(second.sector_id) == "SPA-MSEC-02", "Crossing boundary must advance sector")
-	assert(vsc.get_event_log().size() >= 2, "Sector crossing must be logged")
+	vsc.update_driver("PLAYER", 0.0, 0.01, 20.0)
+	vsc.update_driver("PLAYER", (1.0 / 22.0) + 0.0001, 1.0, 20.0)
+	var player_status := vsc.get_driver_status("PLAYER")
+	assert(String(player_status.sector_id) == "SPA-SIM-02", "Crossing must advance to second simulation sector")
+	assert(int(player_status.violation_count) == 1, "Early crossing must be counted")
+	assert(violation_events.size() == 1, "Early crossing must emit one violation event")
+	assert(vsc.get_event_log().any(func(event: Dictionary) -> bool: return String(event.event_type) == "VSC_VIOLATION"), "Violation must be recorded in the event log")
+
+	var race := RaceManager.new()
+	race.register_driver("PLAYER", "YOU", "FORMULA GT", 1, true)
+	assert(race.apply_time_penalty("PLAYER", 5.0, "Test VSC infringement"), "Race Manager must accept a time penalty")
+	assert(is_equal_approx(float(race.entries.PLAYER.time_penalty_seconds), 5.0), "Time penalty must be stored on the driver entry")
+
 	vsc.end_vsc()
 	assert(not vsc.active, "VSC must end")
-	print("VSC SECTOR TIMING TESTS PASSED")
+	print("VSC SECTOR / WARNING / PENALTY SOURCE TESTS PASSED")
 	quit()
