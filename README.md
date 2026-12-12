@@ -38,3 +38,12 @@ The current game has no opponent-car simulation, so AI strategy is a reusable mo
 - DRS and ERS effects are gameplay approximations, not a validated aerodynamic or FIA energy-recovery simulation.
 - Test: `godot --headless --path . --script res://tests/touch_control_smoke_test.gd`.
 - Android touch hardware, accelerometer calibration, safe-area layout and performance still require device testing.
+
+
+## Monoposto-inspired driving controls
+- Five input modes: virtual wheel, directional buttons, accelerometer tilt, gyroscope and gamepad.
+- Adjustable steering sensitivity, accelerator/brake pressure, steering helper, anti-spin and pedal slide response.
+- Analog gamepad stick/triggers and shoulder gear shifts; Android mapping must be validated on the target controller.
+- Custom control layout and driving settings persist locally.
+- Optional haptic track-limit warning requires Android VIBRATE permission.
+- The mechanics and UI are independently implemented; no Monoposto code or assets are included.
