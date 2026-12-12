@@ -1,6 +1,5 @@
 extends Node3D
 class_name AIOpponent
-const TRACK_RADIUS:=42.0
 const LEVELS: Dictionary={
 	"BEGINNER":{"speed":25.0,"smooth":0.65},
 	"AMATEUR":{"speed":31.0,"smooth":0.78},
@@ -18,7 +17,8 @@ var throttle:=0.0
 var brake:=0.0
 var tyre_manager: TyreManager
 var weather_manager: WeatherManager
-func setup(id: String,name: String,team: String,level: String,start_progress: float,tyres: TyreManager,weather: WeatherManager)->void:
+var circuit: SpaCircuitBuilder
+func setup(id: String,name: String,team: String,level: String,start_progress: float,tyres: TyreManager,weather: WeatherManager,spa: SpaCircuitBuilder = null)->void:
 	driver_id=id
 	driver_name=name
 	team_name=team
@@ -27,7 +27,11 @@ func setup(id: String,name: String,team: String,level: String,start_progress: fl
 	progress=start_progress
 	tyre_manager=tyres
 	weather_manager=weather
+	circuit=spa
 	_build_visual()
+	if circuit != null:
+		var initial: Dictionary = circuit.sample_track(progress)
+		position = initial.position + Vector3.UP * 0.48
 func _build_visual()->void:
 	var body:=MeshInstance3D.new()
 	var mesh:=BoxMesh.new()
@@ -63,7 +67,9 @@ func update_ai(delta: float, race_state: String, player_progress: float) -> void
 		speed = minf(speed, 23.0)
 	elif race_state == "VIRTUAL SAFETY CAR":
 		speed = minf(speed, 30.0)
-	progress += speed * delta / (TAU * TRACK_RADIUS)
-	angle = -PI / 2.0 + fposmod(progress, 1.0) * TAU
-	position = Vector3(cos(angle) * TRACK_RADIUS, 0.48, sin(angle) * TRACK_RADIUS)
-	rotation.y = angle + PI / 2.0
+	progress = fposmod(progress + speed * delta / maxf(1.0, circuit.get_track_length_world() if circuit != null else 260.0), 1.0)
+	if circuit != null:
+		var sample: Dictionary = circuit.sample_track(progress)
+		var tangent: Vector3 = sample.tangent
+		position = sample.position + Vector3.UP * 0.48
+		rotation.y = atan2(-tangent.x, -tangent.z)
