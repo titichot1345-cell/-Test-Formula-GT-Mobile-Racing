@@ -99,7 +99,104 @@
     "safety_car_line_2": null,
     "status": "NOT_IMPLEMENTED_IN_GAMEPLAY"
   },
-  "marshalling_sectors": [],
+  "marshalling_sectors": [
+    {
+      "sector_id": "SPA-MSEC-01",
+      "progress_start": 0,
+      "progress_end": 0.08333333333333333,
+      "minimum_time_seconds": null,
+      "verification_status": "SIMULATED_APPROXIMATION",
+      "note": "Equal-distance prototype sector only; not an official FIA marshalling-sector boundary or ECU minimum time."
+    },
+    {
+      "sector_id": "SPA-MSEC-02",
+      "progress_start": 0.08333333333333333,
+      "progress_end": 0.16666666666666666,
+      "minimum_time_seconds": null,
+      "verification_status": "SIMULATED_APPROXIMATION",
+      "note": "Equal-distance prototype sector only; not an official FIA marshalling-sector boundary or ECU minimum time."
+    },
+    {
+      "sector_id": "SPA-MSEC-03",
+      "progress_start": 0.16666666666666666,
+      "progress_end": 0.25,
+      "minimum_time_seconds": null,
+      "verification_status": "SIMULATED_APPROXIMATION",
+      "note": "Equal-distance prototype sector only; not an official FIA marshalling-sector boundary or ECU minimum time."
+    },
+    {
+      "sector_id": "SPA-MSEC-04",
+      "progress_start": 0.25,
+      "progress_end": 0.3333333333333333,
+      "minimum_time_seconds": null,
+      "verification_status": "SIMULATED_APPROXIMATION",
+      "note": "Equal-distance prototype sector only; not an official FIA marshalling-sector boundary or ECU minimum time."
+    },
+    {
+      "sector_id": "SPA-MSEC-05",
+      "progress_start": 0.3333333333333333,
+      "progress_end": 0.4166666666666667,
+      "minimum_time_seconds": null,
+      "verification_status": "SIMULATED_APPROXIMATION",
+      "note": "Equal-distance prototype sector only; not an official FIA marshalling-sector boundary or ECU minimum time."
+    },
+    {
+      "sector_id": "SPA-MSEC-06",
+      "progress_start": 0.4166666666666667,
+      "progress_end": 0.5,
+      "minimum_time_seconds": null,
+      "verification_status": "SIMULATED_APPROXIMATION",
+      "note": "Equal-distance prototype sector only; not an official FIA marshalling-sector boundary or ECU minimum time."
+    },
+    {
+      "sector_id": "SPA-MSEC-07",
+      "progress_start": 0.5,
+      "progress_end": 0.5833333333333334,
+      "minimum_time_seconds": null,
+      "verification_status": "SIMULATED_APPROXIMATION",
+      "note": "Equal-distance prototype sector only; not an official FIA marshalling-sector boundary or ECU minimum time."
+    },
+    {
+      "sector_id": "SPA-MSEC-08",
+      "progress_start": 0.5833333333333334,
+      "progress_end": 0.6666666666666666,
+      "minimum_time_seconds": null,
+      "verification_status": "SIMULATED_APPROXIMATION",
+      "note": "Equal-distance prototype sector only; not an official FIA marshalling-sector boundary or ECU minimum time."
+    },
+    {
+      "sector_id": "SPA-MSEC-09",
+      "progress_start": 0.6666666666666666,
+      "progress_end": 0.75,
+      "minimum_time_seconds": null,
+      "verification_status": "SIMULATED_APPROXIMATION",
+      "note": "Equal-distance prototype sector only; not an official FIA marshalling-sector boundary or ECU minimum time."
+    },
+    {
+      "sector_id": "SPA-MSEC-10",
+      "progress_start": 0.75,
+      "progress_end": 0.8333333333333334,
+      "minimum_time_seconds": null,
+      "verification_status": "SIMULATED_APPROXIMATION",
+      "note": "Equal-distance prototype sector only; not an official FIA marshalling-sector boundary or ECU minimum time."
+    },
+    {
+      "sector_id": "SPA-MSEC-11",
+      "progress_start": 0.8333333333333334,
+      "progress_end": 0.9166666666666666,
+      "minimum_time_seconds": null,
+      "verification_status": "SIMULATED_APPROXIMATION",
+      "note": "Equal-distance prototype sector only; not an official FIA marshalling-sector boundary or ECU minimum time."
+    },
+    {
+      "sector_id": "SPA-MSEC-12",
+      "progress_start": 0.9166666666666666,
+      "progress_end": 1,
+      "minimum_time_seconds": null,
+      "verification_status": "SIMULATED_APPROXIMATION",
+      "note": "Equal-distance prototype sector only; not an official FIA marshalling-sector boundary or ECU minimum time."
+    }
+  ],
   "control_points": [],
   "provenance": [
     {
@@ -126,5 +223,12 @@
     "derived": "Store derivation method and source reference.",
     "simulated": "Label every generated event as SIMULATED.",
     "unknown": "Keep null; do not infer coordinates or regulation values."
+  },
+  "marshalling_sector_status": "SIMULATED_EQUAL_DISTANCE_SEGMENTS_NOT_FIA_VERIFIED",
+  "vsc_minimum_time_model": {
+    "method": "sector_length_m / 32.0 m/s",
+    "reference_speed_mps": 32,
+    "verification_status": "SIMULATED_APPROXIMATION",
+    "note": "Replace with event-specific FIA ECU minimum-time values and official marshalling-sector boundaries before claiming regulatory fidelity."
   }
 }
