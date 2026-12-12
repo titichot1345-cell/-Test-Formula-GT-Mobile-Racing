@@ -1,5 +1,7 @@
 extends Node3D
 
+const TouchControlScript = preload("res://systems/input/touch_control.gd")
+
 # Mobile-friendly formula racing simulator prototype.
 # Units: metres, seconds, metres/second, radians.
 const TRACK_RADIUS := 42.0
@@ -30,6 +32,15 @@ var timing_manager: RaceTimingManager
 var race_control: RaceControlManager
 var dashboard: RaceDashboard
 var race_manager: RaceManager
+var touch_control: Control
+var touch_steering := 0.0
+var steering_assist := 0.5
+var drs_enabled := false
+var ers_enabled := false
+var pit_limiter_enabled := false
+var manual_gear_enabled := false
+var ers_energy_percent := 100.0
+var touch_status_label: Label
 var ai_cars: Array[AIOpponent] = []
 var player_progress := 0.0
 var last_pit_duration := 0.0
@@ -324,14 +335,28 @@ func _build_hud() -> void:
 	tyre_temp_label = _make_label(hud, "TYRE TEMP 82 C", Vector2(24.0, 236.0), 18)
 	telemetry_label = _make_label(hud, "FL -- | FR --\nRL -- | RR --", Vector2(24.0, 266.0), 15)
 
-	_add_touch_button(hud, "◀", Vector2(24.0, -112.0), Vector2(100.0, 82.0), "left")
-	_add_touch_button(hud, "▶", Vector2(136.0, -112.0), Vector2(100.0, 82.0), "right")
-	_add_touch_button(hud, "BRAKE", Vector2(-254.0, -112.0), Vector2(108.0, 82.0), "brake")
-	_add_touch_button(hud, "THROTTLE", Vector2(-136.0, -112.0), Vector2(120.0, 82.0), "gas")
-	_add_touch_button(hud, "CHANGE TYRE", Vector2(-260.0, -205.0), Vector2(126.0, 58.0), "tyre")
-	_add_touch_button(hud, "PIT STOP", Vector2(-126.0, -205.0), Vector2(126.0, 58.0), "pit")
-	_add_touch_button(hud, "WEATHER", Vector2(-260.0, -270.0), Vector2(126.0, 52.0), "weather")
-	_add_touch_button(hud, "CIRCUIT", Vector2(-126.0, -270.0), Vector2(126.0, 52.0), "circuit")
+	touch_status_label = _make_label(hud, "DRS OFF | ERS 100% | PIT LIMITER OFF | AUTO GEAR", Vector2(24.0, 316.0), 14)
+	touch_control = TouchControlScript.new()
+	touch_control.name = "TouchControl"
+	touch_control.control_changed.connect(_on_touch_control_changed)
+	hud.add_child(touch_control)
+	_add_top_button(hud, "TYRE", Vector2(-112.0, 18.0), Vector2(96.0, 42.0), "tyre")
+	_add_top_button(hud, "PIT STOP", Vector2(-218.0, 18.0), Vector2(96.0, 42.0), "pit")
+	_add_top_button(hud, "WEATHER", Vector2(-324.0, 18.0), Vector2(96.0, 42.0), "weather")
+	_add_top_button(hud, "CIRCUIT", Vector2(-430.0, 18.0), Vector2(96.0, 42.0), "circuit")
+
+func _add_top_button(parent: Control, caption: String, offset: Vector2, button_size: Vector2, action: String) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.size = button_size
+	button.anchor_left = 1.0
+	button.anchor_right = 1.0
+	button.anchor_top = 0.0
+	button.anchor_bottom = 0.0
+	button.position = offset
+	button.add_theme_font_size_override("font_size", 14)
+	button.pressed.connect(_set_control.bind(action, true))
+	parent.add_child(button)
 
 func _add_touch_button(parent: Control, caption: String, offset: Vector2, button_size: Vector2, action: String) -> void:
 	var button := Button.new()
@@ -346,6 +371,25 @@ func _add_touch_button(parent: Control, caption: String, offset: Vector2, button
 	button.button_down.connect(_set_control.bind(action, true))
 	button.button_up.connect(_set_control.bind(action, false))
 	parent.add_child(button)
+
+func _on_touch_control_changed(state: Dictionary) -> void:
+	if state.has("action"):
+		var action := String(state["action"])
+		if action == "gear_up":
+			manual_gear_enabled = true
+			gear = mini(8, gear + 1)
+		elif action == "gear_down":
+			manual_gear_enabled = true
+			gear = maxi(1, gear - 1)
+			return
+	touch_steering = float(state.get("steering", touch_steering))
+	throttle_pressed = float(state.get("throttle", 0.0)) > 0.5
+	brake_pressed = float(state.get("brake", 0.0)) > 0.5
+	drs_enabled = bool(state.get("drs", drs_enabled))
+	ers_enabled = bool(state.get("ers", ers_enabled))
+	pit_limiter_enabled = bool(state.get("pit_limiter", pit_limiter_enabled))
+	manual_gear_enabled = bool(state.get("manual_gear", manual_gear_enabled))
+	steering_assist = float(state.get("assist", steering_assist))
 
 func _set_control(action: String, pressed: bool) -> void:
 	match action:
@@ -393,11 +437,12 @@ func _update_tyre(delta: float, gas: bool, brake: bool, grip: float) -> float:
 	return grip * value
 
 func _update_gear() -> void:
-	var target_gear := clampi(int(speed / 11.0) + 1, 1, 8)
-	if target_gear > gear and engine_rpm > 7600.0:
-		gear = target_gear
-	elif target_gear < gear and engine_rpm < 3200.0:
-		gear = target_gear
+	if not manual_gear_enabled:
+		var target_gear := clampi(int(speed / 11.0) + 1, 1, 8)
+		if target_gear > gear and engine_rpm > 7600.0:
+			gear = target_gear
+		elif target_gear < gear and engine_rpm < 3200.0:
+			gear = target_gear
 	var ratio := [3.2, 2.55, 2.08, 1.72, 1.45, 1.24, 1.08, 0.96][gear - 1]
 	engine_rpm = clampf(1100.0 + speed * ratio * 185.0, 1100.0, 11500.0)
 
@@ -420,21 +465,29 @@ func _process(delta: float) -> void:
 	if off_track:
 		grip = 0.48
 
-	var throttle_force := ENGINE_FORCE if gas else 0.0
+	var ers_active := ers_enabled and ers_energy_percent > 0.0
+	if ers_active and gas:
+		ers_energy_percent = maxf(0.0, ers_energy_percent - 8.0 * delta)
+	elif brake:
+		ers_energy_percent = minf(100.0, ers_energy_percent + 3.5 * delta)
+	var drs_active := drs_enabled and absf(touch_steering) < 0.12 and speed > 18.0
+	var throttle_force := ENGINE_FORCE * (1.18 if ers_active else 1.0) if gas else 0.0
 	var brake_force := BRAKE_FORCE if brake else 0.0
-	var aero_drag := AERO_DRAG * speed * speed
+	var aero_drag := AERO_DRAG * speed * speed * (0.68 if drs_active else 1.0)
 	var downforce := DOWNFORCE * speed * speed
 	var tyre_grip := _update_tyre(delta, gas, brake, grip)
 	var acceleration := (throttle_force - brake_force - aero_drag) * tyre_grip
-	speed = clampf(speed + acceleration * delta, 0.0, 94.0)
+	speed = clampf(speed + acceleration * delta, 0.0, 22.22 if pit_limiter_enabled else 94.0)
 
-	var steer_target := 0.0
+	var steer_input := touch_steering
 	if left:
-		steer_target -= MAX_STEER_ANGLE
+		steer_input -= 1.0
 	if right:
-		steer_target += MAX_STEER_ANGLE
-	steering = move_toward(steering, steer_target, 1.8 * delta)
+		steer_input += 1.0
+	steer_input = clampf(steer_input, -1.0, 1.0)
 	var speed_factor := clampf(speed / 12.0, 0.0, 1.0)
+	var steer_target := steer_input * MAX_STEER_ANGLE * lerpf(1.0, 0.78, steering_assist * speed_factor)
+	steering = move_toward(steering, steer_target, (1.8 + steering_assist * 1.6) * delta)
 	var yaw_rate := (speed / WHEELBASE) * tan(steering) * (1.0 / (1.0 + downforce * 0.012))
 	car.rotate_y(-yaw_rate * delta * tyre_grip * speed_factor)
 	car.translate(Vector3(0.0, 0.0, -speed * delta))
