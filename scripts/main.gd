@@ -32,7 +32,7 @@ var timing_manager: RaceTimingManager
 var race_control: RaceControlManager
 var dashboard: RaceDashboard
 var race_manager: RaceManager
-var touch_control: Control
+var touch_control: TouchControl
 var touch_steering := 0.0
 var steering_assist := 0.5
 var steering_sensitivity := 1.0
@@ -548,3 +548,4 @@ func _process(delta: float) -> void:
 		var wheel: Dictionary = tyre_manager.wheels[wheel_id]
 		wheel_lines.append("%s %dC %2.1fpsi %d%%" % [wheel_id, roundi(float(wheel["core_temp_c"])), float(wheel["pressure_psi"]), roundi(float(wheel["wear"]))])
 	telemetry_label.text = "\n".join(wheel_lines)
+	touch_status_label.text = "MODE %s | GAS %d%% | BRAKE %d%% | TC %d%% | DRS %s | ERS %.0f%%" % [touch_control.steering_mode.to_upper(), roundi(gas_input * 100.0), roundi(brake_input_value * 100.0), roundi(anti_spin_level * 100.0), ("ON" if drs_active else "OFF"), ers_energy_percent]
