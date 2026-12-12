@@ -126,3 +126,9 @@ Event reference: 2026 Belgian Grand Prix, 17–19 July 2026.
 - Source code and data files updated on the feature branch.
 - The GDScript test file has been expanded for 22-sector simulation fallback, infringement event emission and race time-penalty storage.
 - Godot parser/runtime and Android tests have not been run in this environment. No test pass is claimed.
+
+
+Additional VSC checkpoint boundary:
+- FIA Document 7 also labels Safety Car Line 1 and Safety Car Line 2 on the pit-lane drawing. Their numeric project-progress/world coordinates are not published as a data table and remain null in the reference JSON.
+- The runtime therefore does not claim to verify the B5.12.2 Safety Car Line 1/2 minimum-time checks or the timing condition at the green-light transition yet. These checkpoints must be digitised and supplied with ECU thresholds before official-mode enforcement.
+- The official-profile loader now rejects profiles unless each sector includes explicitly verified map-digitisation status and FIA ECU minimum-time status. Partial/reference-only records cannot be promoted to an official runtime profile.
