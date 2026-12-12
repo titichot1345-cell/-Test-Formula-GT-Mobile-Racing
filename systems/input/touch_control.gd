@@ -15,8 +15,8 @@ const DEFAULT_LAYOUT := {
 	"drs": Vector2(0.94, 0.31),
 	"ers": Vector2(0.81, 0.31),
 	"pit_limiter": Vector2(0.68, 0.31),
-	"mode": Vector2(0.10, 0.20),
-	"assist": Vector2(0.25, 0.20),
+	"mode": Vector2(0.36, 0.62),
+	"assist": Vector2(0.49, 0.62),
 	"edit": Vector2(0.95, 0.10)
 }
 const ACTION_RADIUS := 43.0
@@ -59,16 +59,13 @@ func _input(event: InputEvent) -> void:
 			_end_touch(event.index)
 	elif event is InputEventScreenDrag:
 		_move_touch(event.index, event.position)
-		accept_event()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_begin_touch(-1, event.position)
 		else:
 			_end_touch(-1)
-		accept_event()
 	elif event is InputEventMouseMotion and active_touches.has(-1):
 		_move_touch(-1, event.position)
-		accept_event()
 
 func _viewport_size() -> Vector2:
 	return get_viewport_rect().size
