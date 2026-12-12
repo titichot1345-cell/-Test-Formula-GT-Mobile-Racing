@@ -119,10 +119,8 @@ func _load_default_circuit_profile() -> void:
 
 
 func _load_circuit_names() -> void:
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string("res://data/circuits/circuit_tyre_profiles.json"))
-	if parsed is Dictionary and parsed.has("circuits"):
-		circuit_names = parsed["circuits"].keys()
-		circuit_names.sort()
+	circuit_names = ["Belgium - Spa-Francorchamps"]
+	circuit_index = 0
 
 func _cycle_circuit() -> void:
 	if circuit_names.is_empty():
