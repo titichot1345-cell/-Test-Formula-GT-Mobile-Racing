@@ -52,7 +52,9 @@ func configure_track(length_m: float, sector_count: int = DEFAULT_SECTOR_COUNT) 
 # minimum times are rejected instead of silently being replaced by fabricated values.
 func load_official_profile(profile: Dictionary) -> bool:
 	var raw_sectors: Variant = profile.get("marshalling_sectors", [])
-	if not raw_sectors is Array or raw_sectors.is_empty():
+	if String(profile.get("verification_status", "")) != "VERIFIED_FIA_ECU_PROFILE":
+		return false
+	if not (raw_sectors is Array) or raw_sectors.is_empty():
 		return false
 	var loaded: Array[Dictionary] = []
 	var previous_end := 0.0
@@ -60,6 +62,10 @@ func load_official_profile(profile: Dictionary) -> bool:
 		if not item_variant is Dictionary:
 			return false
 		var item: Dictionary = item_variant
+		if String(item.get("coordinate_status", "")) != "VERIFIED_FIA_MAP_DIGITISATION":
+			return false
+		if String(item.get("minimum_time_status", "")) != "VERIFIED_FIA_ECU":
+			return false
 		if not item.has("progress_start") or not item.has("progress_end") or not item.has("minimum_time_seconds"):
 			return false
 		var start := float(item.progress_start)
