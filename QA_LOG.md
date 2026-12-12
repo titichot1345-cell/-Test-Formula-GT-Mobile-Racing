@@ -82,3 +82,14 @@ Updated: 2026-12-12
 - Added tests/four_wheel_vehicle_test.gd for static load distribution, load transfer, suspension travel bounds, acceleration, braking, slip response and per-wheel friction limits.
 - Static review only. Godot parser/runtime, new and existing smoke tests, and Android device validation are NOT RUN. No pass claim is made.
 - Known limitations: the suspension response is a simplified quarter-car spring/damper approximation; chassis vertical/pitch/roll body motion, unsprung masses, bump stops, anti-roll bars as explicit forces, tyre relaxation, road surface collision sampling and fully unconstrained 6-DoF pose are not yet implemented. TyreManager grip currently scales all four wheels equally rather than passing each wheel's individual grip state.
+
+
+## 2026-12-12 — Phase 3 six-DoF rigid-body foundation
+- Created isolated branch `feature/phase3-six-dof-foundation` from Phase 2 commit `b29a9fb89c44428f4d0a4672fadabae30652a2dc`. Phase 1, Phase 2 and `main` remain unchanged.
+- Added `systems/physics/rigid_body_6dof_state.gd` for world position, quaternion orientation, world linear/angular velocity and force/torque accumulators.
+- Added `systems/physics/rigid_body_6dof_solver.gd` for gravity, force and moment accumulation, force-at-position torque, semi-implicit linear integration, body-frame principal inertia, gyroscopic coupling and quaternion orientation integration.
+- Added configurable principal chassis inertia to `VehicleConfig` and documented the Godot coordinate convention (+X right, +Y up, -Z forward).
+- Added `tests/rigid_body_6dof_test.gd` for gravity, F/m acceleration, offset-force angular response and rotational response about all three axes.
+- This is a standalone 6-DoF foundation; it is NOT yet integrated into `scripts/main.gd` and does NOT yet provide wheel-ground contact, suspension forces applied to the body, road collision, aerodynamic moments or unconstrained race progress.
+- Static review only. Godot parser/runtime and all test scripts remain NOT RUN. Android device test NOT RUN. No claim of successful runtime validation is made.
+- No paid service, cloud machine, CI workflow or paid API was used.
