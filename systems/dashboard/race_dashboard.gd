@@ -9,7 +9,7 @@ var content_label: RichTextLabel
 var title_label: Label
 var tab_buttons: Array[Button] = []
 var refresh_accumulator := 0.0
-const SCREENS := ["TIMING", "ONBOARD", "SECTORS", "TELEMETRY", "DELTA", "PIT", "RACE CTRL", "ARCHIVE"]
+const SCREENS := ["TIMING", "ONBOARD", "SECTORS", "TELEMETRY", "DELTA", "PIT", "VSC", "RACE CTRL", "ARCHIVE"]
 
 func setup(game_node: Node, timing_manager: RaceTimingManager) -> void:
 	game = game_node
@@ -159,6 +159,20 @@ func _refresh() -> void:
 			lines += "PIT SPEED LIMIT  80 km/h\n"
 			lines += "PIT DURATION  %s\n" % ("%.2f s" % game.last_pit_duration if game.last_pit_duration > 0.0 else "NO PIT STOP YET")
 			lines += "REMAINING LAPS  %d" % remaining_laps
+		"VSC":
+			var vsc: VSCSectorManager = game.vsc_manager
+			lines = "[b]VIRTUAL SAFETY CAR — MARSHALLING SECTOR DELTA[/b]\\n"
+			lines += "STATUS: %s | MODEL: %s\\n" % ["ACTIVE" if vsc.active else "INACTIVE", VSCSectorManager.VERIFICATION_STATUS]
+			var driver_status: Dictionary = vsc.get_driver_status("PLAYER")
+			if driver_status.is_empty():
+				lines += "Waiting for player sector timing sample.\\n"
+			else:
+				lines += "CURRENT %s | ELAPSED %.3fs / MIN %.3fs\\n" % [driver_status.sector_id, driver_status.sector_elapsed, driver_status.minimum_time]
+				lines += "LIVE DELTA: [color=%s]%+.3fs[/color]\\n" % ["#ff6666" if driver_status.current_delta < 0.0 else "#55e58a", driver_status.current_delta]
+				lines += "SPEED CAP: %.1f km/h\\n" % (driver_status.speed_cap_mps * 3.6)
+				lines += "EARLY CROSSINGS: %d\\n" % driver_status.violation_count
+				lines += "LAST SECTOR DELTA: %+.3fs\\n" % driver_status.last_delta
+			lines += "SECTORS: %d | minimum times are simulated, not FIA ECU values." % vsc.sectors.size()
 		"RACE CTRL":
 			var rc: RaceControlManager = game.race_control
 			lines = "[b]RACE CONTROL[/b]\n"
