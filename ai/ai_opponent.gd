@@ -13,6 +13,7 @@ var skill: String="AMATEUR"
 var target_speed:=30.0
 var speed:=0.0
 var progress:=0.0
+var race_progress:=0.0
 var throttle:=0.0
 var brake:=0.0
 var tyre_manager: TyreManager
@@ -24,7 +25,8 @@ func setup(id: String,name: String,team: String,level: String,start_progress: fl
 	team_name=team
 	skill=level if LEVELS.has(level) else "AMATEUR"
 	target_speed=float(LEVELS[skill].speed)
-	progress=start_progress
+	progress=fposmod(start_progress, 1.0)
+	race_progress=0.0
 	tyre_manager=tyres
 	weather_manager=weather
 	circuit=spa
@@ -44,7 +46,7 @@ func _build_visual()->void:
 func update_ai(delta: float, race_state: String, player_progress: float, vsc: VSCSectorManager = null) -> void:
 	if race_state not in ["RACING", "SAFETY CAR", "VIRTUAL SAFETY CAR"]:
 		return
-	var angle: float = -PI / 2.0 + fposmod(progress, 1.0) * TAU
+	var angle: float = -PI / 2.0 + progress * TAU
 	var corner_factor: float = 0.76 + 0.24 * absf(cos(angle * 2.0))
 	var desired: float = target_speed * corner_factor
 	if race_state == "SAFETY CAR":
@@ -67,7 +69,9 @@ func update_ai(delta: float, race_state: String, player_progress: float, vsc: VS
 		speed = minf(speed, 23.0)
 	elif race_state == "VIRTUAL SAFETY CAR":
 		speed = minf(speed, vsc.get_speed_cap_mps(driver_id) if vsc != null else 32.0)
-	progress = fposmod(progress + speed * delta / maxf(1.0, circuit.get_track_length_world() if circuit != null else 260.0), 1.0)
+	var distance_fraction: float = speed * delta / maxf(1.0, circuit.get_track_length_world() if circuit != null else 260.0)
+	progress = fposmod(progress + distance_fraction, 1.0)
+	race_progress += distance_fraction
 	if race_state == "VIRTUAL SAFETY CAR" and vsc != null:
 		vsc.update_driver(driver_id, progress, delta, speed)
 	if circuit != null:
