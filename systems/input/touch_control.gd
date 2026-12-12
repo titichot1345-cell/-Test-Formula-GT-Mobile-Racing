@@ -18,6 +18,8 @@ const DEFAULT_LAYOUT := {
 	"mode": Vector2(0.36, 0.62),
 	"settings": Vector2(0.95, 0.20),
 	"haptics": Vector2(0.82, 0.20),
+	"settings": Vector2(0.95, 0.20),
+	"haptics": Vector2(0.82, 0.20),
 	"assist": Vector2(0.49, 0.62),
 	"edit": Vector2(0.95, 0.10)
 }
@@ -202,13 +204,24 @@ func _load_settings() -> void:
 	haptics_enabled = bool(config.get_value("settings", "haptics_enabled", true))
 
 func _input(event: InputEvent) -> void:
+	if settings_visible:
+		var event_position: Vector2 = Vector2.ZERO
+		if event is InputEventScreenTouch or event is InputEventScreenDrag:
+			event_position = event.position
+		elif event is InputEventMouseButton or event is InputEventMouseMotion:
+			event_position = event.position
+		if settings_panel.get_global_rect().has_point(event_position):
+			return
+		if (event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.pressed):
+			_toggle_settings()
+			return
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			_begin_touch(event.index, event.position)
+			_begin_touch(event.index, event.position, event.pressure)
 		else:
 			_end_touch(event.index)
 	elif event is InputEventScreenDrag:
-		_move_touch(event.index, event.position)
+		_move_touch(event.index, event.position, event.pressure)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_begin_touch(-1, event.position)
@@ -216,6 +229,15 @@ func _input(event: InputEvent) -> void:
 			_end_touch(-1)
 	elif event is InputEventMouseMotion and active_touches.has(-1):
 		_move_touch(-1, event.position)
+	elif event is InputEventJoypadButton and event.pressed and steering_mode == "controller":
+		if event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
+			manual_gear_enabled = true
+			control_changed.emit({"action": "gear_up"})
+			_publish_state()
+		elif event.button_index == JOY_BUTTON_LEFT_SHOULDER:
+			manual_gear_enabled = true
+			control_changed.emit({"action": "gear_down"})
+			_publish_state()
 	elif event is InputEventJoypadButton and event.pressed and steering_mode == "controller":
 		if event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
 			manual_gear_enabled = true
@@ -251,7 +273,7 @@ func _hit_test(position: Vector2) -> String:
 			best_distance = distance
 	return best_action
 
-func _begin_touch(index: int, position: Vector2) -> void:
+func _begin_touch(index: int, position: Vector2, raw_pressure: float = 1.0) -> void:
 	if active_touches.has(index):
 		return
 	if position.distance_to(_screen_position("edit")) <= ACTION_RADIUS * 1.35:
@@ -268,7 +290,7 @@ func _begin_touch(index: int, position: Vector2) -> void:
 	var action := _hit_test(position)
 	if action == "":
 		return
-	active_touches[index] = {"action": action, "position": position}
+	active_touches[index] = {"action": action, "position": position, "pressure": _normalize_pressure(raw_pressure)}
 	match action:
 		"drs":
 			drs_enabled = not drs_enabled
@@ -276,6 +298,11 @@ func _begin_touch(index: int, position: Vector2) -> void:
 			ers_enabled = not ers_enabled
 		"pit_limiter":
 			pit_limiter_enabled = not pit_limiter_enabled
+		"settings":
+			_toggle_settings()
+		"haptics":
+			haptics_enabled = not haptics_enabled
+			_save_settings()
 		"auto_gear":
 			manual_gear_enabled = not manual_gear_enabled
 		"mode":
@@ -290,11 +317,15 @@ func _begin_touch(index: int, position: Vector2) -> void:
 	_publish_state()
 	queue_redraw()
 
-func _move_touch(index: int, position: Vector2) -> void:
+func _move_touch(index: int, position: Vector2, raw_pressure: float = 1.0) -> void:
 	if not active_touches.has(index):
 		return
 	var touch: Dictionary = active_touches[index]
 	var action := String(touch.get("action", ""))
+	if action == "throttle" or action == "brake":
+		touch["pressure"] = _normalize_pressure(raw_pressure)
+		active_touches[index] = touch
+		_recalculate_hold_controls()
 	if action == "edit_move":
 		var target := String(touch.get("target", ""))
 		if target != "":
@@ -323,6 +354,11 @@ func _end_touch(index: int) -> void:
 	_publish_state()
 	queue_redraw()
 
+func _normalize_pressure(raw_pressure: float) -> float:
+	if raw_pressure <= 0.001:
+		return 1.0
+	return clampf(raw_pressure, 0.0, 1.0)
+
 func _recalculate_hold_controls() -> void:
 	throttle = 0.0
 	brake = 0.0
@@ -330,14 +366,18 @@ func _recalculate_hold_controls() -> void:
 	var right_down := false
 	for touch_variant in active_touches.values():
 		var action := String(touch_variant.get("action", ""))
+		var touch_pressure := float(touch_variant.get("pressure", 1.0))
+		var pedal_value := pow(touch_pressure, pedal_slide_sensitivity)
 		if action == "throttle":
-			throttle = 1.0
+			throttle = maxf(throttle, pedal_value * throttle_pressure)
 		elif action == "brake":
-			brake = 1.0
+			brake = maxf(brake, pedal_value * brake_pressure)
 		elif action == "left":
 			left_down = true
 		elif action == "right":
 			right_down = true
+	if steering_mode == "controller":
+		return
 	if steering_mode == "buttons":
 		steering = (1.0 if right_down else 0.0) - (1.0 if left_down else 0.0)
 	elif steering_mode == "wheel":
@@ -381,7 +421,13 @@ func get_control_state() -> Dictionary:
 		"pit_limiter": pit_limiter_enabled,
 		"manual_gear": manual_gear_enabled,
 		"mode": steering_mode,
-		"assist": steering_assist
+		"assist": steering_assist,
+		"sensitivity": steering_sensitivity,
+		"throttle_pressure": throttle_pressure,
+		"brake_pressure": brake_pressure,
+		"anti_spin": anti_spin_level,
+		"pedal_slide_sensitivity": pedal_slide_sensitivity,
+		"haptics": haptics_enabled
 	}
 
 func _publish_state() -> void:
@@ -429,8 +475,12 @@ func _draw() -> void:
 	elif steering_mode == "buttons":
 		_draw_control("left", "LEFT", steering < -0.05, 48.0)
 		_draw_control("right", "RIGHT", steering > 0.05, 48.0)
-	else:
+	elif steering_mode == "tilt":
 		_draw_control("steering", "TILT", absf(steering) > 0.05, 62.0)
+	elif steering_mode == "gyro":
+		_draw_control("steering", "GYRO", absf(steering) > 0.05, 62.0)
+	else:
+		_draw_control("steering", "PAD", absf(steering) > 0.05, 62.0)
 	_draw_control("brake", "BRAKE", brake > 0.0, PEDAL_RADIUS)
 	_draw_control("throttle", "THROTTLE", throttle > 0.0, PEDAL_RADIUS)
 	_draw_control("gear_down", "G-", false)
@@ -441,4 +491,6 @@ func _draw() -> void:
 	_draw_control("pit_limiter", "PIT", pit_limiter_enabled)
 	_draw_control("mode", steering_mode.to_upper(), false)
 	_draw_control("assist", "ASSIST %d%%" % roundi(steering_assist * 100.0), false)
+	_draw_control("settings", "SET", settings_visible, 36.0)
+	_draw_control("haptics", "HAPTIC", haptics_enabled, 36.0)
 	_draw_control("edit", "EDIT", layout_edit_mode, 36.0)
