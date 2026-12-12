@@ -29,3 +29,12 @@ The current game has no opponent-car simulation, so AI strategy is a reusable mo
 - AI profiles currently differ in target pace; overtaking, pit strategy, DRS and ERS are not implemented yet.
 - Smoke test: godot --headless --path . --script res://tests/race_manager_smoke_test.gd
 - The smoke test has not been run in this environment; Godot runtime validation is required.
+
+
+## Android touch control system
+- TouchControl supports multi-touch steering, throttle and brake, plus wheel/button/tilt steering modes.
+- User-editable control positions persist locally in `user://touch_controls.cfg`.
+- Adjustable steering assistance, manual/automatic gear mode, DRS, ERS and pit limiter controls are integrated with the player's movement model.
+- DRS and ERS effects are gameplay approximations, not a validated aerodynamic or FIA energy-recovery simulation.
+- Test: `godot --headless --path . --script res://tests/touch_control_smoke_test.gd`.
+- Android touch hardware, accelerometer calibration, safe-area layout and performance still require device testing.
