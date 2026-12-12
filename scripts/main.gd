@@ -28,6 +28,7 @@ var weather_manager: WeatherManager
 var pit_manager: PitStopManager
 var timing_manager: RaceTimingManager
 var race_control: RaceControlManager
+var vsc_manager: VSCSectorManager
 var dashboard: RaceDashboard
 var race_manager: RaceManager
 var historical_data
@@ -70,6 +71,8 @@ func _ready() -> void:
 	pit_manager = PitStopManager.new()
 	timing_manager = RaceTimingManager.new()
 	race_control = RaceControlManager.new()
+	vsc_manager = VSCSectorManager.new()
+	vsc_manager.configure_track(spa_circuit.get_track_length_world() if spa_circuit != null else 7004.0)
 	race_control.status_changed.connect(_on_race_control_status_changed)
 	race_manager = RaceManager.new()
 	race_manager.configure(5)
@@ -95,6 +98,10 @@ func _ready() -> void:
 	_load_circuit_names()
 
 func _on_race_control_status_changed(new_status: String, detail: String) -> void:
+	if new_status == "VIRTUAL SAFETY CAR":
+		vsc_manager.start_vsc()
+	elif new_status == "GREEN":
+		vsc_manager.end_vsc()
 	match new_status:
 		"RED":
 			race_manager.set_state("RED FLAG")
@@ -454,6 +461,8 @@ func _physics_process(delta: float) -> void:
 	var angle := -PI / 2.0 + player_progress * TAU
 	race_manager.advance_time(delta)
 	pit_manager.advance_elapsed(delta)
+	if race_manager.state == "VIRTUAL SAFETY CAR" and not pit_manager.is_in_pit():
+		vsc_manager.update_driver("PLAYER", player_progress, delta, speed)
 	if not player_finished:
 		if pit_manager.is_in_pit():
 			timing_manager.add_pit_time(delta)
@@ -464,7 +473,7 @@ func _physics_process(delta: float) -> void:
 		var ai_entry: Dictionary = race_manager.entries.get(ai.driver_id, {})
 		if bool(ai_entry.get("finished", false)) or bool(ai_entry.get("retired", false)):
 			continue
-		ai.update_ai(delta, race_manager.state, player_progress)
+		ai.update_ai(delta, race_manager.state, player_progress, vsc_manager)
 		race_manager.update_driver(ai.driver_id, ai.progress, ai.speed, String(ai.tyre_manager.selected_compound), ai.tyre_manager.get_average_wear())
 	lap = timing_manager.lap_number
 	lap_time = timing_manager.lap_time
