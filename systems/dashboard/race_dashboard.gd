@@ -155,6 +155,8 @@ func _refresh() -> void:
 			lines += "TYRE TEMP  %.1f C\nWATER  %.2f mm\n" % [avg_temp, game.weather_manager.water_depth_mm]
 			lines += "PIT WINDOW  %s\n" % ("PIT RECOMMENDED" if bool(strategy.get("pit_now", false)) else "MONITOR")
 			lines += "STRATEGY  %s\n" % String(strategy.get("reason", "No recommendation"))
+			lines += "PIT PHASE  %s\n" % game.pit_manager.phase
+			lines += "PIT SPEED LIMIT  80 km/h\n"
 			lines += "PIT DURATION  %s\n" % ("%.2f s" % game.last_pit_duration if game.last_pit_duration > 0.0 else "NO PIT STOP YET")
 			lines += "REMAINING LAPS  %d" % remaining_laps
 		"RACE CTRL":
