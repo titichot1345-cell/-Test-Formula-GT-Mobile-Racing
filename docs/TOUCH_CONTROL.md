@@ -24,3 +24,14 @@ Run:
 godot --headless --path . --script res://tests/touch_control_smoke_test.gd
 ```
 Then open the project in Godot 4 and test on a landscape Android device. The headless test does not validate real touch hardware, screen safe areas, accelerometer axis calibration, frame pacing, or Android export.
+
+
+## Monoposto-inspired controls (independent implementation)
+- Five input modes: on-screen steering wheel, directional buttons, accelerometer tilt, gyroscope steering, and gamepad controller.
+- A Driving Controls panel adjusts steering sensitivity, accelerator pressure, brake pressure, steering helper, anti-spin, and pedal slide sensitivity.
+- Touch pressure is used when Android reports it. If pressure is zero/unavailable, a regular touch is treated as a full press.
+- Controller mode reads the left stick and analog triggers; shoulder buttons shift gears. Android controller mapping varies by hardware.
+- Preferences and custom layout are stored in the same local settings file.
+- Haptics provide a short track-limit warning. Android export requires the VIBRATE permission.
+- Accelerometer and gyroscope project settings are enabled. Sensor axis and sign still need calibration on the actual landscape device.
+- No Monoposto game code, artwork, assets, or exact screen layout are copied.
