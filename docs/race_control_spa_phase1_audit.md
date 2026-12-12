@@ -51,3 +51,28 @@ These sources are suitable for an initial inventory, not for manufacturing preci
 - No GDScript parser or Godot runtime test executed.
 - No Android build or performance test executed.
 - Spa geometry is intentionally incomplete; do not switch the current playable circuit to Spa until the track spline and pit route are verified.
+
+
+## Phase 2 implementation update — Spa player pit route
+
+Implementation branch: `feature/godot-free-f1-data-import`.
+
+The player pit workflow now has these source-level states:
+`IDLE → APPROACH → PIT_LANE → BOX → SERVICE → EXIT → IDLE`.
+
+- The PIT STOP control requests a stop; it no longer performs an instant tyre change.
+- The player continues on the Spa main route until the prototype pit-entry progress threshold, then follows the separate pit-lane polyline.
+- Pit-lane speed is capped at 22.22 m/s (80 km/h) in this prototype. This is a configurable placeholder and must be checked against the relevant season/event sporting regulations before being described as an FIA-verified limit.
+- The player stops at a pit-box progress marker, waits for a 2.5-second prototype service phase, then follows the pit-lane exit path back to the circuit.
+- Tyre compound and wear are updated at service completion, not at the moment the button is pressed.
+- The race clock and lap timer continue while physically traversing the pit lane and during stationary service. Pit duration is measured from pit-lane entry through pit exit; the approach before the pit-entry line is not counted.
+- The RACE CTRL state remains separate from the pit state. The PIT dashboard now exposes the active pit phase and prototype speed limit.
+
+### Phase 2 limitations (must remain explicit)
+
+- Pit-entry progress, pit-box progress and the hand-authored pit polyline are gameplay approximations, not digitised F1 Spa coordinates.
+- Pit-box marker position and pit-lane connection have not been validated against the applicable official F1 event drawing.
+- No pit crew animations, wheel-gun choreography, release-light logic, unsafe-release detection, double-stack queue, pit-lane traffic, pit closure enforcement, or AI pit strategy is implemented yet.
+- The 2.5-second stationary service duration is a prototype constant, not a claim about real-world F1 pit-stop performance.
+- The 80 km/h cap is a prototype value pending season-specific regulation verification.
+- Godot 4 parser/runtime and Android device tests have not been run in this environment. The added smoke test is source only until executed in Godot.
