@@ -125,6 +125,7 @@ func _begin_touch(index: int, position: Vector2) -> void:
 			var idx := ASSIST_LEVELS.find(steering_assist)
 			set_steering_assist(ASSIST_LEVELS[(idx + 1) % ASSIST_LEVELS.size()])
 		"gear_up", "gear_down":
+			manual_gear_enabled = true
 			control_changed.emit({"action": action})
 	_recalculate_hold_controls()
 	_publish_state()
