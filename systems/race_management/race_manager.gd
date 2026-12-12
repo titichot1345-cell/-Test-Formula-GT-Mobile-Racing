@@ -9,12 +9,16 @@ const STATES := ["GRID","FORMATION LAP","RACE START","RACING","SAFETY CAR","VIRT
 var total_laps := 5
 var state := "GRID"
 var elapsed := 0.0
+var track_length_m := 7004.0
 var entries: Dictionary = {}
 var standings: Array[String] = []
 var finish_order: Array[String] = []
 
 func configure(laps: int) -> void:
 	total_laps = maxi(1, laps)
+
+func set_track_length(length_m: float) -> void:
+	track_length_m = maxf(1.0, length_m)
 
 func register_driver(id: String, driver_name: String, team: String, grid_position: int, is_player: bool = false) -> void:
 	if entries.has(id):
@@ -149,7 +153,7 @@ func get_gap_seconds(id: String) -> float:
 		return 0.0
 	var leader: Dictionary = entries[standings[0]]
 	var e: Dictionary = entries[id]
-	var distance := maxf(0.0, float(leader.progress) - float(e.progress)) * TAU * 42.0
+	var distance := maxf(0.0, float(leader.progress) - float(e.progress)) * track_length_m
 	return distance / maxf(5.0, float(leader.speed))
 
 func get_interval_seconds(id: String) -> float:
@@ -158,7 +162,7 @@ func get_interval_seconds(id: String) -> float:
 		return 0.0
 	var ahead: Dictionary = entries[standings[index - 1]]
 	var e: Dictionary = entries[id]
-	var distance := maxf(0.0, float(ahead.progress) - float(e.progress)) * TAU * 42.0
+	var distance := maxf(0.0, float(ahead.progress) - float(e.progress)) * track_length_m
 	return distance / maxf(5.0, float(ahead.speed))
 
 func get_standings() -> Array:
