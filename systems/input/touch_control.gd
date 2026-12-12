@@ -128,6 +128,7 @@ func _begin_touch(index: int, position: Vector2) -> void:
 			set_steering_assist(ASSIST_LEVELS[(idx + 1) % ASSIST_LEVELS.size()])
 		"gear_up", "gear_down":
 			control_changed.emit({"action": action})
+	_recalculate_hold_controls()
 	_publish_state()
 	queue_redraw()
 
