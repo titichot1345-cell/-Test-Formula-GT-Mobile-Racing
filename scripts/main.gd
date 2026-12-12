@@ -2,7 +2,6 @@ extends Node3D
 
 # Mobile-friendly formula racing simulator prototype.
 # Units: metres, seconds, metres/second, radians.
-const TRACK_RADIUS := 42.0
 const TRACK_WIDTH := 13.0
 const MAX_STEER_ANGLE := 0.42
 const WHEELBASE := 3.6
@@ -33,6 +32,8 @@ var dashboard: RaceDashboard
 var race_manager: RaceManager
 var historical_data
 var ai_cars: Array[AIOpponent] = []
+var spa_circuit: SpaCircuitBuilder
+var lateral_offset := 0.0
 var player_progress := 0.0
 var last_pit_duration := 0.0
 var tyre_compound := 2
@@ -53,7 +54,7 @@ var gear := 1
 var lap := 1
 var lap_time := 0.0
 var session_time := 0.0
-var previous_track_angle := -PI / 2.0
+var previous_track_angle := 0.0
 var throttle_pressed := false
 var brake_pressed := false
 var left_pressed := false
@@ -113,8 +114,8 @@ func _load_default_circuit_profile() -> void:
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if parsed is Dictionary and parsed.has("circuits"):
 		var profiles: Dictionary = parsed["circuits"]
-		if profiles.has("Bahrain"):
-			tyre_manager.set_circuit_profile(profiles["Bahrain"])
+		if profiles.has("Belgium - Spa-Francorchamps"):
+			tyre_manager.set_circuit_profile(profiles["Belgium - Spa-Francorchamps"])
 
 
 func _load_circuit_names() -> void:
@@ -131,7 +132,7 @@ func _cycle_circuit() -> void:
 	var profile: Dictionary = parsed["circuits"][circuit_names[circuit_index]]
 	tyre_manager.set_circuit_profile(profile)
 	weather_manager.track_temperature_c = float(profile.get("track_temperature_c", 32.0))
-	status_label.text = "PROFILE: " + String(circuit_names[circuit_index]) + " | TRACK SHAPE: CIRCULAR PROTOTYPE"
+	status_label.text = "CIRCUIT: SPA-FRANCORCHAMPS | PROFILE: " + String(circuit_names[circuit_index])
 	pit_message_time = 2.5
 
 func _cycle_weather() -> void:
@@ -161,7 +162,7 @@ func _build_environment() -> void:
 
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(190.0, 190.0)
+	plane.size = Vector2(620.0, 420.0)
 	ground.mesh = plane
 	ground.position.y = -0.22
 	var grass := StandardMaterial3D.new()
@@ -170,92 +171,10 @@ func _build_environment() -> void:
 	ground.material_override = grass
 	add_child(ground)
 
-func _make_ring_mesh(inner_radius: float, outer_radius: float, segments: int) -> ArrayMesh:
-	var vertices := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var indices := PackedInt32Array()
-	for i in range(segments):
-		var a0 := TAU * float(i) / float(segments)
-		var a1 := TAU * float(i + 1) / float(segments)
-		var base := vertices.size()
-		vertices.append(Vector3(cos(a0) * inner_radius, 0.0, sin(a0) * inner_radius))
-		vertices.append(Vector3(cos(a0) * outer_radius, 0.0, sin(a0) * outer_radius))
-		vertices.append(Vector3(cos(a1) * inner_radius, 0.0, sin(a1) * inner_radius))
-		vertices.append(Vector3(cos(a1) * outer_radius, 0.0, sin(a1) * outer_radius))
-		for j in range(4):
-			normals.append(Vector3.UP)
-		indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
-
 func _build_track() -> void:
-	var road := MeshInstance3D.new()
-	road.mesh = _make_ring_mesh(TRACK_RADIUS - TRACK_WIDTH * 0.5, TRACK_RADIUS + TRACK_WIDTH * 0.5, 192)
-	road.position.y = 0.015
-	var asphalt := StandardMaterial3D.new()
-	asphalt.albedo_color = Color(0.105, 0.11, 0.125)
-	asphalt.roughness = 0.92
-	road.material_override = asphalt
-	add_child(road)
-
-	var inner_grass := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = TRACK_RADIUS - TRACK_WIDTH * 0.5 - 0.12
-	disc.bottom_radius = disc.top_radius
-	disc.height = 0.18
-	inner_grass.mesh = disc
-	inner_grass.position.y = -0.13
-	var green := StandardMaterial3D.new()
-	green.albedo_color = Color(0.13, 0.36, 0.16)
-	inner_grass.material_override = green
-	add_child(inner_grass)
-
-	_add_track_edge(TRACK_RADIUS - TRACK_WIDTH * 0.5 - 0.25, Color(0.92, 0.92, 0.92))
-	_add_track_edge(TRACK_RADIUS + TRACK_WIDTH * 0.5 + 0.25, Color(0.92, 0.92, 0.92))
-	_add_curbs(TRACK_RADIUS - TRACK_WIDTH * 0.5 + 0.65)
-	_add_curbs(TRACK_RADIUS + TRACK_WIDTH * 0.5 - 0.65)
-	_add_start_line()
-
-func _add_track_edge(radius: float, color: Color) -> void:
-	var edge := MeshInstance3D.new()
-	edge.mesh = _make_ring_mesh(radius - 0.12, radius + 0.12, 192)
-	edge.position.y = 0.035
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	edge.material_override = mat
-	add_child(edge)
-
-func _add_curbs(radius: float) -> void:
-	for i in range(96):
-		var angle := TAU * float(i) / 96.0
-		var curb := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(2.4, 0.16, 0.85)
-		curb.mesh = box
-		curb.position = Vector3(cos(angle) * radius, 0.12, sin(angle) * radius)
-		curb.rotation.y = -angle
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.86, 0.055, 0.045) if i % 2 == 0 else Color(0.93, 0.93, 0.91)
-		curb.material_override = mat
-		add_child(curb)
-
-func _add_start_line() -> void:
-	for i in range(12):
-		var tile := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(1.05, 0.035, 0.65)
-		tile.mesh = box
-		tile.position = Vector3(-5.8 + float(i) * 1.05, 0.055, -TRACK_RADIUS)
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.95, 0.95, 0.95) if i % 2 == 0 else Color(0.06, 0.06, 0.06)
-		tile.material_override = mat
-		add_child(tile)
+	spa_circuit = SpaCircuitBuilder.new()
+	spa_circuit.name = "SpaFrancorchamps"
+	add_child(spa_circuit)
 
 func _add_box(parent: Node3D, size: Vector3, color: Color, pos: Vector3) -> void:
 	var part := MeshInstance3D.new()
@@ -272,8 +191,9 @@ func _add_box(parent: Node3D, size: Vector3, color: Color, pos: Vector3) -> void
 
 func _build_car() -> void:
 	car = Node3D.new()
-	car.position = Vector3(0.0, 0.48, -TRACK_RADIUS)
-	car.rotation.y = -PI / 2.0
+	var start_sample: Dictionary = spa_circuit.sample_track(0.0)
+	car.position = start_sample.position + Vector3.UP * 0.48
+	car.rotation.y = atan2(-start_sample.tangent.x, -start_sample.tangent.z)
 	add_child(car)
 
 	# Original open-wheel race car model.
@@ -305,7 +225,7 @@ func _build_ai_grid() -> void:
 	for i in range(definitions.size()):
 		var d: Array = definitions[i]
 		var ai := AIOpponent.new()
-		ai.setup(String(d[0]), String(d[1]), String(d[2]), String(d[3]), -float(i + 1) * 5.5 / (TAU * TRACK_RADIUS), TyreManager.new(), weather_manager)
+		ai.setup(String(d[0]), String(d[1]), String(d[2]), String(d[3]), -float(i + 1) * 5.5 / maxf(1.0, spa_circuit.get_track_length_world()), TyreManager.new(), weather_manager, spa_circuit)
 		add_child(ai)
 		ai_cars.append(ai)
 
@@ -313,8 +233,8 @@ func _build_camera() -> void:
 	camera = Camera3D.new()
 	camera.current = true
 	camera.fov = 72.0
-	camera.position = car.global_position + Vector3(0.0, 6.0, 10.0)
-	camera.look_at(car.global_position + Vector3(0.0, 0.4, -5.0), Vector3.UP)
+	camera.position = car.global_position + Vector3(0.0, 18.0, 28.0)
+	camera.look_at(car.global_position + Vector3(0.0, 0.4, -12.0), Vector3.UP)
 	add_child(camera)
 
 func _make_label(parent: Control, text_value: String, pos: Vector2, font_size: int) -> Label:
@@ -456,9 +376,9 @@ func _physics_process(delta: float) -> void:
 		left = false
 		right = false
 
-	var track_distance := Vector2(car.global_position.x, car.global_position.z).length()
+	var track_distance := spa_circuit.distance_to_track(car.global_position)
 	var was_off_track := off_track
-	off_track = absf(track_distance - TRACK_RADIUS) > TRACK_WIDTH * 0.5
+	off_track = track_distance > TRACK_WIDTH * 0.5 + 1.5
 	if off_track and not was_off_track:
 		race_control.add_track_limits_warning()
 	var grip := GRIP_BASE
@@ -479,19 +399,21 @@ func _physics_process(delta: float) -> void:
 
 	var steer_target := 0.0
 	if left:
-		steer_target -= MAX_STEER_ANGLE
+		steer_target -= 1.0
 	if right:
-		steer_target += MAX_STEER_ANGLE
+		steer_target += 1.0
 	steering = move_toward(steering, steer_target, 1.8 * delta)
-	var speed_factor := clampf(speed / 12.0, 0.0, 1.0)
-	var yaw_rate := (speed / WHEELBASE) * tan(steering) * (1.0 / (1.0 + downforce * 0.012))
 	if not player_finished:
-		car.rotate_y(-yaw_rate * delta * tyre_grip * speed_factor)
-		car.translate(Vector3(0.0, 0.0, -speed * delta))
+		player_progress = fposmod(player_progress + speed * delta / maxf(1.0, spa_circuit.get_track_length_world()), 1.0)
+		lateral_offset = move_toward(lateral_offset, steering * 3.2, 5.0 * delta)
+		var track_sample: Dictionary = spa_circuit.sample_track(player_progress)
+		var tangent: Vector3 = track_sample.tangent
+		var normal := Vector3(-tangent.z, 0.0, tangent.x)
+		car.global_position = track_sample.position + normal * lateral_offset + Vector3.UP * 0.48
+		car.rotation.y = atan2(-tangent.x, -tangent.z) - steering * 0.08
 
 	_update_gear()
-	var angle := atan2(car.global_position.z, car.global_position.x)
-	player_progress = fposmod(angle + PI / 2.0, TAU) / TAU
+	var angle := -PI / 2.0 + player_progress * TAU
 	race_manager.advance_time(delta)
 	if not player_finished:
 		timing_manager.update(delta, angle)
@@ -504,7 +426,7 @@ func _physics_process(delta: float) -> void:
 		race_manager.update_driver(ai.driver_id, ai.progress, ai.speed, String(ai.tyre_manager.selected_compound), ai.tyre_manager.get_average_wear())
 	lap = timing_manager.lap_number
 	lap_time = timing_manager.lap_time
-	previous_track_angle = angle
+	previous_track_angle = player_progress
 
 	var target_camera := car.global_position + car.global_transform.basis * Vector3(0.0, 6.0, 10.0)
 	camera.global_position = camera.global_position.lerp(target_camera, minf(delta * 4.5, 1.0))
