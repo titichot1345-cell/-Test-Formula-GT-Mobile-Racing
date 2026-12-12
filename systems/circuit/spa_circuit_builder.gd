@@ -141,3 +141,23 @@ func _build_landmark_signs() -> void:
   label.outline_size=6
   label.modulate=Color(1.0,0.95,0.72)
   add_child(label)
+
+
+func get_pit_lane_length_world() -> float:
+	var total := 0.0
+	for i in range(PIT_POINTS.size() - 1):
+		total += PIT_POINTS[i].distance_to(PIT_POINTS[i + 1])
+	return total
+
+func sample_pit(progress: float) -> Dictionary:
+	var total := get_pit_lane_length_world()
+	var target := clampf(progress, 0.0, 1.0) * total
+	for i in range(PIT_POINTS.size() - 1):
+		var span := PIT_POINTS[i].distance_to(PIT_POINTS[i + 1])
+		if target <= span:
+			var t := target / maxf(0.001, span)
+			var delta: Vector3 = PIT_POINTS[i + 1] - PIT_POINTS[i]
+			return {"position": PIT_POINTS[i].lerp(PIT_POINTS[i + 1], t), "tangent": delta.normalized()}
+		target -= span
+	var last := PIT_POINTS.size() - 1
+	return {"position": PIT_POINTS[last], "tangent": (PIT_POINTS[last] - PIT_POINTS[last - 1]).normalized()}
