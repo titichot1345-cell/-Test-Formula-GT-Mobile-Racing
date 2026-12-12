@@ -33,6 +33,7 @@ var dashboard: RaceDashboard
 var race_manager: RaceManager
 var historical_data
 var ai_cars: Array[AIOpponent] = []
+var vsc_penalty_count_by_driver: Dictionary = {}
 var spa_circuit: SpaCircuitBuilder
 var lateral_offset := 0.0
 var player_progress := 0.0
@@ -72,7 +73,8 @@ func _ready() -> void:
 	timing_manager = RaceTimingManager.new()
 	race_control = RaceControlManager.new()
 	vsc_manager = VSCSectorManager.new()
-	vsc_manager.configure_track(7004.0)
+	vsc_manager.configure_track(7004.0, 22)
+	vsc_manager.violation_detected.connect(_on_vsc_violation_detected)
 	race_control.status_changed.connect(_on_race_control_status_changed)
 	race_manager = RaceManager.new()
 	race_manager.configure(5)
@@ -116,6 +118,18 @@ func _on_race_control_status_changed(new_status: String, detail: String) -> void
 				race_manager.set_state("RACING")
 	if is_instance_valid(status_label):
 		status_label.text = detail
+
+func _on_vsc_violation_detected(driver_id: String, sector_id: String, delta_seconds: float, violation_count: int) -> void:
+	race_control.add_vsc_warning(driver_id, sector_id, delta_seconds, violation_count)
+	# Game-only adjudication policy: first detected infringement is a warning.
+	# A later infringement receives a 5-second race-time penalty. Real FIA stewards
+	# retain discretion and may choose among the penalties listed in B5.12.2.
+	var previously_penalised := int(vsc_penalty_count_by_driver.get(driver_id, 0))
+	if violation_count >= 2 and violation_count > previously_penalised + 1:
+		var reason := "VSC early sector crossing in %s" % sector_id
+		if race_manager.apply_time_penalty(driver_id, 5.0, reason):
+			vsc_penalty_count_by_driver[driver_id] = violation_count - 1
+			race_control.add_penalty("%s — 5s VSC time penalty (%s)" % [driver_id, sector_id])
 
 func _load_default_circuit_profile() -> void:
 	var path := "res://data/circuits/circuit_tyre_profiles.json"
@@ -183,7 +197,7 @@ func _build_track() -> void:
 	spa_circuit = SpaCircuitBuilder.new()
 	spa_circuit.name = "SpaFrancorchamps"
 	add_child(spa_circuit)
-	vsc_manager.configure_track(spa_circuit.get_track_length_world(), 12)
+	vsc_manager.configure_track(spa_circuit.get_track_length_world(), 22)
 
 func _add_box(parent: Node3D, size: Vector3, color: Color, pos: Vector3) -> void:
 	var part := MeshInstance3D.new()
