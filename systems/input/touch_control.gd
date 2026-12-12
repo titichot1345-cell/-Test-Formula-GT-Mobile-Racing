@@ -57,7 +57,6 @@ func _input(event: InputEvent) -> void:
 			_begin_touch(event.index, event.position)
 		else:
 			_end_touch(event.index)
-		accept_event()
 	elif event is InputEventScreenDrag:
 		_move_touch(event.index, event.position)
 		accept_event()
@@ -121,6 +120,8 @@ func _begin_touch(index: int, position: Vector2) -> void:
 			ers_enabled = not ers_enabled
 		"pit_limiter":
 			pit_limiter_enabled = not pit_limiter_enabled
+		"auto_gear":
+			manual_gear_enabled = not manual_gear_enabled
 		"mode":
 			set_control_mode(MODES[(MODES.find(steering_mode) + 1) % MODES.size()])
 		"assist":
@@ -181,7 +182,7 @@ func _recalculate_hold_controls() -> void:
 		elif action == "right":
 			right_down = true
 	if steering_mode == "buttons":
-		steering = float(right_down) - float(left_down)
+		steering = (1.0 if right_down else 0.0) - (1.0 if left_down else 0.0)
 	elif steering_mode == "wheel":
 		var wheel_down := false
 		for touch_variant in active_touches.values():
