@@ -1,0 +1,53 @@
+# Race Control + Spa + Pit Stop — Phase 1 Project Audit
+
+Audit target: `2fefc0f24ca5403557249f8eb4577a88fdc4dd9b` on `feature/godot-free-f1-data-import`  
+Engine target: Godot 4 / GDScript; Android-first.  
+Status: source inspection only. No Godot runtime, headless parse, or Android device test was available during this audit.
+
+## Existing architecture (reused; not replaced)
+
+| Area | Existing file/class | Current behaviour and limitation |
+|---|---|---|
+| Main simulation | `scripts/main.gd` | Builds a circular track with radius 42 m, moves the player using a simplified kinematic model, advances weather/timing/race state, and creates three AI opponents. |
+| Race state | `systems/race_management/race_manager.gd` — `RaceManager` | Owns race states, driver entries, standings, lap completion, elapsed time and retirement. States include GRID, FORMATION LAP, RACING, SAFETY CAR, VIRTUAL SAFETY CAR, RED FLAG and FINISHED. |
+| Race control | `systems/race_control/race_control_manager.gd` — `RaceControlManager` | Existing global flag/status holder and signal. It currently accepts GREEN, YELLOW, DOUBLE YELLOW, RED, SAFETY CAR, VIRTUAL SAFETY CAR and CHEQUERED; it has no sector/driver-scoped flag model or event history. |
+| AI | `ai/ai_opponent.gd` — `AIOpponent` | AI advances on the same circular mathematical path, with simple target-speed caps for Safety Car/VSC. It does not follow a physical Safety Car, enforce sector delta, or run a full pit route. |
+| Timing | `systems/timing/race_timing_manager.gd` — `RaceTimingManager` | Uses angular progress and equal thirds for sectors. It is not yet circuit-sector aware. |
+| Pit | `systems/pit_system/pit_stop_manager.gd` — `PitStopManager` | Current `service()` immediately changes tyres and adds fixed pit-lane + stationary time. No pit entry, speed control, pit-box alignment, crew phases, release check or pit exit path. |
+| HUD | `systems/dashboard/race_dashboard.gd` — `RaceDashboard` | Has a RACE CTRL and PIT screen, but reads the current global status and fixed pit-stop result. |
+| Historical SQL | `F1_MODERN_DATABASE/schema/14_pit_stops.sql`, `15_weather_and_race_control.sql` | Existing `pit_stops`, `race_control_events`, `penalties`, and `weather_samples` tables. The pit schema distinguishes stationary duration from pit-lane duration. |
+| Season rules | `data/regulations/season_rules_template.json` | 2026 template is deliberately unverified and leaves rule values null. |
+| Circuit data | `data/circuits/circuit_tyre_profiles.json` | Tyre profiles only; no track spline, pit lane or control-point geometry. |
+
+## Key findings
+
+1. The current playable track is a circular prototype, not Spa-Francorchamps. Changing tyre profile names does not change track geometry.
+2. Existing race-control states should remain the central state source. New flag scopes, incident events and VSC/Safety Car details must extend it.
+3. Existing timing sectors are equal thirds of a circle. Spa sectors and marshalling sectors must be independent, circuit-authored data.
+4. Existing AI is not on a shared physical vehicle controller: it advances progress analytically while the player uses a separate kinematic movement block. Full shared physics is a later integration task.
+5. Existing pit stop is an instant time penalty. It cannot be called a physical pit stop until the car follows a pit route and passes pit entry, speed-limit, box, service, release and pit-exit states.
+6. SQL already has basic event and pit-stop tables. Extend with migrations; do not recreate historical records or overwrite source data.
+7. Existing archive data is a single partially verified Bahrain 2023 event. It is not Spa data and must not be presented as such.
+
+## Spa source-grounded facts and data boundary
+
+The available 2026 Belgian GP circuit-map search result identifies corners 1–19, marshal-post labels, FIA light panels 01–22, and circuit-control/straight-mode markings. A separate Spa track-safety map identifies pit entry near the final corner/T19 area and pit exit near T1. The FIA WEC circuit map reports a 7.004 km circuit centreline and pit-in/pit-out distances, but it is not an F1-specific pit-lane timing source.
+
+These sources are suitable for an initial inventory, not for manufacturing precise game coordinates. The Spa JSON therefore stores source-backed identifiers and explicitly marks geometric coordinates, exact marshalling-sector boundaries, Safety Car lines and pit-box positions as requiring digitisation/verification from the applicable F1 event drawing. No normalized progress fractions or invented coordinates are supplied.
+
+## Next implementation slices
+
+- Slice A: sector/driver-scoped flags and append-only race-control event records; keep `RaceControlManager` as the existing authority.
+- Slice B: circuit data loader and Spa track spline/sector/control-point geometry, digitised from an F1-specific circuit drawing before enabling physics.
+- Slice C: pit state machine with route traversal and separately measured pit-lane transit and stationary service time.
+- Slice D: VSC minimum-time checks per configured marshalling sector and both Safety Car lines.
+- Slice E: physical Safety Car path/queue controller, red-flag suspension and distinct resumption procedure.
+- Slice F: database migration, HUD and scenario tests.
+
+## Validation status
+
+- Repository tree and named source files inspected on the target branch.
+- Existing system relationships identified from source.
+- No GDScript parser or Godot runtime test executed.
+- No Android build or performance test executed.
+- Spa geometry is intentionally incomplete; do not switch the current playable circuit to Spa until the track spline and pit route are verified.
