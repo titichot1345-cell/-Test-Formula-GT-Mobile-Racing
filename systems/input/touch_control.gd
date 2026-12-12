@@ -66,6 +66,15 @@ func _input(event: InputEvent) -> void:
 			_end_touch(-1)
 	elif event is InputEventMouseMotion and active_touches.has(-1):
 		_move_touch(-1, event.position)
+	elif event is InputEventJoypadButton and event.pressed and steering_mode == "controller":
+		if event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
+			manual_gear_enabled = true
+			control_changed.emit({"action": "gear_up"})
+			_publish_state()
+		elif event.button_index == JOY_BUTTON_LEFT_SHOULDER:
+			manual_gear_enabled = true
+			control_changed.emit({"action": "gear_down"})
+			_publish_state()
 
 func _viewport_size() -> Vector2:
 	return get_viewport_rect().size
