@@ -67,3 +67,6 @@ Updated: 2026-12-12
 - Set the project physics tick rate explicitly to 60 Hz.
 - Static source review only. Godot parser/runtime, smoke tests and Android device tests are NOT RUN in this environment. No runtime or performance success is claimed.
 - Known limitation: this phase uses a 2-axle bicycle model and a hybrid track-following visual path. It is not yet a full 4-wheel suspension/rigid-body F1 simulator. Further work must integrate wheel-specific suspension, tyre forces and vehicle pose without replacing existing race systems.
+
+- Follow-up static review: synchronized VehicleState speed after the existing pit-lane/service overrides so the model does not carry stale speed through a stationary service phase.
+- Execution environment check: no `godot` or `godot4` executable is available in the connected shell; GDScript parsing and test execution therefore remain NOT RUN.
