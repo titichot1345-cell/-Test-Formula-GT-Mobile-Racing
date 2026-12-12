@@ -76,3 +76,22 @@ The player pit workflow now has these source-level states:
 - The 2.5-second stationary service duration is a prototype constant, not a claim about real-world F1 pit-stop performance.
 - The 80 km/h cap is a prototype value pending season-specific regulation verification.
 - Godot 4 parser/runtime and Android device tests have not been run in this environment. The added smoke test is source only until executed in Godot.
+
+
+## VSC per-marshalling-sector timing — prototype implementation
+
+A modular `VSCSectorManager` has been added and connected to the player, AI opponents, Race Control state transitions, and a new VSC dashboard tab.
+
+Implemented:
+- VSC activation starts per-driver sector timing; GREEN ends the VSC and logs the end event.
+- Each car maintains its own current sector, elapsed time, live delta against the configured minimum-time profile, previous-sector delta, and early-crossing counter.
+- The player and AI receive a dynamically calculated speed cap based on remaining sector distance and remaining minimum time.
+- Sector crossings, delta warnings, and VSC start/end are recorded in a simulation event log with monotonic timestamps and `SIMULATED_APPROXIMATION` provenance.
+- The VSC dashboard shows current sector, elapsed/minimum time, live delta, calculated speed cap, previous-sector delta and early-crossing count.
+
+Important data boundary:
+- The first Spa prototype uses 12 equal-distance progress segments named `SPA-MSEC-01` through `SPA-MSEC-12`. They are not claimed to match FIA marshalling-sector boundaries.
+- Minimum times are generated from the gameplay route length divided by a configurable 32 m/s reference speed. They are simulation targets, not official FIA ECU minimum-time values.
+- The official 2026 Spa circuit map has marshal posts and light panels, but exact VSC sector boundaries and event-specific minimum-time values have not yet been digitised or verified.
+- The implementation is suitable for testing the timing/control architecture, not for claiming regulation-perfect VSC behaviour.
+- Godot parser/runtime and Android tests remain pending.
