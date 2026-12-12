@@ -42,7 +42,7 @@ var tyre_temperature := 82.0
 var pit_message_time := 0.0
 var pit_lane_progress := 0.0
 const PIT_ENTRY_PROGRESS := 0.955
-const PIT_BOX_PROGRESS := 0.43
+const PIT_BOX_PROGRESS := 0.27
 var circuit_names: Array = []
 var circuit_index := 0
 var rain_mode := 0
@@ -487,6 +487,14 @@ func _physics_process(delta: float) -> void:
 		status_label.text = "PLAYER FINISHED - WAITING FOR CLASSIFICATION"
 	elif pit_message_time > 0.0:
 		pit_message_time = maxf(0.0, pit_message_time - delta)
+	elif pit_manager.phase == PitStopManager.APPROACH:
+		status_label.text = "PIT REQUESTED - APPROACHING ENTRY"
+	elif pit_manager.phase == PitStopManager.PIT_LANE:
+		status_label.text = "PIT LANE - SPEED LIMIT 80 KM/H"
+	elif pit_manager.phase == PitStopManager.SERVICE:
+		status_label.text = "PIT BOX - TYRE SERVICE"
+	elif pit_manager.phase == PitStopManager.EXIT:
+		status_label.text = "PIT EXIT - SPEED LIMIT 80 KM/H"
 	else:
 		status_label.text = "OFF TRACK - LOW GRIP" if off_track else "TRACK - FULL GRIP"
 	tyre_wear = tyre_manager.get_average_wear()
