@@ -70,3 +70,15 @@ Updated: 2026-12-12
 
 - Follow-up static review: synchronized VehicleState speed after the existing pit-lane/service overrides so the model does not carry stale speed through a stationary service phase.
 - Execution environment check: no `godot` or `godot4` executable is available in the connected shell; GDScript parsing and test execution therefore remain NOT RUN.
+
+
+## 2026-12-12 — Phase 2 four-wheel suspension and tyre-force integration
+- Created isolated branch feature/phase2-four-wheel-suspension from feature/phase1-core-vehicle-physics; Phase 1 and its earlier source branch remain unchanged.
+- Added systems/physics/suspension_model.gd with four independent spring/damper states, travel limits, static wheel loads, longitudinal load transfer, lateral load transfer and aerodynamic-load contribution.
+- Expanded VehicleState with per-wheel suspension compression/velocity, wheel angular speed, slip ratio, slip angle and force channels.
+- Expanded VehicleConfig with per-axle suspension parameters and wheel rotational/tyre stiffness parameters.
+- Replaced the two-axle force calculation with an individual four-wheel model. Each wheel calculates local speed, slip angle, slip ratio, tyre force constrained by a combined-friction limit, wheel torque response and its contribution to chassis force/yaw moment.
+- Connected lateral velocity to track-relative lateral position and visual heading offset. Existing touch controls, TyreManager lifecycle, AI, race manager, pit routing and race control remain in place.
+- Added tests/four_wheel_vehicle_test.gd for static load distribution, load transfer, suspension travel bounds, acceleration, braking, slip response and per-wheel friction limits.
+- Static review only. Godot parser/runtime, new and existing smoke tests, and Android device validation are NOT RUN. No pass claim is made.
+- Known limitations: the suspension response is a simplified quarter-car spring/damper approximation; chassis vertical/pitch/roll body motion, unsprung masses, bump stops, anti-roll bars as explicit forces, tyre relaxation, road surface collision sampling and fully unconstrained 6-DoF pose are not yet implemented. TyreManager grip currently scales all four wheels equally rather than passing each wheel's individual grip state.
