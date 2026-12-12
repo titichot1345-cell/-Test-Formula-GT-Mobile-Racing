@@ -11,6 +11,7 @@ const DEFAULT_LAYOUT := {
 	"throttle": Vector2(0.86, 0.79),
 	"gear_down": Vector2(0.68, 0.49),
 	"gear_up": Vector2(0.82, 0.49),
+	"auto_gear": Vector2(0.94, 0.49),
 	"drs": Vector2(0.94, 0.31),
 	"ers": Vector2(0.81, 0.31),
 	"pit_limiter": Vector2(0.68, 0.31),
@@ -33,6 +34,7 @@ var steering := 0.0
 var drs_enabled := false
 var ers_enabled := false
 var pit_limiter_enabled := false
+var manual_gear_enabled := false
 var layout_edit_mode := false
 var _last_state: Dictionary = {}
 
@@ -218,6 +220,7 @@ func get_control_state() -> Dictionary:
 		"drs": drs_enabled,
 		"ers": ers_enabled,
 		"pit_limiter": pit_limiter_enabled,
+		"manual_gear": manual_gear_enabled,
 		"mode": steering_mode,
 		"assist": steering_assist
 	}
@@ -273,6 +276,7 @@ func _draw() -> void:
 	_draw_control("throttle", "THROTTLE", throttle > 0.0, PEDAL_RADIUS)
 	_draw_control("gear_down", "G-", false)
 	_draw_control("gear_up", "G+", false)
+	_draw_control("auto_gear", "MAN" if manual_gear_enabled else "AUTO", manual_gear_enabled)
 	_draw_control("drs", "DRS", drs_enabled)
 	_draw_control("ers", "ERS", ers_enabled)
 	_draw_control("pit_limiter", "PIT", pit_limiter_enabled)
