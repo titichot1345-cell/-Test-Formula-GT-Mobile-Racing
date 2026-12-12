@@ -487,6 +487,8 @@ func _physics_process(delta: float) -> void:
 			car.global_position = track_sample.position + normal * lateral_offset + Vector3.UP * 0.48
 			car.rotation.y = atan2(-tangent.x, -tangent.z) - steering * 0.08
 
+	# Keep the dynamics state synchronized with pit-lane/service speed overrides.
+	vehicle_state.speed_mps = speed
 	_update_gear()
 	var angle := -PI / 2.0 + player_progress * TAU
 	race_manager.advance_time(delta)
