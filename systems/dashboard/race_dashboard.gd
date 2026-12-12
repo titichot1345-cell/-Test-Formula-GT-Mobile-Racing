@@ -104,13 +104,15 @@ func _refresh() -> void:
 	var compound := String(tyres.selected_compound)
 	var wear := tyres.get_average_wear()
 	var avg_temp := tyres.get_average_temperature()
+	var player_entry: Dictionary = game.race_manager.entries.get("PLAYER", {})
+	var remaining_laps: int = maxi(0, int(game.race_manager.total_laps) - int(player_entry.get("lap", 0)))
 	var lines := ""
 	match active_screen:
 		"TIMING":
-			lines = "[b]POS  DRIVER       TEAM          LAP  GAP    INT   LAST / BEST[/b]\\n"
+			lines = "[b]POS  DRIVER       TEAM          LAP  GAP    INT   LAST / BEST[/b]\n"
 			for entry in game.race_manager.get_standings():
 				var tint := "#ffffff" if not bool(entry.retired) else "#ff5555"
-				lines += "[color=%s]P%d  %-11s %-12s %02d  %5.2fs %5.2fs %s / %s[/color]\\n" % [tint, int(entry.position), String(entry.name), String(entry.team), int(entry.lap) + 1, float(entry.gap), float(entry.interval), timing.format_time(float(entry.last_lap)), timing.format_time(float(entry.best_lap))]
+				lines += "[color=%s]P%d  %-11s %-12s %02d  %5.2fs %5.2fs %s / %s[/color]\n" % [tint, int(entry.position), String(entry.name), String(entry.team), mini(int(entry.lap) + 1, int(game.race_manager.total_laps)), float(entry.gap), float(entry.interval), timing.format_time(float(entry.last_lap)), timing.format_time(float(entry.best_lap))]
 			lines += "RACE: %s  |  %d / %d LAPS" % [game.race_manager.state, timing.lap_number, game.race_manager.total_laps]
 		"ONBOARD":
 			lines = "[b]DRIVER ONBOARD[/b]\n"
@@ -147,13 +149,14 @@ func _refresh() -> void:
 				lines += "CURRENT DELTA TO BEST: [color=%s]%+.3f s[/color]\n" % ["#48e38a" if delta_time <= 0.0 else "#ffd34d", delta_time]
 			lines += "Track-position delta trace unlocks when a reference lap trace is recorded."
 		"PIT":
-			var strategy: Dictionary = TyreStrategy.recommend(tyres, game.weather_manager, 0)
+			var strategy: Dictionary = TyreStrategy.recommend(tyres, game.weather_manager, remaining_laps)
 			lines = "[b]PIT WALL / TYRE STRATEGY[/b]\n"
 			lines += "CURRENT TYRE  %s\nRECOMMENDED  %s\nWEAR  %.1f%%\n" % [compound, strategy.compound, wear]
 			lines += "TYRE TEMP  %.1f C\nWATER  %.2f mm\n" % [avg_temp, game.weather_manager.water_depth_mm]
-			lines += "PIT WINDOW  N/A (RACE DISTANCE NOT CONFIGURED)\n"
+			lines += "PIT WINDOW  %s\n" % ("PIT RECOMMENDED" if bool(strategy.get("pit_now", false)) else "MONITOR")
+			lines += "STRATEGY  %s\n" % String(strategy.get("reason", "No recommendation"))
 			lines += "PIT DURATION  %s\n" % ("%.2f s" % game.last_pit_duration if game.last_pit_duration > 0.0 else "NO PIT STOP YET")
-			lines += "REMAINING LAPS  N/A"
+			lines += "REMAINING LAPS  %d" % remaining_laps
 		"RACE CTRL":
 			var rc: RaceControlManager = game.race_control
 			lines = "[b]RACE CONTROL[/b]\n"

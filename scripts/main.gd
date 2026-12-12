@@ -66,6 +66,7 @@ func _ready() -> void:
 	pit_manager = PitStopManager.new()
 	timing_manager = RaceTimingManager.new()
 	race_control = RaceControlManager.new()
+	race_control.status_changed.connect(_on_race_control_status_changed)
 	race_manager = RaceManager.new()
 	race_manager.configure(5)
 	historical_data = HistoricalDataReader.new()
@@ -88,6 +89,22 @@ func _ready() -> void:
 	race_manager.start_race()
 	_build_hud()
 	_load_circuit_names()
+
+func _on_race_control_status_changed(new_status: String, detail: String) -> void:
+	match new_status:
+		"RED":
+			race_manager.set_state("RED FLAG")
+		"SAFETY CAR":
+			race_manager.set_state("SAFETY CAR")
+		"VIRTUAL SAFETY CAR":
+			race_manager.set_state("VIRTUAL SAFETY CAR")
+		"CHEQUERED":
+			race_manager.set_state("FINISHED")
+		"GREEN":
+			if race_manager.state != "FINISHED":
+				race_manager.set_state("RACING")
+	if is_instance_valid(status_label):
+		status_label.text = detail
 
 func _load_default_circuit_profile() -> void:
 	var path := "res://data/circuits/circuit_tyre_profiles.json"
@@ -114,7 +131,7 @@ func _cycle_circuit() -> void:
 	var profile: Dictionary = parsed["circuits"][circuit_names[circuit_index]]
 	tyre_manager.set_circuit_profile(profile)
 	weather_manager.track_temperature_c = float(profile.get("track_temperature_c", 32.0))
-	status_label.text = "CIRCUIT: " + String(circuit_names[circuit_index])
+	status_label.text = "PROFILE: " + String(circuit_names[circuit_index]) + " | TRACK SHAPE: CIRCULAR PROTOTYPE"
 	pit_message_time = 2.5
 
 func _cycle_weather() -> void:
@@ -387,9 +404,9 @@ func _do_pit_stop() -> void:
 		return
 	speed = 0.0
 	var loss := pit_manager.service(tyre_manager, TYRE_NAMES[tyre_compound])
-	lap_time += loss
 	last_pit_duration = loss
 	timing_manager.add_pit_time(loss)
+	race_manager.advance_time(loss)
 	status_label.text = "PIT SERVICE COMPLETE +%.1fs" % loss
 	pit_message_time = 3.0
 
@@ -411,16 +428,39 @@ func _format_time(value: float) -> String:
 	var seconds := fmod(value, 60.0)
 	return "%02d:%06.3f" % [minutes, seconds]
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	session_time += delta
+	weather_manager.update_weather(delta)
+	if race_manager.state not in ["RACING", "SAFETY CAR", "VIRTUAL SAFETY CAR"]:
+		speed = 0.0
+		steering = 0.0
+		lap_time = timing_manager.lap_time
+		speed_label.text = "%03d km/h" % roundi(speed * 3.6)
+		gear_label.text = "GEAR %d" % gear
+		rpm_label.text = "RPM %05d" % roundi(engine_rpm)
+		lap_label.text = "LAP %d" % timing_manager.lap_number
+		timer_label.text = timing_manager.format_time(timing_manager.lap_time)
+		status_label.text = "RED FLAG - SESSION PAUSED" if race_manager.state == "RED FLAG" else "CHEQUERED FLAG - SESSION FINISHED" if race_manager.state == "FINISHED" else race_manager.state
+		return
 
 	var gas := throttle_pressed or Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W)
 	var brake := brake_pressed or Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S)
 	var left := left_pressed or Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A)
 	var right := right_pressed or Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D)
+	var player_entry: Dictionary = race_manager.entries.get("PLAYER", {})
+	var player_finished := bool(player_entry.get("finished", false))
+	if player_finished:
+		speed = 0.0
+		gas = false
+		brake = false
+		left = false
+		right = false
 
 	var track_distance := Vector2(car.global_position.x, car.global_position.z).length()
+	var was_off_track := off_track
 	off_track = absf(track_distance - TRACK_RADIUS) > TRACK_WIDTH * 0.5
+	if off_track and not was_off_track:
+		race_control.add_track_limits_warning()
 	var grip := GRIP_BASE
 	if off_track:
 		grip = 0.48
@@ -429,9 +469,13 @@ func _process(delta: float) -> void:
 	var brake_force := BRAKE_FORCE if brake else 0.0
 	var aero_drag := AERO_DRAG * speed * speed
 	var downforce := DOWNFORCE * speed * speed
-	var tyre_grip := _update_tyre(delta, gas, brake, grip)
+	var tyre_grip := 1.0 if player_finished else _update_tyre(delta, gas, brake, grip)
 	var acceleration := (throttle_force - brake_force - aero_drag) * tyre_grip
 	speed = clampf(speed + acceleration * delta, 0.0, 94.0)
+	if race_manager.state == "SAFETY CAR":
+		speed = minf(speed, 23.0)
+	elif race_manager.state == "VIRTUAL SAFETY CAR":
+		speed = minf(speed, 30.0)
 
 	var steer_target := 0.0
 	if left:
@@ -441,16 +485,21 @@ func _process(delta: float) -> void:
 	steering = move_toward(steering, steer_target, 1.8 * delta)
 	var speed_factor := clampf(speed / 12.0, 0.0, 1.0)
 	var yaw_rate := (speed / WHEELBASE) * tan(steering) * (1.0 / (1.0 + downforce * 0.012))
-	car.rotate_y(-yaw_rate * delta * tyre_grip * speed_factor)
-	car.translate(Vector3(0.0, 0.0, -speed * delta))
+	if not player_finished:
+		car.rotate_y(-yaw_rate * delta * tyre_grip * speed_factor)
+		car.translate(Vector3(0.0, 0.0, -speed * delta))
 
 	_update_gear()
 	var angle := atan2(car.global_position.z, car.global_position.x)
 	player_progress = fposmod(angle + PI / 2.0, TAU) / TAU
-	timing_manager.update(delta, angle)
 	race_manager.advance_time(delta)
-	race_manager.update_driver("PLAYER", float(timing_manager.lap_number - 1) + player_progress, speed, String(tyre_manager.selected_compound), tyre_manager.get_average_wear())
+	if not player_finished:
+		timing_manager.update(delta, angle)
+		race_manager.update_driver("PLAYER", float(timing_manager.lap_number - 1) + player_progress, speed, String(tyre_manager.selected_compound), tyre_manager.get_average_wear())
 	for ai in ai_cars:
+		var ai_entry: Dictionary = race_manager.entries.get(ai.driver_id, {})
+		if bool(ai_entry.get("finished", false)) or bool(ai_entry.get("retired", false)):
+			continue
 		ai.update_ai(delta, race_manager.state, player_progress)
 		race_manager.update_driver(ai.driver_id, ai.progress, ai.speed, String(ai.tyre_manager.selected_compound), ai.tyre_manager.get_average_wear())
 	lap = timing_manager.lap_number
@@ -466,7 +515,13 @@ func _process(delta: float) -> void:
 	rpm_label.text = "RPM %05d" % roundi(engine_rpm)
 	lap_label.text = "LAP %d" % lap
 	timer_label.text = timing_manager.format_time(lap_time)
-	if pit_message_time > 0.0:
+	if race_manager.state == "RED FLAG":
+		status_label.text = "RED FLAG - SESSION PAUSED"
+	elif race_manager.state == "FINISHED":
+		status_label.text = "CHEQUERED FLAG - SESSION FINISHED"
+	elif player_finished:
+		status_label.text = "PLAYER FINISHED - WAITING FOR CLASSIFICATION"
+	elif pit_message_time > 0.0:
 		pit_message_time = maxf(0.0, pit_message_time - delta)
 	else:
 		status_label.text = "OFF TRACK - LOW GRIP" if off_track else "TRACK - FULL GRIP"

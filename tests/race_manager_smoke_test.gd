@@ -6,6 +6,11 @@ func _initialize() -> void:
 	race.register_driver("A","AI","GT2",2)
 	race.start_race()
 	assert(race.state=="RACING")
+	var elapsed_before_pause := race.elapsed
+	race.set_state("RED FLAG")
+	race.advance_time(5.0)
+	assert(is_equal_approx(race.elapsed, elapsed_before_pause), "Race clock must pause under red flag")
+	race.set_state("RACING")
 	race.advance_time(60.0)
 	race.update_driver("P",0.5,40.0,"C3",0.0)
 	race.update_driver("A",0.4,38.0,"C2",0.0)

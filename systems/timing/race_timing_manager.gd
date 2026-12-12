@@ -61,7 +61,9 @@ func _finish_lap() -> void:
 	lap_time = 0.0
 
 func add_pit_time(seconds: float) -> void:
-	lap_time += maxf(0.0, seconds)
+	var duration := maxf(0.0, seconds)
+	lap_time += duration
+	_sector_elapsed += duration
 
 func format_time(value: float) -> String:
 	if value <= 0.0: return "--:--.---"

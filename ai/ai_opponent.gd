@@ -37,19 +37,33 @@ func _build_visual()->void:
 	mat.albedo_color=Color(0.08,0.32,0.88)
 	body.material_override=mat
 	add_child(body)
-func update_ai(delta: float,race_state: String,player_progress: float)->void:
-	if race_state!="RACING": return
-	var angle: float=-PI/2.0+fposmod(progress,1.0)*TAU
-	var corner_factor:=0.76+0.24*absf(cos(angle*2.0))
-	var desired:=target_speed*corner_factor
-	var gap:=fposmod(player_progress-progress,1.0)
-	if gap>0.5: gap=1.0-gap
-	if gap<0.035 and gap>0.002: desired*=0.88
-	throttle=clampf((desired-speed)/7.0,0.0,1.0)
-	brake=clampf((speed-desired)/9.0,0.0,1.0)
-	var grip:=tyre_manager.update(delta,speed,0.0,throttle,brake,false,weather_manager)
-	speed=clampf(speed+(throttle*8.5-brake*12.0-0.012*speed*speed)*grip*delta,0.0,target_speed*1.08)
-	progress+=speed*delta/(TAU*TRACK_RADIUS)
-	angle=-PI/2.0+fposmod(progress,1.0)*TAU
-	position=Vector3(cos(angle)*TRACK_RADIUS,0.48,sin(angle)*TRACK_RADIUS)
-	rotation.y=angle+PI/2.0
+func update_ai(delta: float, race_state: String, player_progress: float) -> void:
+	if race_state not in ["RACING", "SAFETY CAR", "VIRTUAL SAFETY CAR"]:
+		return
+	var angle: float = -PI / 2.0 + fposmod(progress, 1.0) * TAU
+	var corner_factor: float = 0.76 + 0.24 * absf(cos(angle * 2.0))
+	var desired: float = target_speed * corner_factor
+	if race_state == "SAFETY CAR":
+		desired = minf(desired, 23.0)
+	elif race_state == "VIRTUAL SAFETY CAR":
+		desired = minf(desired, 30.0)
+	var gap: float = fposmod(player_progress - progress, 1.0)
+	if gap > 0.5:
+		gap = 1.0 - gap
+	if gap < 0.035 and gap > 0.002:
+		desired *= 0.88
+	var target_throttle: float = clampf((desired - speed) / 7.0, 0.0, 1.0)
+	var target_brake: float = clampf((speed - desired) / 9.0, 0.0, 1.0)
+	var response: float = 4.0 + float(LEVELS[skill]["smooth"]) * 6.0
+	throttle = move_toward(throttle, target_throttle, response * delta)
+	brake = move_toward(brake, target_brake, response * delta)
+	var grip: float = tyre_manager.update(delta, speed, 0.0, throttle, brake, false, weather_manager)
+	speed = clampf(speed + (throttle * 8.5 - brake * 12.0 - 0.012 * speed * speed) * grip * delta, 0.0, target_speed * 1.08)
+	if race_state == "SAFETY CAR":
+		speed = minf(speed, 23.0)
+	elif race_state == "VIRTUAL SAFETY CAR":
+		speed = minf(speed, 30.0)
+	progress += speed * delta / (TAU * TRACK_RADIUS)
+	angle = -PI / 2.0 + fposmod(progress, 1.0) * TAU
+	position = Vector3(cos(angle) * TRACK_RADIUS, 0.48, sin(angle) * TRACK_RADIUS)
+	rotation.y = angle + PI / 2.0
