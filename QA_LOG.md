@@ -45,3 +45,12 @@ Updated: 2026-12-11
 ## Change log
 - 2026-12-11: Added this free-only tooling policy and initial QA inventory.
 - 2026-12-11: No paid services, subscriptions, credits, cloud machine changes or CI runs were initiated.
+
+
+## 2026-12-12 — AI race-progress and startup fix
+- Created isolated branch `fix/runtime-ai-race-progress` from `feature/godot-free-f1-data-import`.
+- Static inspection found an undeclared `trace_manager` identifier in `scripts/main.gd`; the declared field is `race_manager`. Updated those references.
+- AI previously wrapped its progress into the range 0–1 every lap, so RaceManager could not detect AI lap completions. Added cumulative `race_progress` while retaining normalized track progress for circuit sampling and VSC sector checks.
+- RaceManager gap/interval estimates previously multiplied progress difference by a hard-coded `TAU * 42.0`. Added a configurable circuit length and wired it to the active Spa circuit length.
+- Updated README to resolve contradictory statements about whether AI opponents exist.
+- Godot runtime, smoke tests and Android device validation remain NOT RUN. No claim of runtime success is made.
