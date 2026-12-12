@@ -470,7 +470,7 @@ func _process(delta: float) -> void:
 		ers_energy_percent = maxf(0.0, ers_energy_percent - 8.0 * delta)
 	elif brake:
 		ers_energy_percent = minf(100.0, ers_energy_percent + 3.5 * delta)
-	var drs_active := drs_enabled and absf(touch_steering) < 0.12 and speed > 18.0
+	var drs_active := drs_enabled and absf(touch_steering) < 0.12 and not left and not right and speed > 18.0
 	var throttle_force := ENGINE_FORCE * (1.18 if ers_active else 1.0) if gas else 0.0
 	var brake_force := BRAKE_FORCE if brake else 0.0
 	var aero_drag := AERO_DRAG * speed * speed * (0.68 if drs_active else 1.0)
