@@ -95,3 +95,34 @@ Important data boundary:
 - The official 2026 Spa circuit map has marshal posts and light panels, but exact VSC sector boundaries and event-specific minimum-time values have not yet been digitised or verified.
 - The implementation is suitable for testing the timing/control architecture, not for claiming regulation-perfect VSC behaviour.
 - Godot parser/runtime and Android tests remain pending.
+
+
+## Phase 3 — FIA Belgian GP 2026 VSC source audit and infringement handling
+
+Event reference: 2026 Belgian Grand Prix, 17–19 July 2026.
+
+### Public FIA source facts captured
+
+- FIA Document 7, issued 16 July 2026, identifies 22 FIA light panels (01–22), the marshal-post labels, the corner sequence, and the official lap-sector distances of 2.254 km, 2.820 km and 1.930 km (7.004 km centreline).
+- The 22-panel sequence has been recorded as 22 adjacent panel-to-panel marshalling-sector references in `data/circuits/spa_vsc_2026_fia_reference.json`.
+- FIA 2026 Sporting Regulations, Section B, Issue 06, Article B5.12.2 (28 April 2026) defines a marshalling sector as the section between adjacent FIA light panels. It requires each car to remain above the FIA ECU minimum time at least once in every marshalling sector, at both Safety Car Lines, and when the light panels turn green.
+- The same article gives the stewards discretion to impose a 5-second penalty, 10-second penalty, drive-through penalty or stop-and-go penalty for failure to remain above the minimum time.
+
+### Data that the public documents do not provide
+
+- FIA Document 7 is a circuit drawing. It shows where the light panels and marshal posts are placed visually, but it does not provide numeric latitude/longitude or Godot world-space X/Z coordinates. Therefore the official panel-to-panel sector list is recorded, but numeric positions remain null until digitised and calibrated against the project's own Spa spline. No map artwork is embedded in the project.
+- The reviewed public Belgian GP event documents do not provide a numeric per-sector FIA ECU minimum-time table. The regulation says the minimum time is set by the FIA ECU. Practice/qualifying SC2-to-SC1 maximum-time notes are a different control and must not be substituted for the VSC ECU minimum times.
+- The existing 32 m/s calculation is therefore retained only as a clearly labelled gameplay fallback. The runtime uses 22 equal-distance test segments, not the real FIA boundary geometry, until the source drawing is digitised and a verified ECU profile is available.
+
+### VSC warnings and penalties added
+
+- Early sector crossings now emit a structured VSC violation event and Race Control warning for the relevant car and test sector.
+- Race Manager records 5-second time penalties against the driver and uses penalty-adjusted times for finish classification.
+- Current game adjudication policy: first detected infringement warns; a later infringement adds a 5-second time penalty. This is a configurable game-design policy, not a statement that FIA regulations require an automatic escalation.
+- Drive-through and stop-and-go options are listed in the FIA rule reference, but are not yet physically executed by the game's pit workflow. They must not be presented as implemented.
+
+### Validation status
+
+- Source code and data files updated on the feature branch.
+- The GDScript test file has been expanded for 22-sector simulation fallback, infringement event emission and race time-penalty storage.
+- Godot parser/runtime and Android tests have not been run in this environment. No test pass is claimed.
