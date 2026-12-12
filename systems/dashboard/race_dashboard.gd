@@ -161,18 +161,23 @@ func _refresh() -> void:
 			lines += "REMAINING LAPS  %d" % remaining_laps
 		"VSC":
 			var vsc: VSCSectorManager = game.vsc_manager
+			var profile: Dictionary = vsc.get_profile_status()
 			lines = "[b]VIRTUAL SAFETY CAR — MARSHALLING SECTOR DELTA[/b]\\n"
-			lines += "STATUS: %s | MODEL: %s\\n" % ["ACTIVE" if vsc.active else "INACTIVE", VSCSectorManager.VERIFICATION_STATUS]
+			lines += "STATUS: %s | PROFILE: %s\\n" % ["ACTIVE" if vsc.active else "INACTIVE", profile.status]
+			lines += "FIA PANELS: %d | SOURCE COORDINATES: NOT DIGITISED\\n" % profile.official_panel_count
+			lines += "FIA ECU MINIMUM TIMES: NOT IN PUBLIC EVENT DATA\\n"
 			var driver_status: Dictionary = vsc.get_driver_status("PLAYER")
 			if driver_status.is_empty():
 				lines += "Waiting for player sector timing sample.\\n"
 			else:
-				lines += "CURRENT %s | ELAPSED %.3fs / MIN %.3fs\\n" % [driver_status.sector_id, driver_status.sector_elapsed, driver_status.minimum_time]
+				lines += "CURRENT %s | ELAPSED %.3fs / SIM MIN %.3fs\\n" % [driver_status.sector_id, driver_status.sector_elapsed, driver_status.minimum_time]
 				lines += "LIVE DELTA: [color=%s]%+.3fs[/color]\\n" % ["#ff6666" if driver_status.current_delta < 0.0 else "#55e58a", driver_status.current_delta]
 				lines += "SPEED CAP: %.1f km/h\\n" % (driver_status.speed_cap_mps * 3.6)
-				lines += "EARLY CROSSINGS: %d\\n" % driver_status.violation_count
+				lines += "VSC VIOLATIONS: %d\\n" % driver_status.violation_count
 				lines += "LAST SECTOR DELTA: %+.3fs\\n" % driver_status.last_delta
-			lines += "SECTORS: %d | minimum times are simulated, not FIA ECU values." % vsc.sectors.size()
+			var player_penalty: float = float(game.race_manager.entries.get("PLAYER", {}).get("time_penalty_seconds", 0.0))
+			lines += "PLAYER TIME PENALTY: %.1fs\\n" % player_penalty
+			lines += "ACTIVE PROFILE IS SIMULATION ONLY — NOT FIA ECU TIMING."
 		"RACE CTRL":
 			var rc: RaceControlManager = game.race_control
 			lines = "[b]RACE CONTROL[/b]\n"
