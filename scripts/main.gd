@@ -364,6 +364,10 @@ func _update_gear() -> void:
 	var ratio := [3.2, 2.55, 2.08, 1.72, 1.45, 1.24, 1.08, 0.96][gear - 1]
 	engine_rpm = clampf(1100.0 + speed * ratio * 185.0, 1100.0, 11500.0)
 
+func _get_vehicle_heading_offset() -> float:
+	var velocity_slip_angle: float = atan2(vehicle_state.lateral_velocity_mps, maxf(speed, 3.0))
+	return -clampf(velocity_slip_angle * 0.22, -0.12, 0.12)
+
 func _format_time(value: float) -> String:
 	var minutes := int(value / 60.0)
 	var seconds := fmod(value, 60.0)
@@ -443,12 +447,12 @@ func _physics_process(delta: float) -> void:
 			speed = minf(speed, pit_manager.pit_speed_limit_mps)
 		if pit_manager.phase == PitStopManager.APPROACH:
 			player_progress = fposmod(player_progress + speed * delta / maxf(1.0, spa_circuit.get_track_length_world()), 1.0)
-			lateral_offset = move_toward(lateral_offset, steering * 3.2, 5.0 * delta)
+			lateral_offset = clampf(lateral_offset + vehicle_state.lateral_velocity_mps * delta, -TRACK_WIDTH * 0.58, TRACK_WIDTH * 0.58)
 			var approach_sample: Dictionary = spa_circuit.sample_track(player_progress)
 			var approach_tangent: Vector3 = approach_sample.tangent
 			var approach_normal := Vector3(-approach_tangent.z, 0.0, approach_tangent.x)
 			car.global_position = approach_sample.position + approach_normal * lateral_offset + Vector3.UP * 0.48
-			car.rotation.y = atan2(-approach_tangent.x, -approach_tangent.z) - steering * 0.08
+			car.rotation.y = atan2(-approach_tangent.x, -approach_tangent.z) + _get_vehicle_heading_offset()
 		elif pit_manager.phase == PitStopManager.PIT_LANE:
 			speed = minf(speed, pit_manager.pit_speed_limit_mps)
 			pit_lane_progress = minf(PIT_BOX_PROGRESS, pit_lane_progress + speed * delta / maxf(1.0, spa_circuit.get_pit_lane_length_world()))
@@ -480,15 +484,20 @@ func _physics_process(delta: float) -> void:
 				pit_message_time = 3.0
 		else:
 			player_progress = fposmod(player_progress + speed * delta / maxf(1.0, spa_circuit.get_track_length_world()), 1.0)
-			lateral_offset = move_toward(lateral_offset, steering * 3.2, 5.0 * delta)
+			lateral_offset = clampf(lateral_offset + vehicle_state.lateral_velocity_mps * delta, -TRACK_WIDTH * 0.58, TRACK_WIDTH * 0.58)
 			var track_sample: Dictionary = spa_circuit.sample_track(player_progress)
 			var tangent: Vector3 = track_sample.tangent
 			var normal := Vector3(-tangent.z, 0.0, tangent.x)
 			car.global_position = track_sample.position + normal * lateral_offset + Vector3.UP * 0.48
-			car.rotation.y = atan2(-tangent.x, -tangent.z) - steering * 0.08
+			car.rotation.y = atan2(-tangent.x, -tangent.z) + _get_vehicle_heading_offset()
 
 	# Keep the dynamics state synchronized with pit-lane/service speed overrides.
 	vehicle_state.speed_mps = speed
+	if pit_manager.is_in_pit():
+		vehicle_state.lateral_velocity_mps = 0.0
+		var pit_wheel_speed: float = speed / maxf(0.05, vehicle_config.wheel_radius_m)
+		for wheel_id in VehicleState.WHEEL_IDS:
+			vehicle_state.wheel_angular_speed_rad_s[wheel_id] = pit_wheel_speed
 	_update_gear()
 	var angle := -PI / 2.0 + player_progress * TAU
 	race_manager.advance_time(delta)
@@ -547,7 +556,18 @@ func _physics_process(delta: float) -> void:
 	var wheel_lines: Array[String] = []
 	for wheel_id in TyreManager.IDS:
 		var wheel: Dictionary = tyre_manager.wheels[wheel_id]
-		wheel_lines.append("%s %dC %2.1fpsi %d%%" % [wheel_id, roundi(float(wheel["core_temp_c"])), float(wheel["pressure_psi"]), roundi(float(wheel["wear"]))])
+		var vertical_load_kn: float = float(vehicle_state.wheel_loads_n.get(wheel_id, 0.0)) / 1000.0
+		var suspension_mm: float = float(vehicle_state.suspension_compression_m.get(wheel_id, 0.0)) * 1000.0
+		var slip_ratio: float = float(vehicle_state.wheel_slip_ratio.get(wheel_id, 0.0))
+		wheel_lines.append("%s %dC %.1fpsi %d%% | Fz %.1fkN | SUS %.0fmm | SR %.2f" % [
+			wheel_id,
+			roundi(float(wheel["core_temp_c"])),
+			float(wheel["pressure_psi"]),
+			roundi(float(wheel["wear"])),
+			vertical_load_kn,
+			suspension_mm,
+			slip_ratio
+		])
 	wheel_lines.append("LAT G %.2f | SLIP F/R %.1f/%.1f deg" % [
 		vehicle_state.lateral_accel_mps2 / 9.81,
 		rad_to_deg(vehicle_state.front_slip_angle_rad),

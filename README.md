@@ -54,3 +54,24 @@ The game currently spawns three basic AI opponent cars and registers them with R
 - This is an initial hybrid integration: visual position still follows the existing circuit path, so the car is not yet a fully unconstrained rigid-body vehicle. Suspension travel, per-wheel suspension forces, tyre relaxation, engine/ERS thermal states, detailed differential/gearbox physics and track-surface evolution remain future phases.
 - The baseline coefficients are configurable gameplay starting values, not official F1 team data or validated vehicle measurements.
 - Test script: `godot --headless --path . --script res://tests/vehicle_physics_test.gd`. It has been added but has not yet been run in this environment.
+
+
+## Phase 2 — four-wheel suspension and tyre-force integration
+- Added a per-corner spring/damper model with configurable front/rear spring rates, damping rates, travel limits and front roll-stiffness distribution.
+- Calculates per-wheel vertical-load targets from static weight distribution, longitudinal load transfer, lateral load transfer and aerodynamic downforce.
+- Replaced the two-axle tyre-force calculation with four independent wheel calculations: front-wheel steering, local wheel speed, slip angle, slip ratio, per-wheel longitudinal/lateral force and a combined-friction limit.
+- Added wheel rotational inertia and drive/brake torque response so wheel spin and braking lock-up can influence longitudinal tyre slip.
+- The four wheel forces are transformed into chassis axes and summed into longitudinal acceleration, lateral acceleration and yaw moment.
+- The existing TyreManager continues to own compound, wear, temperature, pressure and damage. Its aggregate grip output scales the four-wheel force capacity; per-wheel tyre lifecycle integration remains a separate follow-up.
+- Vehicle lateral velocity now changes the sampled-track lateral position and a small visual heading offset. This is still a constrained track-path implementation, not free 6-DoF rigid-body movement or collision-resolved suspension.
+- Added tests/four_wheel_vehicle_test.gd. It is committed but has not been run because this environment does not provide the Godot executable.
+- Suspension coefficients, tyre stiffness and friction parameters remain configurable gameplay estimates pending measured-data calibration and runtime handling tests.
+
+
+## Phase 3 — six-degree-of-freedom rigid-body foundation
+- Added a standalone chassis state with world position, world-from-body quaternion, world linear velocity and world angular velocity.
+- Added force/torque accumulation, force-at-position moments, gravity, semi-implicit translation integration, body-frame principal-inertia rotational dynamics, gyroscopic coupling and quaternion orientation integration.
+- Defined Godot axes explicitly: +X right, +Y up and -Z forward. Added configurable principal moments of inertia to VehicleConfig.
+- Added `tests/rigid_body_6dof_test.gd` for gravity, F/m acceleration, off-centre force moments and all three rotational axes.
+- This is a 6-DoF chassis solver foundation only. It is not yet connected to the live player scene; the existing Phase 2 track-following movement remains active. Wheel-contact suspension, road collision, tyre-force application points, aerodynamic moments, track projection, pit transitions and race-system regression are still required before integration.
+- The test script has not been run because no Godot executable has been verified in the connected environment. No runtime pass is claimed.
