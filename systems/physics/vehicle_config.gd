@@ -9,6 +9,8 @@ class_name VehicleConfig
 @export var cg_height_m: float = 0.32
 @export var front_weight_fraction: float = 0.46
 @export var yaw_inertia_kg_m2: float = 1450.0
+# Principal chassis moments about body X/Y/Z axes (pitch/yaw/roll).
+@export var inertia_diagonal_body_kg_m2: Vector3 = Vector3(1250.0, 1450.0, 550.0)
 
 @export var max_engine_power_w: float = 750000.0
 @export var max_drive_force_n: float = 14500.0
