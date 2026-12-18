@@ -70,6 +70,12 @@ def extract_command(issue: dict[str, Any]) -> dict[str, Any] | None:
     if not title.startswith("[DIAO]"):
         return None
 
+    # Only accept tasks authored by the repository owner account.
+    author = issue.get("author") or {}
+    if str(author.get("login", "")).lower() != "titichot1345-cell":
+        print(f"[skip] Issue #{issue.get('number')} was not authored by the repository owner.")
+        return None
+
     body = str(issue.get("body") or "").strip()
     try:
         command = json.loads(body)
@@ -136,7 +142,7 @@ class BridgeState:
                     "--state", "open",
                     "--search", "in:title DIAO",
                     "--limit", "20",
-                    "--json", "number,title,body",
+                    "--json", "number,title,body,author",
                 ],
                 timeout=25,
             )
