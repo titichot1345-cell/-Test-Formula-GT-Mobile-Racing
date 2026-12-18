@@ -1,0 +1,7 @@
+# Godot generated cache and imported editor state
+.godot/
+
+# Temporary files
+*.tmp
+*.bak
+.DS_Store
