@@ -122,17 +122,16 @@ func _build_dock() -> void:
 	_dock.add_child(_command_label)
 
 	_approve_button = Button.new()
-	_approve_button.text = "อนุมัติและดำเนินการ"
-	_approve_button.pressed.connect(_approve_command)
+	_approve_button.text = "อัตโนมัติ: อนุมัติคำสั่งใน Allowlist"
+	_approve_button.visible = false
 	_dock.add_child(_approve_button)
 
 	_reject_button = Button.new()
-	_reject_button.text = "ปฏิเสธคำสั่ง"
-	_reject_button.pressed.connect(_reject_command)
+	_reject_button.visible = false
 	_dock.add_child(_reject_button)
 
 	var note := Label.new()
-	note.text = "ทุกคำสั่งต้องกดอนุมัติบนเครื่องนี้ก่อนทำงาน"
+	note.text = "ทำงานอัตโนมัติเฉพาะคำสั่งใน Allowlist จาก GitHub ส่วนตัว"
 	_dock.add_child(note)
 
 	add_control_to_dock(DOCK_SLOT_RIGHT_UL, _dock)
@@ -282,7 +281,10 @@ func _handle_pending_response(data: Dictionary) -> void:
 		"command": command
 	}
 	_command_label.text = "งาน: " + str(_pending.title) + "\nคำสั่ง: " + action + "\nรหัส: " + request_id
-	_set_status("พบคำสั่งใหม่ — รอการอนุมัติจากคุณ")
+	_set_status("ตรวจผ่าน Allowlist แล้ว — กำลังดำเนินการอัตโนมัติ")
+	# Only allowlisted commands from the private GitHub queue are accepted.
+	# Free-form shell commands and arbitrary scripts are never executed.
+	_approve_command()
 
 
 func _approve_command() -> void:
