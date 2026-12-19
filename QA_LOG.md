@@ -78,3 +78,12 @@ Updated: 2026-12-11
 - Static repository checks completed. Godot parser/runtime, the smoke test, actual Android sensors, controller hardware, haptics and performance remain NOT RUN in this environment.
 - Android export must be checked for VIBRATE permission before haptic feedback can be relied on. Sensor axes and controller mappings need device calibration.
 - All work used the existing free GitHub repository tools; no paid tools, cloud machines, paid APIs, or CI workflows used.
+
+## 2026-12-20 — Web-first team verification
+
+- Architecture (6.3 Astra): added the non-threaded Godot Web export preset and usage notes. Export-pack verification: exit 0; nine data JSON files included, browser prototype and test directories excluded. Actual Web export remains blocked by missing Godot 4.8 export templates. See `docs/WEB_EXPORT.md`.
+- Controls (6.2 Sol): analog pedal drags now publish their values; focus-loss notifications clear held touch/steering/pedal state. TouchControl regression test expanded.
+- Browser trial: stopped steering no longer changes lateral position; revised off-track traction/resistance allows the player to accelerate and steer back onto the road. These values are gameplay estimates.
+- QA (6 Luna): `node web/test-drive.cjs` exit 0 (stationary steering, throttle/braking, recovery from both sides, and sector/speed-trap/lap timing). It exercises the actual inline JavaScript through a mocked canvas; rendering and hardware input are unverified.
+- Godot `4.8.stable.official.6b1d9928d`: all three existing smoke-test scripts and `godot --headless --path . --quit-after 120` exited 0 in local checks. Chromium could not launch because its executable is missing. Actual browser, audio, and Android testing remain pending.
+- No paid services or hosted workflows were used. The Web prototype remains separate from the canonical Godot project.

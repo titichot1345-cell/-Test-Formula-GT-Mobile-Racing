@@ -44,7 +44,7 @@ function clearKeys(){for(let k in K)K[k]=0;document.querySelectorAll('.on').forE
 onkeydown=e=>K[e.key]=1;onkeyup=e=>K[e.key]=0;
 for(let b of n.children){
  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);K[b.dataset.k]=1;b.classList.add('on')};
- b.onlostpointercapture=()=>{K[b.dataset.k]=0;b.classList.remove('on')}
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>{K[b.dataset.k]=0;b.classList.remove('on')}
 }
 ondeviceorientation=e=>tilt=cl((innerWidth>innerHeight?e.beta*Math.sign(screen.orientation?.angle===270?-1:1):e.gamma)/30);
 function play(ok){run=ok;m.hidden=ok;n.hidden=pause.hidden=!ok;clearKeys();if(gain)gain.gain.value=0}
@@ -67,15 +67,22 @@ function frame(now){
  let input=(K.ArrowRight||0)-(K.ArrowLeft||0)||(mode.selectedIndex===2?tilt:pad?.axes[0]||0);
  turn+=(cl(input*(.45+s.value/100))-turn)*Math.min(1,dt*7);
  let curve=Math.sin(angle(d+9)-angle(d-9))/18;
- v=Math.max(0,Math.min(91,v+dt*(gas*16-brake*37-1.3-.00175*v*v-(Math.abs(x)>6?19:0))));
+ // Gameplay approximation: recoverable gravel/grass drag, no lateral motion at rest.
+ const offTrack=Math.abs(x)>6;
+ const traction=offTrack?0.58:1;
+ const resistance=offTrack?4+0.18*v:0;
+ v=Math.max(0,Math.min(91,v+dt*(gas*16*traction-brake*37-1.3-.00175*v*v-resistance)));
  let assist=a.value/100;
- let demand=curve*v*v,grip=17+.002*v*v;
- slip+=(cl(demand,grip)*assist+turn*grip-demand-slip*2.6)*dt;
- x=cl(x+dt*(slip-x*assist*.38),10);
- if(Math.abs(x)>=10){v*=Math.exp(-dt*2);slip=0;x*=.995}
- if(Math.abs(x)>6)v*=Math.exp(-dt*.65);
+ if(v<=0.001){v=0;slip=0}
+ else{
+   const moving=Math.min(1,v/8);
+   let demand=curve*v*v,grip=(17+.002*v*v)*traction;
+   slip+=(cl(demand,grip)*assist+turn*grip*moving-demand-slip*2.6)*dt;
+   x=cl(x+dt*(slip*moving-x*assist*.38*moving),10);
+   if(Math.abs(x)>=10&&Math.sign(slip)===Math.sign(x))slip=0;
+ }
  const before=d;
- d+=v*dt;if(d>0)time+=dt;
+ d+=v*dt;if(d>0||lap>1||time>0)time+=dt;
  const crossing=mark=>before<mark&&d>=mark;
  const stamp=mark=>time-(d-mark)/v;
  if(crossing(trap))trapSpeed=Math.round(v*3.6);

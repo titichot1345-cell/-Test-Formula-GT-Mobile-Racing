@@ -58,6 +58,17 @@ func _ready() -> void:
 	_build_settings_panel()
 	_publish_state()
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		active_touches.clear()
+		throttle = 0.0
+		brake = 0.0
+		steering = 0.0
+		gyro_steering = 0.0
+		controller_steering = 0.0
+		_publish_state()
+		queue_redraw()
+
 func _process(delta: float) -> void:
 	if steering_mode == "tilt":
 		var accel: Vector3 = Input.get_accelerometer()
@@ -337,6 +348,7 @@ func _move_touch(index: int, position: Vector2, raw_pressure: float = 1.0) -> vo
 		touch["pressure"] = _normalize_pressure(raw_pressure)
 		active_touches[index] = touch
 		_recalculate_hold_controls()
+		_publish_state()
 	if action == "edit_move":
 		var target := String(touch.get("target", ""))
 		if target != "":

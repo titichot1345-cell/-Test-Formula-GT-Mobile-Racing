@@ -47,6 +47,29 @@ func _initialize() -> void:
 	assert(state.has("throttle") and state.has("brake") and state.has("steering"))
 	assert(state.has("drs") and state.has("ers") and state.has("pit_limiter"))
 	assert(state.has("sensitivity") and state.has("anti_spin") and state.has("haptics"))
+
+	var published_states: Array[Dictionary] = []
+	controls.control_changed.connect(func(published: Dictionary) -> void: published_states.append(published))
+	controls.active_touches[1] = {"action": "throttle", "pressure": 1.0}
+	controls.active_touches[2] = {"action": "brake", "pressure": 1.0}
+	controls._move_touch(1, Vector2.ZERO, 0.5)
+	assert(published_states.size() == 1)
+	assert(is_equal_approx(float(published_states.back()["throttle"]), 0.35))
+	controls._move_touch(2, Vector2.ZERO, 0.25)
+	assert(published_states.size() == 2)
+	assert(is_equal_approx(float(published_states.back()["brake"]), 0.25))
+	assert(is_equal_approx(float(published_states.back()["steering"]), 1.0))
+
+	controls.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	assert(published_states.size() == 3)
+	assert(controls.active_touches.is_empty())
+	var neutral: Dictionary = published_states.back()
+	assert(is_zero_approx(float(neutral["throttle"])))
+	assert(is_zero_approx(float(neutral["brake"])))
+	assert(is_zero_approx(float(neutral["steering"])))
+	controls._move_touch(1, Vector2.ZERO, 1.0)
+	assert(published_states.size() == 3)
+
 	controls.free()
 	print("TouchControl logic smoke test passed")
 	quit()
