@@ -1,0 +1,108 @@
+// Software perspective renderer. No external assets or GPU context needed.
+// Approximate elevation profile shared in shape with the WebGL circuit.
+const heights=[[0,48],[240,53],[900,12],[1170,49],[2100,98],[2460,102.2],[3100,66],[3800,37],[4440,28],[5000,0],[5500,9],[6200,35],[6700,46],[7004,48]];
+function height(t){
+ t=(t%L+L)%L;let i=1;while(heights[i][0]<t)i++;
+ const [a,b]=heights[i-1],[q,r]=heights[i];return b+(r-b)*(.5-.5*Math.cos(Math.PI*(t-a)/(q-a)))
+}
+const route=Array.from({length:L},(_,i)=>{
+ const [X,Y]=pos(i),ang=angle(i);return [X,Y,height(i),-Math.sin(ang),Math.cos(ang)]
+});
+function at(t,off=0,h=0){
+ const f=(t%L+L)%L,k=Math.floor(f),p=route[k],q=route[(k+1)%L],u=f-k;
+ return [p[0]+(q[0]-p[0])*u+off*p[3],p[1]+(q[1]-p[1])*u+off*p[4],p[2]+(q[2]-p[2])*u+h]
+}
+const carFaces=[];
+function block(X,Y,Z,w,l,h,top,back,side=back,front=w){
+ const pts=[];
+ for(let layer of [0,h])for(let [z,b] of [[-l/2,w],[l/2,front]])for(let sign of [-1,1])pts.push([X+sign*b/2,Y+z,Z+layer]);
+ for(let [color,ids] of [[top,[4,5,7,6]],[back,[0,1,5,4]],[side,[0,2,6,4]],[side,[1,3,7,5]]])carFaces.push([color,ids.map(i=>pts[i])])
+}
+const grey='#222732',ink='#0d1016',red='#fe3641',deep='#a60625';
+block(0,0,.075,1.55,3.25,.07,grey,ink);
+block(0,.34,.14,.68,3.9,.35,red,deep,'#bf1024',.23);
+block(0,2.33,.09,1.84,.38,.08,grey,ink);
+block(0,2.26,.23,1.74,.15,.04,red,deep);
+block(0,-.92,.45,.22,1.15,.36,red,deep,'#ca1431',.46);
+block(0,-.88,.81,.09,1.08,.12,red,deep);
+block(0,.18,.48,.46,.85,.08,ink,ink);
+block(0,.18,.58,.26,.32,.2,'#e7ff41','#b4cb02','#c6e100');
+for(let q of [-1,1]){
+ block(q*.48,-.33,.17,.25,1.92,.28,red,deep,'#d01329',.59);
+ block(q*.59,-.45,.45,.17,1.4,.016,grey,ink);
+ block(q*.3,-1.92,.18,.05,.14,.62,grey,ink);
+ block(q*.77,-2.02,.54,.047,.42,.47,red,deep);
+ block(q*.27,.12,.64,.04,.76,.14,grey,ink);
+ block(q*.53,.49,.56,.16,.11,.08,red,grey);
+ for(let axle of [-1.7,1.7]){
+  block(q*.49,axle,.31,.62,.09,.06,grey,ink);
+  const w=axle<0?.36:.29;
+  for(let i=0;i<20;i++){
+   const coords=[];
+   for(let [j,sign] of [[i,1],[i,-1],[i+1,-1],[i+1,1]]){
+    const a=j*Math.PI/10;coords.push([q*.76+w/2*sign,axle+Math.cos(a)*.353,.36+Math.sin(a)*.353])
+   }
+   const n=Math.round(22+Math.max(0,Math.sin((i+.5)*Math.PI/10))*29);
+   carFaces.push(['rgb('+n+','+(n+2)+','+(n+5)+')',coords])
+  }
+  for(let sign of [-1,1])carFaces.push([ink,Array.from({length:20},(_,i)=>[q*.76+sign*w/2,axle+Math.cos(i*Math.PI/10)*.353,.36+Math.sin(i*Math.PI/10)*.353])])
+ }
+}
+block(0,-2.03,.64,1.51,.32,.065,red,deep);
+block(0,-2.04,.84,1.55,.34,.105,grey,ink);
+block(0,-2.04,.94,1.55,.32,.025,red,deep);
+block(0,-1.96,.23,.14,.08,.14,'#ff8450','#ff2711');
+function paint(){
+ const view=window.viewMode||0,back=[6.75,1.6,9.6][view],lift=[1.72,1.26,3.68][view];
+ const eye=at(d-back,x,lift),target=at(d+9,x*.85,.7);
+ const yaw=Math.atan2(target[1]-eye[1],target[0]-eye[0]),sn=Math.sin(yaw),cs=Math.cos(yaw);
+ const pitch=Math.atan2(target[2]-eye[2],Math.hypot(target[1]-eye[1],target[0]-eye[0])),cp=Math.cos(pitch),sp=Math.sin(pitch);
+ const focal=Math.min(W*.78,H*(view===1?.82:1.06))/(1+v*.0015);
+ function project([X,Y,Z]){
+  const dx=X-eye[0],dy=Y-eye[1],dz=Z-eye[2],f=dx*cs+dy*sn,depth=f*cp+dz*sp;
+  if(depth<.22)return null;
+  return [W/2+(dy*cs-dx*sn)*focal/depth,H*.49-(dz*cp-f*sp)*focal/depth,depth]
+ }
+ function face(col,points){
+  if(points.some(pt=>!pt))return;
+  g.beginPath();g.moveTo(points[0][0],points[0][1]);for(let j=1;j<points.length;j++)g.lineTo(points[j][0],points[j][1]);g.closePath();g.fillStyle=col;g.fill()
+ }
+ const sky=g.createLinearGradient(0,0,0,H*.55);sky.addColorStop(0,'#527fa9');sky.addColorStop(.74,'#d3e5e9');sky.addColorStop(1,'#eef1e7');rect(sky,0,0,W,H);
+ const horizon=H*.49+focal*sp/cp;
+ for(let j=0;j<3;j++){
+  g.beginPath();g.moveTo(0,H);
+  for(let i=0;i<=W+4;i+=4){let theta=yaw+(i-W/2)/focal;g.lineTo(i,horizon-H*(.13-j*.038+.053*Math.sin(theta*5+j)+.02*Math.cos(theta*14+j)+.008*Math.sin(theta*97)))}
+  g.lineTo(W,H);g.fillStyle=['#80989b','#4e7066','#264d41'][j];g.fill()
+ }
+ rect('#638346',0,horizon,W,H);
+ const step=4,base=Math.floor(d/step)*step;
+ for(let i=76;i>=-3;i--){
+  const t=base+i*step,k=Math.round(t/step),a=(q,h=0)=>project(at(t,q,h)),b=(q,h=0)=>project(at(t+step,q,h));
+  const mid=a(0),next=b(0);if(!next||next[2]<.4||mid&&next[2]<mid[2])continue;
+  const strip=(l,r,col,y=0,z=0)=>face(col,[a(l,y),a(r,z),b(r,z),b(l,y)]);
+  strip(-26,26,k%2?'#72974b':'#71954c');strip(-8,8,'#8b9689');strip(-7,7,k%2?'#efc03b':'#cd4433');strip(-6.14,6.14,'#ecebe6');strip(-6,6,'#43484d');
+  if(k%3===0)strip(-.05,.05,'#64696b');
+  if(t===0)face('#fff',[a(-6),a(6),project(at(.55,6)),project(at(.55,-6))]);
+  for(let q of [-1,1]){
+   strip(q*12,q*12,k%2?'#7e8588':'#92999d',0,.85);strip(q*12,q*12,'#dbe1de',.8,.94);
+   if(t>-180&&t<103&&q===1){
+    strip(17,17,'#424f59',0,7);strip(17,17,'#afc3ca',4,5.8);strip(17,17,'#e7e6dd',6.55,7.1);strip(17,17,'#da2634',3.55,3.9)
+   }else{
+    const p=a(q*(17+3*Math.sin(k*7)));if(!p||p[2]<2)continue;
+    const r=focal/p[2],h=r*(10+5*Math.sin(k*4.51+q)),u=p[0],y=p[1];if(u<-h||u>W+h)continue;
+    rect('#423f30',u-r*.13,y-h*.5,r*.26,h*.5);
+    for(let j=0;j<3;j++){let w=h*(.26-.05*j),f=y-h*(.09+.19*j);poly(['#143c2c','#1c4935','#28563a'][j],u-w,f,u,f-h*.54,u+w,f)}
+   }
+  }
+ }
+ const origin=at(d,x),ang=angle(d)+turn*.052,ca=Math.cos(ang),sa=Math.sin(ang),slope=(height(d+1)-height(d-1))*.5;
+ const transform=([u,z,h])=>project([origin[0]+z*ca-u*sa,origin[1]+z*sa+u*ca,origin[2]+h+z*slope]);
+ face('#171a1d99',[[-1,-2.32,0],[1,-2.32,0],[1,2.4,0],[-1,2.4,0]].map(transform));
+ const draw=[];
+ for(let [col,vertices] of carFaces){
+  const pts=vertices.map(transform);if(pts.some(p=>!p))continue;
+  draw.push([pts.reduce((n,p)=>n+p[2],0)/pts.length,col,pts])
+ }
+ draw.sort((a,b)=>b[0]-a[0]);for(let [,color,pts] of draw)face(color,pts)
+}
+window.softwareSpa=paint;
