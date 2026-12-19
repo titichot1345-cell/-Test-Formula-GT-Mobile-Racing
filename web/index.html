@@ -23,11 +23,16 @@ SOFTWARE.
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none}body{margin:0;background:#102325;color:white;font:bold 15px Arial}canvas,main{position:fixed;inset:0;width:100%;height:100%}main{background:linear-gradient(90deg,#041519ee,transparent);padding:8vh 6vw;overflow:auto;touch-action:pan-y}h1{font:italic 1000 clamp(32px,9vw,115px)/.9 Arial;margin:4vh 0;letter-spacing:-.06em}b{color:#bcff48;letter-spacing:2px}button,select{font:inherit;color:white;background:#0a172bdd;border:1px solid #ffffff55;border-radius:14px;padding:12px}button:active,.on,#go{background:#bcff48;color:#102325}#go{padding:14px 36px;margin-top:3vh}nav{position:fixed;bottom:5%;width:100%;padding:0 3%;display:flex;gap:1vw}nav button{width:14vw;height:24vh;font-size:clamp(15px,3vw,30px);background:#071421a8}#pause{position:fixed;right:3%;top:4%}label{display:inline-block;margin-right:18px}main *:not(input,button,select){touch-action:pan-y}input{accent-color:#bcff48;width:100px} [hidden]{display:none!important}
 </style><canvas id=c></canvas><nav id=n hidden><button data-k=ArrowLeft>◀</button><button data-k=ArrowRight>▶</button><button style="margin-left:auto" data-k=ArrowDown>เบรก</button><button data-k=ArrowUp>เร่ง</button></nav><button id=pause hidden>Ⅱ</button>
-<main id=m><b>FORMULA GT　 /　 BELGIUM</b><h1>SPA<br>FRANCORCHAMPS</h1>7.004 KM　 •　 TIME TRIAL<p><select id=mode><option>ปุ่ม / ลูกศร</option><option>จอยเกม</option><option>เอียงมือถือ</option></select> <label>ความไว <input id=s type=range value=55></label><label>ช่วยเลี้ยว <input id=a type=range value=65></label><label>เสียง <input id=vol type=range value=35></label><br><button id=go>เริ่มขับ　→</button> <button id=reset>เริ่มใหม่</button></main>
+<main id=m><b>FORMULA GT　 /　 BELGIUM</b><h1>SPA<br>FRANCORCHAMPS</h1>7.004 KM　 •　 TIME TRIAL · 2025<p style="font-size:12px">S1 / S2 / S3 แสดงเวลาวินาที • จุดจับเวลาโดยประมาณ</p><p><select id=mode><option>ปุ่ม / ลูกศร</option><option>จอยเกม</option><option>เอียงมือถือ</option></select> <label>ความไว <input id=s type=range value=55></label><label>ช่วยเลี้ยว <input id=a type=range value=65></label><label>เสียง <input id=vol type=range value=35></label><br><button id=go>เริ่มขับ　→</button> <button id=reset>เริ่มใหม่</button></main>
 <script>
 const points=[[0,0],[-114,-198],[-115,-207],[-110,-215],[-99,-219],[-87,-215],[-50,-197],[41,-153],[84,-126],[130,-93],[170,-59],[202,-24],[376,183],[388,194],[409,207],[446,232],[463,248],[477,270],[485,290],[491,312],[496,354],[499,369],[504,382],[514,400],[600,537],[654,624],[669,656],[679,680],[690,719],[759,958],[863,1320],[888,1407],[889,1421],[887,1437],[878,1449],[866,1460],[850,1468],[841,1477],[835,1488],[830,1503],[831,1519],[852,1613],[851,1629],[848,1644],[837,1660],[823,1671],[584,1836],[569,1842],[554,1843],[538,1838],[525,1829],[516,1815],[512,1802],[511,1787],[516,1773],[524,1759],[536,1749],[641,1685],[652,1673],[658,1662],[661,1648],[660,1631],[616,1504],[603,1452],[572,1293],[557,1201],[554,1185],[546,1168],[536,1155],[521,1140],[504,1129],[486,1122],[466,1119],[404,1114],[380,1117],[358,1123],[336,1133],[318,1145],[297,1164],[284,1184],[269,1211],[210,1359],[157,1491],[145,1511],[132,1525],[114,1536],[95,1541],[78,1542],[61,1538],[46,1531],[22,1515],[6,1509],[-14,1505],[-33,1508],[-51,1513],[-66,1524],[-75,1536],[-87,1552],[-184,1704],[-194,1713],[-205,1719],[-220,1722],[-236,1721],[-249,1715],[-315,1667],[-354,1639],[-363,1627],[-373,1611],[-379,1597],[-383,1579],[-384,1561],[-381,1540],[-374,1522],[-366,1498],[-353,1462],[-330,1422],[-305,1387],[-268,1345],[-205,1283],[-168,1254],[-136,1236],[26,1152],[49,1137],[72,1120],[92,1100],[110,1079],[126,1057],[148,1017],[166,978],[206,888],[213,869],[217,848],[218,822],[214,798],[190,737],[164,669],[132,585],[124,554],[117,516],[112,482],[109,452],[100,317],[102,308],[107,301],[116,299],[130,301],[145,301],[155,299],[161,292],[163,284],[159,273],[107,188],[0,0]];
 const g=c.getContext('2d'),L=7004,D=[0],K={},cl=(x,b=1)=>Math.max(-b,Math.min(b,x));
 points.slice(1).forEach(([x,y],i)=>D.push(D[i]+Math.hypot(x-points[i][0],y-points[i][1])));
+// FIA Spa 2025, Document 3, 24 July, page 2. Offsets in metres.
+// https://www.fia.com/system/files/decision-document/2025_spa_francorchamps_event_-_circuit_map_-_spa_2025.pdf
+// Approximate T4, T5 and T15 anchors on the MIT polyline, not surveyed timing loops.
+const anchor=i=>D[i]*L/D.at(-1),trap=anchor(22)+30,S1=anchor(33)-145,S2=anchor(107)-48;
+let splits=[],previous=[],trapSpeed=0;
 function pos(t){
  let u=((t%L+L)%L)/L*D.at(-1),i=1;while(D[i]<u)i++;
  let f=(u-D[i-1])/(D[i]-D[i-1]);return points[i].map((x,j)=>x*f+points[i-1][j]*(1-f))
@@ -44,7 +49,7 @@ for(let b of n.children){
 ondeviceorientation=e=>tilt=cl((innerWidth>innerHeight?e.beta*Math.sign(screen.orientation?.angle===270?-1:1):e.gamma)/30);
 function play(ok){run=ok;m.hidden=ok;n.hidden=pause.hidden=!ok;clearKeys();if(gain)gain.gain.value=0}
 pause.onclick=()=>{play(false);go.textContent='ขับต่อ　→'};onblur=()=>{if(run)pause.click()};
-reset.onclick=()=>{slip=v=d=x=time=turn=0;lap=1;go.textContent='เริ่มขับ　→'};
+reset.onclick=()=>{splits=[];previous=[];trapSpeed=0;slip=v=d=x=time=turn=0;lap=1;go.textContent='เริ่มขับ　→'};
 go.onclick=()=>{
  play(true);
  if(mode.selectedIndex===2)window.DeviceOrientationEvent?.requestPermission?.().catch(()=>{mode.selectedIndex=0});
@@ -69,8 +74,16 @@ function frame(now){
  x=cl(x+dt*(slip-x*assist*.38),10);
  if(Math.abs(x)>=10){v*=Math.exp(-dt*2);slip=0;x*=.995}
  if(Math.abs(x)>6)v*=Math.exp(-dt*.65);
+ const before=d;
  d+=v*dt;if(d>0)time+=dt;
- if(d>=L){d-=L;best=best?Math.min(best,time):time;time=0;lap++}
+ const crossing=mark=>before<mark&&d>=mark;
+ const stamp=mark=>time-(d-mark)/v;
+ if(crossing(trap))trapSpeed=Math.round(v*3.6);
+ if(crossing(S1))splits.push(stamp(S1));
+ if(crossing(S2))splits.push(stamp(S2)-splits[0]);
+ if(d>=L){let finish=stamp(L);
+ previous=[...splits,finish-splits[0]-splits[1]];splits=[];
+ d-=L;best=best?Math.min(best,finish):finish;time-=finish;lap++}
  if(gain){gain.gain.setTargetAtTime(vol.value*.00065*(.35+gas),ctx.currentTime,.03);osc.forEach((o,i)=>o.frequency.setTargetAtTime(rpm/40*[1,1.51,3.03][i],ctx.currentTime,.025))}
  }
  let sky=g.createLinearGradient(0,0,0,H*.45);sky.addColorStop(0,'#62aae1');sky.addColorStop(1,'#e7f5f4');rect(sky,0,0,W,H);let h=H*.39,F=Math.min(W*.72,H*1.15);
@@ -102,6 +115,9 @@ function frame(now){
  rect('#131720',-65,-25,130,31);rect('#f03b35',-66,-28,132,5);rect('#171922',-50,8,100,14);rect('#ff3131',-7,10,14,8);
  g.textAlign='center';g.fillStyle='white';g.font='italic bold 17px Arial';g.fillText('GT   /   07',0,-3);g.restore();
  g.fillStyle='#081725db';g.fillRect(12,12,185,58);g.fillStyle='white';g.font='bold 17px monospace';g.fillText('LAP '+lap+'  '+clock(time),22,36);g.font='12px monospace';g.fillText('BEST '+(best?clock(best):'--:--')+'   '+Math.floor(d)+' m',22,57);
+ rect('#081725dd',12,72,185,45);
+ g.fillStyle='#bcff48';g.fillText('S'+(splits.length+1)+'  •  TRAP '+(trapSpeed||'—')+' km/h',22,89);
+ g.fillStyle='white';g.fillText([0,1,2].map(i=>(splits[i]??previous[i])?.toFixed(2)??'—').join(' / '),22,108);
  g.save();g.translate(W-79,104);g.scale(.043,.043);g.translate(-250,-810);g.strokeStyle='white';g.lineWidth=48;g.beginPath();points.forEach(p=>g.lineTo(...p));g.stroke();g.fillStyle='#c4ff32';g.beginPath();g.arc(X,Y,110,0,7);g.fill();g.restore();
  rect('#081725e0',W/2-68,H-42,136,38);g.fillStyle='#cfff53';g.font='bold 17px monospace';g.textAlign='center';g.fillText(Math.round(v*3.6)+' km/h  G'+gear,W/2,H-17);g.textAlign='left';requestAnimationFrame(frame)
 }requestAnimationFrame(frame)
