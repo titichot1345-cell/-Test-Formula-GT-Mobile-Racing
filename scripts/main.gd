@@ -309,8 +309,8 @@ func _build_camera() -> void:
 	camera.current = true
 	camera.fov = 72.0
 	camera.position = car.global_position + Vector3(0.0, 6.0, 10.0)
-	camera.look_at(car.global_position + Vector3(0.0, 0.4, -5.0), Vector3.UP)
 	add_child(camera)
+	camera.look_at(car.global_position + Vector3(0.0, 0.4, -5.0), Vector3.UP)
 
 func _make_label(parent: Control, text_value: String, pos: Vector2, font_size: int) -> Label:
 	var label := Label.new()
@@ -454,7 +454,7 @@ func _update_gear() -> void:
 			gear = target_gear
 		elif target_gear < gear and engine_rpm < 3200.0:
 			gear = target_gear
-	var ratio := [3.2, 2.55, 2.08, 1.72, 1.45, 1.24, 1.08, 0.96][gear - 1]
+	var ratio: float = [3.2, 2.55, 2.08, 1.72, 1.45, 1.24, 1.08, 0.96][gear - 1]
 	engine_rpm = clampf(1100.0 + speed * ratio * 185.0, 1100.0, 11500.0)
 
 func _format_time(value: float) -> String:

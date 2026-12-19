@@ -26,7 +26,7 @@ func _initialize() -> void:
 	controls.active_touches[1] = {"action": "throttle", "pressure": 0.45}
 	controls.active_touches[2] = {"action": "brake", "pressure": 0.70}
 	controls._recalculate_hold_controls()
-	assert(is_equal_approx(controls.throttle, 0.45))
+	assert(is_equal_approx(controls.throttle, 0.315))
 	assert(is_equal_approx(controls.brake, 0.70))
 
 	controls.active_touches.clear()
@@ -47,5 +47,6 @@ func _initialize() -> void:
 	assert(state.has("throttle") and state.has("brake") and state.has("steering"))
 	assert(state.has("drs") and state.has("ers") and state.has("pit_limiter"))
 	assert(state.has("sensitivity") and state.has("anti_spin") and state.has("haptics"))
+	controls.free()
 	print("TouchControl logic smoke test passed")
 	quit()

@@ -1,0 +1,102 @@
+<!doctype html><html lang=th><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>Formula GT • Spa</title>
+<!-- Track adapted from https://github.com/bacinger/f1-circuits/blob/master/circuits/be-1925.geojson
+Copyright (c) 2019-2025 Tomislav Bacinger
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+ -->
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}body{margin:0;background:#102325;color:white;font:bold 15px Arial}canvas,main{position:fixed;inset:0;width:100%;height:100%}main{background:linear-gradient(90deg,#041519ee,transparent);padding:8vh 6vw;overflow:auto;touch-action:pan-y}h1{font:italic 1000 clamp(32px,9vw,115px)/.9 Arial;margin:4vh 0;letter-spacing:-.06em}b{color:#bcff48;letter-spacing:2px}button,select{font:inherit;color:white;background:#0a172bdd;border:1px solid #ffffff55;border-radius:14px;padding:12px}button:active,.on,#go{background:#bcff48;color:#102325}#go{padding:14px 36px;margin-top:3vh}nav{position:fixed;bottom:5%;width:100%;padding:0 3%;display:flex;gap:1vw}nav button{width:14vw;height:24vh;font-size:clamp(15px,3vw,30px);background:#071421a8}#pause{position:fixed;right:3%;top:4%}label{display:inline-block;margin-right:18px}input{accent-color:#bcff48;width:100px} [hidden]{display:none!important}
+</style><canvas id=c></canvas><nav id=n hidden><button data-k=ArrowLeft>◀</button><button data-k=ArrowRight>▶</button><button style="margin-left:auto" data-k=ArrowDown>เบรก</button><button data-k=ArrowUp>เร่ง</button></nav><button id=pause hidden>Ⅱ</button>
+<main id=m><b>FORMULA GT　 /　 BELGIUM</b><h1>SPA<br>FRANCORCHAMPS</h1>7.004 KM　 •　 TIME TRIAL<p><select id=mode><option>ปุ่ม / ลูกศร</option><option>จอยเกม</option><option>เอียงมือถือ</option></select> <label>ความไว <input id=s type=range value=55></label><label>ช่วยเลี้ยว <input id=a type=range value=85></label><label>เสียง <input id=vol type=range value=35></label><br><button id=go>เริ่มขับ　→</button> <button id=reset>เริ่มใหม่</button></main>
+<script>
+const points=[[0,0],[-114,-198],[-115,-207],[-110,-215],[-99,-219],[-87,-215],[-50,-197],[41,-153],[84,-126],[130,-93],[170,-59],[202,-24],[376,183],[388,194],[409,207],[446,232],[463,248],[477,270],[485,290],[491,312],[496,354],[499,369],[504,382],[514,400],[600,537],[654,624],[669,656],[679,680],[690,719],[759,958],[863,1320],[888,1407],[889,1421],[887,1437],[878,1449],[866,1460],[850,1468],[841,1477],[835,1488],[830,1503],[831,1519],[852,1613],[851,1629],[848,1644],[837,1660],[823,1671],[584,1836],[569,1842],[554,1843],[538,1838],[525,1829],[516,1815],[512,1802],[511,1787],[516,1773],[524,1759],[536,1749],[641,1685],[652,1673],[658,1662],[661,1648],[660,1631],[616,1504],[603,1452],[572,1293],[557,1201],[554,1185],[546,1168],[536,1155],[521,1140],[504,1129],[486,1122],[466,1119],[404,1114],[380,1117],[358,1123],[336,1133],[318,1145],[297,1164],[284,1184],[269,1211],[210,1359],[157,1491],[145,1511],[132,1525],[114,1536],[95,1541],[78,1542],[61,1538],[46,1531],[22,1515],[6,1509],[-14,1505],[-33,1508],[-51,1513],[-66,1524],[-75,1536],[-87,1552],[-184,1704],[-194,1713],[-205,1719],[-220,1722],[-236,1721],[-249,1715],[-315,1667],[-354,1639],[-363,1627],[-373,1611],[-379,1597],[-383,1579],[-384,1561],[-381,1540],[-374,1522],[-366,1498],[-353,1462],[-330,1422],[-305,1387],[-268,1345],[-205,1283],[-168,1254],[-136,1236],[26,1152],[49,1137],[72,1120],[92,1100],[110,1079],[126,1057],[148,1017],[166,978],[206,888],[213,869],[217,848],[218,822],[214,798],[190,737],[164,669],[132,585],[124,554],[117,516],[112,482],[109,452],[100,317],[102,308],[107,301],[116,299],[130,301],[145,301],[155,299],[161,292],[163,284],[159,273],[107,188],[0,0]];
+const g=c.getContext('2d'),L=7004,D=[0],K={},cl=(x,b=1)=>Math.max(-b,Math.min(b,x));
+points.slice(1).forEach(([x,y],i)=>D.push(D[i]+Math.hypot(x-points[i][0],y-points[i][1])));
+function pos(t){
+ let u=((t%L+L)%L)/L*D.at(-1),i=1;while(D[i]<u)i++;
+ let f=(u-D[i-1])/(D[i]-D[i-1]);return points[i].map((x,j)=>x*f+points[i-1][j]*(1-f))
+}
+function angle(t){let [x,y]=pos(t-8),[X,Y]=pos(t+8);return Math.atan2(Y-y,X-x)}
+let v=0,d=0,x=0,turn=0,time=0,best=0,lap=1,run=false,last=0,tilt=0,ctx,gain,osc,W,H;
+function resize(){W=c.width=innerWidth;H=c.height=innerHeight}resize();onresize=resize;
+function clearKeys(){for(let k in K)K[k]=0;document.querySelectorAll('.on').forEach(e=>e.classList.remove('on'));tilt=0}
+onkeydown=e=>K[e.key]=1;onkeyup=e=>K[e.key]=0;
+for(let b of n.children){
+ b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);K[b.dataset.k]=1;b.classList.add('on')};
+ b.onlostpointercapture=()=>{K[b.dataset.k]=0;b.classList.remove('on')}
+}
+ondeviceorientation=e=>tilt=cl((innerWidth>innerHeight?e.beta*Math.sign(screen.orientation?.angle===270?-1:1):e.gamma)/30);
+function play(ok){run=ok;m.hidden=ok;n.hidden=pause.hidden=!ok;clearKeys();if(gain)gain.gain.value=0}
+pause.onclick=()=>{play(false);go.textContent='ขับต่อ　→'};onblur=()=>{if(run)pause.click()};
+reset.onclick=()=>{v=d=x=time=turn=0;lap=1;go.textContent='เริ่มขับ　→'};
+go.onclick=()=>{
+ play(true);
+ if(mode.selectedIndex===2)window.DeviceOrientationEvent?.requestPermission?.().catch(()=>{mode.selectedIndex=0});
+ if(!ctx&&window.AudioContext){ctx=new AudioContext();gain=ctx.createGain();gain.connect(ctx.destination);osc=[1,1.51,3.03].map((r,i)=>{let o=ctx.createOscillator();o.type=i?'triangle':'sawtooth';o.connect(gain);o.start();return o})}ctx?.resume()
+};
+function poly(color,...p){g.fillStyle=color;g.beginPath();for(let i=0;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fill()}
+function rect(color,...p){g.fillStyle=color;g.fillRect(...p)}
+function clock(t){return Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0')}
+function frame(now){
+ let dt=Math.min(.05,(now-last)/1000);last=now;
+ let gear=Math.min(8,1+Math.floor(v/11)),rpm=1800+Math.min(1,v/11)*4300+(v%11)*490;
+ if(run){
+ let pad=mode.selectedIndex===1?navigator.getGamepads?.()[0]:null;
+ let gas=K.ArrowUp||pad?.buttons[7]?.value||0,brake=K.ArrowDown||pad?.buttons[6]?.value||0;
+ let input=(K.ArrowRight||0)-(K.ArrowLeft||0)||(mode.selectedIndex===2?tilt:pad?.axes[0]||0);
+ turn+=(cl(input*(.45+s.value/100))-turn)*Math.min(1,dt*7);
+ let curve=Math.sin(angle(d+9)-angle(d-9))/18;
+ v=Math.max(0,Math.min(91,v+dt*(gas*16-brake*37-1.3-.00175*v*v-(Math.abs(x)>6?19:0))));
+ x=cl(x+dt*v*(turn*.32-curve*v*.32*(1-a.value/100)-x*a.value*.00032),10);
+ d+=v*dt;if(d>0)time+=dt;
+ if(d>=L){d-=L;best=best?Math.min(best,time):time;time=0;lap++}
+ if(gain){gain.gain.setTargetAtTime(vol.value*.00065*(.35+gas),ctx.currentTime,.03);osc.forEach((o,i)=>o.frequency.setTargetAtTime(rpm/40*[1,1.51,3.03][i],ctx.currentTime,.025))}
+ }
+ let sky=g.createLinearGradient(0,0,0,H*.45);sky.addColorStop(0,'#62aae1');sky.addColorStop(1,'#e7f5f4');rect(sky,0,0,W,H);let h=H*.39,F=Math.min(W*.72,H*1.15);
+ for(let j=0;j<3;j++)for(let i=0;i<W;i+=3){let y=h-H*(.14-j*.044+.04*Math.sin(i/70+j*7)+.015*Math.cos(i/19+j)+.014*Math.sin(i*22));rect(['#82a8ac','#507f78','#214d42'][j],i,y,3,H)}
+ rect('#639344',0,h,W,H);
+ let [X,Y]=pos(d),ang=angle(d),cs=Math.cos(ang),sn=Math.sin(ang);
+ function project(t){let [u,w]=pos(d+t),z=(u-X)*cs+(w-Y)*sn+6,scale=F/Math.max(.1,z);return [W/2+((w-Y)*cs-(u-X)*sn-x)*scale,h+3.25*scale,scale,z]}
+ for(let i=100;i>=-1;i--){
+ let t=i*3-d%3,[u,y,r,z]=project(t),[U,Y2,R,Z]=project(t+3);if(z<1||Z<=z)continue;
+ let k=Math.floor((d+t)/6)%2;
+ function strip(col,l,b){poly(col,u+l*r,y,u+b*r,y,U+b*R,Y2,U+l*R,Y2)}
+ strip(k?'#639344':'#67994b',-30,30);strip('#b0ac99',-8,8);strip(k?'#f2c534':'#db3b31',-6.8,6.8);strip('#fafae9',-6.12,6.12);strip(k?'#474c51':'#484d52',-5.95,5.95);
+ if((d+t+L)%L<3)strip('white',-6,6);
+ for(let side of [-1,1]){
+ strip('#bcc7c8',side*10,side*10.35);
+ if(i%2===0){let q=u+side*r*(13+2*Math.sin(d+t)),height=r*(7+2*Math.cos(d+t));poly(k?'#123e32':'#1c5238',q-2*r,y,q,y-height,q+2*r,y)}
+ }
+ }
+ g.save();g.translate(W/2,H*.83);g.scale(F/660,F/660);g.rotate(turn*.045);
+ for(let j of [-1,1]){
+ rect('#101217',j*66-16,-87,32,51);rect('#0d1015',j*79-24,-40,48,69);
+ rect('#333840',j*79-19,-36,38,5);rect('#e5b837',j*79-22,-26,44,3);
+ poly('#191d22',0,-55,j*68,-78,j*68,-72,0,-35);
+ }
+ poly('#cf192b',-52,12,-43,-53,-15,-68,0,-117,15,-68,43,-53,52,12);
+ poly('#ff5542',-39,-48,0,-67,39,-48,23,1,-23,1);
+ rect('#121f2b',-17,-76,34,33);g.fillStyle='#dfff51';g.beginPath();g.arc(0,-62,12,0,7);g.fill();
+ rect('#131720',-65,-25,130,31);rect('#f03b35',-66,-28,132,5);rect('#171922',-50,8,100,14);rect('#ff3131',-7,10,14,8);
+ g.textAlign='center';g.fillStyle='white';g.font='italic bold 17px Arial';g.fillText('GT   /   07',0,-3);g.restore();
+ g.fillStyle='#081725db';g.fillRect(12,12,185,58);g.fillStyle='white';g.font='bold 17px monospace';g.fillText('LAP '+lap+'  '+clock(time),22,36);g.font='12px monospace';g.fillText('BEST '+(best?clock(best):'--:--')+'   '+Math.floor(d)+' m',22,57);
+ g.save();g.translate(W-79,104);g.scale(.043,.043);g.translate(-250,-810);g.strokeStyle='white';g.lineWidth=48;g.beginPath();points.forEach(p=>g.lineTo(...p));g.stroke();g.fillStyle='#c4ff32';g.beginPath();g.arc(X,Y,110,0,7);g.fill();g.restore();
+ rect('#081725e0',W/2-68,H-42,136,38);g.fillStyle='#cfff53';g.font='bold 17px monospace';g.textAlign='center';g.fillText(Math.round(v*3.6)+' km/h  G'+gear,W/2,H-17);g.textAlign='left';requestAnimationFrame(frame)
+}requestAnimationFrame(frame)
+</script></html>
