@@ -1,5 +1,0 @@
--- 2023 import endpoints; retrieve with a rate-limited client and persist raw JSON first.
--- Jolpica: /ergast/f1/2023/races/?limit=100 ; /results/?limit=1000 ; /qualifying/?limit=1000 ; /driverstandings/?limit=100 ; /constructorstandings/?limit=100
--- Per round: /ergast/f1/2023/{round}/laps/?limit=2000 and /pitstops/?limit=200
--- OpenF1: sessions?year=2023 then per session_key: drivers,laps,stints,pit,car_data,position,intervals,weather,race_control.
--- Preserve source URL, provider record ID, retrieval timestamp UTC, raw payload and verification status. Do not synthesize missing fields.
