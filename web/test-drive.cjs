@@ -14,8 +14,12 @@ assert.ok(script, `No inline game script found in ${htmlPath}`);
 function makeElement(extra = {}) {
   return Object.assign({
     hidden: false, value: 0, selectedIndex: 0, textContent: '',
+    checked: false, type: '', style: {},
     classList: { add() {}, remove() {} },
-    setPointerCapture() {},
+    setPointerCapture() { this.captured = true; },
+    releasePointerCapture() { this.captured = false; },
+    hasPointerCapture() { return !!this.captured; },
+    getBoundingClientRect() { return this.rect || { left: 0, top: 0, width: 100, height: 100, right: 100, bottom: 100 }; },
   }, extra);
 }
 
@@ -28,7 +32,7 @@ const canvasContext = new Proxy({
   rotate: noop, lineTo: noop, stroke: noop, fillText: noop,
 }, { set(target, key, value) { target[key] = value; return true; } });
 
-function createGame() {
+function createGame(gamepads = []) {
   const buttons = ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp']
     .map(key => makeElement({ dataset: { k: key } }));
   const c = makeElement({ width: 320, height: 640, getContext: () => canvasContext });
@@ -37,23 +41,33 @@ function createGame() {
   const mode = makeElement({ selectedIndex: 0 });
   const s = makeElement({ value: 55 }), a = makeElement({ value: 65 });
   const vol = makeElement({ value: 0 });
-  const elements = { c, m: main, n: nav, pause, go, reset, mode, s, a, vol };
+  const wheel = makeElement(), manual = makeElement(), power = makeElement({ value: 100 });
+  const tc = makeElement({ value: 40 }), stopping = makeElement({ value: 100 });
+  const up = makeElement(), down = makeElement(), camera = makeElement();
+  const shifts = makeElement(), autoGas = makeElement(), autoBrake = makeElement();
+  const slide = makeElement(), quality = makeElement();
+  const elements = { c, m: main, n: nav, pause, go, reset, mode, s, a, vol,
+    wheel, manual, power, tc, stopping, up, down, camera, shifts, autoGas, autoBrake, slide, quality };
+  const lookup = id => elements[id] || null;
   const context = vm.createContext({
     ...elements,
     innerWidth: 320, innerHeight: 640,
     screen: { orientation: { angle: 0 } },
-    document: { querySelectorAll: () => [] },
-    navigator: { getGamepads: () => [] },
-    window: {},
+    document: { querySelectorAll: () => [], getElementById: lookup },
+    navigator: { getGamepads: () => gamepads },
+    localStorage: { getItem: () => null, setItem: noop },
+    window: { addEventListener: noop },
     requestAnimationFrame: noop,
     Math, Date, console,
   });
   vm.runInContext(`${script}\n;globalThis.__test = {
+    elements: { wheel, manual, power, tc, stopping, up, down, mode, n, slide, autoGas, autoBrake },
     start() { run = true; },
     stop() { run = false; },
     key(name, down) { K[name] = down ? 1 : 0; },
+    keyEvent(name, down, repeat = false) { (down ? onkeydown : onkeyup)({ key: name, repeat }); },
     step(now) { frame(now); },
-    state() { return { v, d, x, time, lap, splits: [...splits], previous: [...previous], best, S1, S2, L, trap, trapSpeed, slip }; },
+    state() { return { v, d, x, time, lap, turn, hand, selectedGear, splits: [...splits], previous: [...previous], best, S1, S2, L, trap, trapSpeed, slip, keys: { ...K }, pointer: typeof pointerInputs === 'undefined' ? {} : { ...pointerInputs } }; },
     set(values) { if ('v' in values) v = values.v; if ('d' in values) d = values.d; if ('x' in values) x = values.x; if ('time' in values) time = values.time; if ('splits' in values) splits = [...values.splits]; if ('previous' in values) previous = [...values.previous]; },
   };`, context, { filename: 'web/index.html' });
   return context.__test;
@@ -134,4 +148,74 @@ test('sector timestamps and completed lap sectors remain finite and consistent',
   assert.ok(state.previous.every(value => Number.isFinite(value) && value > 0), `invalid sectors: ${state.previous}`);
   const lapTime = state.previous.reduce((sum, value) => sum + value, 0);
   assert.ok(Math.abs(lapTime - state.best) < 0.0001, `sector sum ${lapTime} does not match lap ${state.best}`);
+});
+
+test('touch wheel, manual shifts and wheel capture release work', () => {
+  const game = createGame();
+  const { wheel, manual, mode, up, down } = game.elements;
+  game.start(); mode.selectedIndex = 3; manual.checked = true;
+  up.onclick();
+  assert.equal(game.state().selectedGear, 2, 'manual up control should select second gear');
+  down.onclick();
+  assert.equal(game.state().selectedGear, 1, 'manual down control should select first gear');
+  game.keyEvent('e', true);
+  assert.equal(game.state().selectedGear, 2, 'E should shift up in manual mode');
+  game.keyEvent('q', true);
+  assert.equal(game.state().selectedGear, 1, 'Q should shift down in manual mode');
+
+  wheel.onpointerdown({ pointerId: 7, clientX: 90 });
+  assert.ok(game.state().hand > 0.7, `wheel did not steer right: ${game.state().hand}`);
+  wheel.rect = { left: 100, top: 0, width: 200, height: 100, right: 300, bottom: 100 };
+  wheel.onpointermove({ pointerId: 7, clientX: 100 });
+  assert.ok(game.state().hand > 0, `wheel move used a changed bounding rect: ${game.state().hand}`);
+  wheel.onlostpointercapture({ pointerId: 7 });
+  assert.equal(game.state().hand, 0, 'wheel release should clear held steering');
+});
+
+test('touch pedal release clears input and drag pressure stays analog', () => {
+  const game = createGame();
+  const { n, slide } = game.elements;
+  game.start(); slide.checked = true;
+  const throttle = n.children[3];
+  throttle.onpointerdown({ pointerId: 4, clientY: 25 });
+  let state = game.state();
+  const held = state.pointer.ArrowUp;
+  assert.ok(held > 0.5 && held < 1, `drag throttle should report partial pressure, got ${held}`);
+  throttle.onpointercancel({ pointerId: 4 });
+  state = game.state();
+  assert.equal(state.pointer.ArrowUp ?? state.keys.ArrowUp ?? 0, 0, 'touch cancel should release throttle');
+});
+
+test('keyboard and touch holds stay independent when either is released', () => {
+  const game = createGame();
+  const throttle = game.elements.n.children[3];
+  game.start();
+  game.keyEvent('ArrowUp', true);
+  throttle.onpointerdown({ pointerId: 9, clientY: 10 });
+  throttle.onpointerup({ pointerId: 9 });
+  assert.equal(game.state().keys.ArrowUp, 1, 'releasing touch must preserve the keyboard hold');
+  throttle.onpointerdown({ pointerId: 10, clientY: 10 });
+  game.keyEvent('ArrowUp', false);
+  assert.equal(game.state().pointer.ArrowUp, 1, 'releasing keyboard must preserve the touch hold');
+  throttle.onpointercancel({ pointerId: 10 });
+  assert.equal(game.state().pointer.ArrowUp, 0, 'touch cancellation must clear its own hold');
+});
+
+test('gamepad analog steering and trigger throttle are read in gamepad mode', () => {
+  const buttons = Array.from({ length: 8 }, () => ({ value: 0, pressed: false }));
+  buttons[7] = { value: 0.8, pressed: true };
+  const pad = { axes: [-0.9], buttons };
+  const game = createGame([null, pad]);
+  game.start(); game.elements.mode.selectedIndex = 1;
+  game.step(50);
+  const state = game.state();
+  assert.ok(state.v > 0, `gamepad trigger did not accelerate: ${state.v}`);
+  assert.ok(state.turn < 0, `gamepad axis did not steer left: ${state.turn}`);
+});
+
+test('gamepad steering deadzone suppresses small stick drift', () => {
+  const pad = { axes: [0.08], buttons: Array.from({ length: 8 }, () => ({ value: 0, pressed: false })) };
+  const game = createGame([pad]);
+  game.start(); game.elements.mode.selectedIndex = 1; game.step(50);
+  assert.ok(Math.abs(game.state().turn) < 0.0001, `small stick drift escaped the deadzone: ${game.state().turn}`);
 });

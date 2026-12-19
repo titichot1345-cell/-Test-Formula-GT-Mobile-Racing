@@ -62,12 +62,45 @@ asphalt.onBeforeCompile=shader=>{
 };
 scene.add(new T.Mesh(mesh,asphalt));
 let seed=43;function rand(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
-const forest=new T.InstancedMesh(new T.ConeGeometry(1,1,7),mat(0xffffff),3600),temp=new T.Object3D();
-for(let i=0;i<3600;i++){
- const t=rand()*L,h=7+rand()*17,q=i%2?1:-1;
- temp.position.copy(sample(t,q*(18+rand()*34),h*.45));temp.scale.set(h*.21,h,h*.21);temp.updateMatrix();
- forest.setMatrixAt(i,temp.matrix);forest.setColorAt(i,new T.Color([0x124430,0x225735,0x306338,0x174736][i%4]))
-}scene.add(forest);
+// Exclude trees near every part of the circuit, including adjacent hairpins.
+// The grid makes this a small, one-time startup cost rather than a per-frame test.
+const cellSize=32,roadGrid=new Map();
+const gridKey=(x,z)=>`${x},${z}`;
+for(const p of road){
+ const key=gridKey(Math.floor(p.x/cellSize),Math.floor(p.z/cellSize));
+ if(!roadGrid.has(key))roadGrid.set(key,[]);
+ roadGrid.get(key).push(p)
+}
+function clearOfRoad(p,clearance){
+ const gx=Math.floor(p.x/cellSize),gz=Math.floor(p.z/cellSize),range=Math.ceil(clearance/cellSize);
+ for(let x=gx-range;x<=gx+range;x++)for(let z=gz-range;z<=gz+range;z++){
+  const bucket=roadGrid.get(gridKey(x,z))||[];
+  for(const r of bucket)if((p.x-r.x)**2+(p.z-r.z)**2<clearance**2)return false
+ }
+ return true
+}
+const treeCount=2600,temp=new T.Object3D();
+const forest=new T.InstancedMesh(new T.ConeGeometry(1,1,7),mat(0xffffff),treeCount);
+const trunks=new T.InstancedMesh(new T.CylinderGeometry(.12,.18,1,5),mat(0x554638),treeCount);
+const treeColors=[0x214d30,0x315d35,0x416840,0x254c35].map(c=>new T.Color(c));
+let planted=0,attempts=0;
+while(planted<treeCount&&attempts++<treeCount*20){
+ const t=rand()*L,h=7+rand()*14,q=rand()<.5?-1:1;
+ const offset=21+rand()*38;
+ // Leave the pit-building strip clear on the positive side of the start.
+ if(q>0&&(t<120||t>L-165)&&offset<39)continue;
+ const base=sample(t,q*offset);
+ if(!clearOfRoad(base,18))continue;
+ // A visible trunk and uneven crowns make the forest less like a wall of cones.
+ const crown=h*(.70+rand()*.12),trunk=h-crown;
+ temp.position.copy(base);temp.position.y+=trunk+crown*.5;
+ temp.rotation.set(0,rand()*Math.PI*2,(rand()-.5)*.035);
+ temp.scale.set(h*(.19+rand()*.055),crown,h*(.19+rand()*.055));temp.updateMatrix();
+ forest.setMatrixAt(planted,temp.matrix);forest.setColorAt(planted,treeColors[Math.floor(rand()*treeColors.length)]);
+ temp.position.copy(base);temp.position.y+=trunk*.5;temp.rotation.set(0,0,0);temp.scale.set(h*.13,trunk,h*.13);temp.updateMatrix();
+ trunks.setMatrixAt(planted,temp.matrix);planted++
+}
+forest.count=trunks.count=planted;scene.add(forest,trunks);
 function aligned(t,offset){
  const o=new T.Group();o.position.copy(sample(t,offset));o.lookAt(sample(t+3,offset));scene.add(o);return o
 }
