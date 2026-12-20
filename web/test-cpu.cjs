@@ -44,3 +44,24 @@ for(const [u,w,h,s,t] of roadPoints){
 }
 assert(gap>0,'terrain crosses track');
 console.log('PASS valley under every metre of track, min vertical gap',gap.toFixed(2));
+
+// The lower centre of the road must reach the bottom of the frame even
+// when the near plane cuts a tile. Check actual asphalt paths before the car.
+let bottom=0,vertices=[];
+ctx.beginPath=()=>{vertices=[]};
+ctx.moveTo=ctx.lineTo=(u,w)=>{check(u,w);vertices.push([u,w])};
+ctx.fill=()=>{
+ if(!['#454b4f','#43484d'].includes(ctx.fillStyle))return;
+ for(let i=0;i<vertices.length;i++){
+  const [u,w]=vertices[i],[U,W]=vertices[(i+1)%vertices.length],centre=world.W/2;
+  if((u<=centre)!==(U<=centre))bottom=Math.max(bottom,w+(W-w)*(centre-u)/(U-u))
+ }
+};
+let misses=0,frames=0;
+for(const view of [0,1,2])for(const base of [40,220,920,1100,3980,7000])for(let phase=0;phase<4;phase+=.25){
+ Object.assign(world,{d:base+phase,x:0});world.window.viewMode=view;
+ bottom=0;world.window.softwareSpa();frames++;
+ if(bottom<world.H-1)misses++
+}
+console.log('Road gaps at bottom of viewport:',misses,'/',frames);
+assert.equal(misses,0);
