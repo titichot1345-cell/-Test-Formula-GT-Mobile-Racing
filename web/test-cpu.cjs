@@ -31,7 +31,7 @@ function verify(list,name){
 }
 verify(trees.map(p=>[p[0],p[1],3.9]),'CPU');
 const gl=file('spa3d.js');
-const candidates=vm.runInContext('(()=>{const vec=(x,y,z)=>({x,y,z}),result=[];'+gl.slice(gl.indexOf('const profile='),gl.indexOf('const side='))+gl.slice(gl.indexOf('let seed='),gl.indexOf('const treeCount='))+'const treeCount=2600;'+gl.slice(gl.indexOf('let planted='),gl.indexOf(' const soil='))+'result.push([base.x,base.z,crownReach]);planted++}return result})()',world);
+const candidates=vm.runInContext('(()=>{const vec=(x,y,z)=>({x,y,z}),result=[];'+gl.slice(gl.indexOf('const profile='),gl.indexOf('const side='))+gl.slice(gl.indexOf('let seed='),gl.indexOf('const treeCount='))+'const treeCount=2600;'+gl.slice(gl.indexOf('let planted='),gl.indexOf(' const soil='))+'result.push([base.x,base.z,crownReach]);rand();planted++}return result})()',world);
 verify(candidates,'WebGL');
 const terrain=vm.runInContext('('+gl.slice(gl.indexOf('function valley('),gl.indexOf('const floorData='))+')',world);
 const valleyFloor=terrain(roadPoints.filter((_,i)=>i%2===0).map(([x,z,y])=>({x,y,z})));
@@ -155,3 +155,28 @@ assert(chunks.chunks.every(c=>c.valid&&c.n>0&&Number.isInteger(c.n)));
 assert.equal(chunks.chunks.length,Math.ceil(7004/160));
 assert.equal(chunks.chunks.reduce((sum,c)=>sum+c.n,0),38*chunks.N+2*chunks.details);
 console.log('PASS track sections retain all original geometry');
+
+// Execute the real planting and batching code with lightweight mesh stubs.
+// This checks that every deterministic tree has exactly one crown/trunk,
+// remains in its original position, and is assigned to a spatial tile.
+const forestBatches=vm.runInContext(`(()=>{
+ class V {constructor(x=0,y=0,z=0){this.set(x,y,z)}set(x,y,z){Object.assign(this,{x,y,z});return this}copy(v){return this.set(v.x,v.y,v.z)}}
+ class Transform {constructor(){this.position=new V();this.rotation=new V();this.scale=new V()}updateMatrix(){const pos={...this.position},scale={...this.scale};this.matrix={clone:()=>({pos,scale})}}}
+ class Mesh {constructor(geo,mat,count){this.count=count;this.matrices=[];this.colors=[];this.instanceMatrix={};this.instanceColor={}}setMatrixAt(i,m){this.matrices[i]=m}setColorAt(i,c){this.colors[i]=c}computeBoundingSphere(){this.bounded=true}}
+ const T={Color:class{constructor(value){this.value=value}},Object3D:Transform,InstancedMesh:Mesh,ConeGeometry:class{},CylinderGeometry:class{}};
+ const vec=(x,y,z)=>new V(x,y,z),mat=x=>x,batches=[],scene={add(...meshes){batches.push(meshes)}};
+ ${gl.slice(gl.indexOf('const profile='),gl.indexOf('const side='))}
+ ${gl.slice(gl.indexOf('function valley('),gl.indexOf('function* terrainTiles('))}
+ ${gl.slice(gl.indexOf('let seed='),gl.indexOf('function aligned('))}
+ return batches.map(([c,t])=>({key:c.name.split(' ')[1],cc:c.count,tc:t.count,bounded:c.bounded&&t.bounded,
+  trees:c.matrices.map((m,i)=>({c:m.pos,t:t.matrices[i].pos,scale:t.matrices[i].scale,color:c.colors[i].value,soil:floorData.ground(m.pos.x,m.pos.z),key:forestTileKey(m.pos.x,m.pos.z)}))}))
+})()`,world);
+assert(forestBatches.length>=10 && forestBatches.length<100);
+assert.equal(new Set(forestBatches.map(b=>b.key)).size,forestBatches.length);
+assert(forestBatches.every(b=>b.bounded&&b.cc===b.tc&&b.cc===b.trees.length&&b.cc<400));
+const batchedTrees=forestBatches.flatMap(b=>{
+ assert(b.trees.every(t=>t.key===b.key&&t.c.x===t.t.x&&t.c.z===t.t.z&&Math.abs(t.t.y-t.scale.y*.5-t.soil+1)<1e-6&&Number.isFinite(t.color)));
+ return b.trees.map(t=>[t.c.x,t.c.z].join(','))
+});
+assert.deepEqual(Array.from(batchedTrees).sort(),Array.from(candidates,t=>[t[0],t[1]].join(',')).sort());
+console.log('PASS all '+batchedTrees.length+' trees retain positions and ground contact in '+forestBatches.length+' bounded tiles');
