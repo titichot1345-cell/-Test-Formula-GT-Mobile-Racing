@@ -4,7 +4,20 @@ const surface=renderer.domElement;
 surface.style.pointerEvents='none';
 c.before(surface);
 renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
-renderer.setPixelRatio(Math.min(1.5,window.devicePixelRatio||1));
+const maxPixelRatio=Math.min(1.5,window.devicePixelRatio||1),minPixelRatio=Math.min(maxPixelRatio,.75);
+let pixelRatio=maxPixelRatio,resolutionPressure=0;
+renderer.setPixelRatio(pixelRatio);window.spaPixelRatio=pixelRatio;
+// Lower GPU fill-rate after sustained slow frames and recover quality only
+// after a longer stable period. Quarter-step changes avoid visible pumping.
+function adaptiveResolution(scale,frameSeconds,pressure,low=.75,high=1.5){
+ if(frameSeconds>.024)pressure=Math.min(60,pressure+1);
+ else if(frameSeconds<.019)pressure=Math.max(-180,pressure-1);
+ else pressure*=.98;
+ let changed=false;
+ if(pressure>=45&&scale>low){scale=Math.max(low,Math.round((scale-.25)*4)/4);pressure=0;changed=true}
+ else if(pressure<=-180&&scale<high){scale=Math.min(high,Math.round((scale+.25)*4)/4);pressure=0;changed=true}
+ return {scale,pressure,changed}
+}
 const sky=new T.Mesh(new T.SphereGeometry(650,36,20),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
 vertexShader:'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
 fragmentShader:'varying vec3 dir;void main(){vec3 p=normalize(dir);float sunlight=pow(max(dot(p,normalize(vec3(.4,.42,-.6))),0.),32.);gl_FragColor=vec4(mix(vec3(.85,.9,.93),vec3(.13,.42,.73),smoothstep(0.,.8,p.y))+vec3(.41,.32,.2)*sunlight,1.);}' }));
@@ -344,6 +357,11 @@ const lastCar=vec(),travel=vec(),cameraTarget=vec(),carTarget=vec();
 window.renderSpa=()=>{
  if(W!==oldW||H!==oldH){oldW=W;oldH=H;renderer.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix()}
  const now=performance.now(),dt=lastFrame===null?0:Math.min(.1,(now-lastFrame)/1000);
+ if(run&&dt>0){
+  const quality=adaptiveResolution(pixelRatio,dt,resolutionPressure,minPixelRatio,maxPixelRatio);
+  pixelRatio=quality.scale;resolutionPressure=quality.pressure;
+  if(quality.changed){renderer.setPixelRatio(pixelRatio);renderer.setSize(W,H,false);window.spaPixelRatio=pixelRatio}
+ }
  const heading=angle(d)+(window.bodyYaw||0);
  car.position.copy(sample(d,x,.018));
  const grade=(elev(d+2)-elev(d-2))/4;

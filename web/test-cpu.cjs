@@ -230,3 +230,21 @@ const raised=forestBatches.flatMap(b=>b.trees).filter(t=>t.soil>t.floor+.01);
 assert(raised.length>0,'no trees on bank surface exercised');
 console.log('PASS all '+batchedTrees.length+' trees retain positions and ground contact in '+forestBatches.length+' bounded tiles');
 console.log('PASS',raised.length,'trees grounded on raised banks with unstretched trunks');
+
+// Mobile WebGL resolution should react only to sustained frame pressure,
+// stay inside device limits and recover more slowly than it degrades.
+const adaptiveResolution=vm.runInContext('('+gl.slice(gl.indexOf('function adaptiveResolution('),gl.indexOf('\nconst sky='))+')',world);
+{
+ let state={scale:1.5,pressure:0,changed:false},changes=0;
+ for(let i=0;i<44;i++){state=adaptiveResolution(state.scale,.034,state.pressure,.75,1.5);changes+=state.changed}
+ assert.equal(state.scale,1.5);assert.equal(changes,0);
+ state=adaptiveResolution(state.scale,.034,state.pressure,.75,1.5);assert.equal(state.scale,1.25);assert(state.changed);
+ for(let i=0;i<135;i++)state=adaptiveResolution(state.scale,.034,state.pressure,.75,1.5);
+ assert.equal(state.scale,.75);
+ for(let i=0;i<224;i++)state=adaptiveResolution(state.scale,.016,state.pressure,.75,1.5);
+ assert.equal(state.scale,.75);
+ state=adaptiveResolution(state.scale,.016,state.pressure,.75,1.5);assert.equal(state.scale,1);assert(state.changed);
+ for(let i=0;i<400;i++)state=adaptiveResolution(state.scale,.016,state.pressure,.75,1.3);
+ assert.equal(state.scale,1.3);
+}
+console.log('PASS adaptive WebGL resolution degrades and recovers within device bounds');
