@@ -70,8 +70,8 @@ function createGame(gamepads = [], storage = new Map(), storageBlocked = false) 
     key(name, down) { K[name] = down ? 1 : 0; },
     keyEvent(name, down, repeat = false) { (down ? onkeydown : onkeyup)({ key: name, repeat }); },
     step(now) { frame(now); },
-    state() { return { v, d, x, time, lap, turn, hand, selectedGear, splits: [...splits], previous: [...previous], best, S1, S2, L, trap, trapSpeed, slip, keys: { ...K }, pointer: typeof pointerInputs === 'undefined' ? {} : { ...pointerInputs } }; },
-    set(values) { if ('v' in values) v = values.v; if ('d' in values) d = values.d; if ('x' in values) x = values.x; if ('time' in values) time = values.time; if ('splits' in values) splits = [...values.splits]; if ('previous' in values) previous = [...values.previous]; },
+    state() { return { impact, v, d, x, time, lap, turn, hand, selectedGear, splits: [...splits], previous: [...previous], best, S1, S2, L, trap, trapSpeed, slip, keys: { ...K }, pointer: typeof pointerInputs === 'undefined' ? {} : { ...pointerInputs } }; },
+    set(values) { if ('slip' in values) slip=values.slip; if ('v' in values) v = values.v; if ('d' in values) d = values.d; if ('x' in values) x = values.x; if ('time' in values) time = values.time; if ('splits' in values) splits = [...values.splits]; if ('previous' in values) previous = [...values.previous]; },
   };`, context, { filename: 'web/index.html' });
   return context.__test;
 }
@@ -256,5 +256,21 @@ test('direction changes stay consistent at 30, 60 and 120 Hz',()=>{
   assert(Math.abs(s.x-results[0].x)<.12);
   assert(Math.abs(s.d-results[0].d)<.25);
   assert(Math.abs(s.turn)<.01)
+ }
+});
+
+test('barriers allow runoff, rebound on impact and release on both sides',()=>{
+ for(const side of [-1,1]){
+  const game=createGame();game.start();
+  game.set({v:48,x:side*10.2,slip:side*4,d:60});
+  game.step(10);
+  assert(game.state().x*side>10.2 && !game.state().impact);
+  game.set({v:48,x:side*11.01,slip:side*8});
+  game.step(20);
+  const hit=game.state();
+  assert(hit.x*side<=11.021 && hit.slip*side<0 && hit.v<45 && hit.impact>0);
+  game.key(side>0?'ArrowLeft':'ArrowRight',true);
+  advance(game,20,50,20);
+  assert(game.state().x*side<10 && !game.state().impact)
  }
 });
