@@ -70,7 +70,7 @@ function createGame(gamepads = [], storage = new Map(), storageBlocked = false) 
     key(name, down) { K[name] = down ? 1 : 0; },
     keyEvent(name, down, repeat = false) { (down ? onkeydown : onkeyup)({ key: name, repeat }); },
     step(now) { frame(now); },
-    state() { return { impact, v, d, x, time, lap, turn, hand, selectedGear, splits: [...splits], previous: [...previous], best, S1, S2, L, trap, trapSpeed, slip, keys: { ...K }, pointer: typeof pointerInputs === 'undefined' ? {} : { ...pointerInputs } }; },
+    state() { return { impact, v, d, x, time, lap, turn, hand, selectedGear, rpm:engine.rpm, splits: [...splits], previous: [...previous], best, S1, S2, L, trap, trapSpeed, slip, keys: { ...K }, pointer: typeof pointerInputs === 'undefined' ? {} : { ...pointerInputs } }; },
     set(values) { if ('slip' in values) slip=values.slip; if ('v' in values) v = values.v; if ('d' in values) d = values.d; if ('x' in values) x = values.x; if ('time' in values) time = values.time; if ('splits' in values) splits = [...values.splits]; if ('previous' in values) previous = [...values.previous]; },
   };`, context, { filename: 'web/index.html' });
   return context.__test;
@@ -273,4 +273,38 @@ test('barriers allow runoff, rebound on impact and release on both sides',()=>{
   advance(game,20,50,20);
   assert(game.state().x*side<10 && !game.state().impact)
  }
+});
+
+test('launch revs rise and all seven upshifts drop RPM at 30, 60 and 120 Hz',()=>{
+  for(const hz of [30,60,120]){
+    const game=createGame();
+    game.start();game.key('ArrowUp',true);
+    let last=game.state(),shifts=0,checkAt=-1,before=0,early=0,late=0;
+    for(let i=1;i<=hz*12;i++){
+      // Keep the car on a straight to isolate the shift schedule from impacts.
+      game.set({d:80,x:0,slip:0});
+      game.step(i*1000/hz);
+      const now=game.state();
+      if(now.v<5)early=now.rpm;
+      if(now.v<14)late=now.rpm;
+      assert(now.rpm>=3900 && now.rpm<=12400);
+      if(now.selectedGear!==last.selectedGear){
+        assert.equal(now.selectedGear,last.selectedGear+1);
+        assert(last.rpm>11500 && last.rpm<12100,'early or late shift at '+last.rpm);
+        before=last.rpm;checkAt=i+Math.round(hz*.1);shifts++
+      }
+      if(i===checkAt)assert(now.rpm<before-650,'RPM should fall when shifting up');
+      last=now;
+    }
+    assert(late>early+700,'revs must keep climbing from 18–50 km/h');
+    assert.equal(shifts,7);
+  }
+});
+test('manual downshift is rejected when the lower gear would over-rev',()=>{
+  const game=createGame();
+  game.start();game.elements.manual.checked=true;
+  game.elements.up.onclick();game.set({v:34});game.elements.down.onclick();
+  assert.equal(game.state().selectedGear,2);
+  game.set({v:28});game.elements.down.onclick();
+  assert.equal(game.state().selectedGear,1);
 });

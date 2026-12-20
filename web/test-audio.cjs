@@ -5,24 +5,72 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
  try{
  const page=await browser.newPage();
  const html=fs.readFileSync(__dirname+'/index.html','utf8');
- const code=html.slice(html.indexOf('function buildMotor('),html.indexOf('function startEngineAudio('));
+ const code='"use strict";'+html.slice(html.indexOf('const ratios='),html.indexOf('function shift('))+html.slice(html.indexOf('function buildMotor('),html.indexOf('function startEngineAudio('));
  const wav=fs.readFileSync(__dirname+'/spa-engine.wav').toString('base64');
+ // Render the full signal at real frame intervals. Sample one steady
+ // speed in each gear, measured independently of the HUD RPM.
+ const bins=await page.evaluate(async({code,wav})=>{
+  const sr=44100,ac=new OfflineAudioContext(1,sr*11,sr);
+  const master=ac.createGain();master.connect(ac.destination);
+  let v=0;
+  const run=true,d=200,vol={value:100};
+  const enginePack=Promise.resolve(Uint8Array.from(atob(wav),c=>c.charCodeAt(0)).buffer);
+  const {motor,engine}=eval(code+';({motor:buildMotor(ac,master),engine})');
+  await motor.ready;
+  const speeds=[20,30,40,50,60,70,80,91,91,91,91];
+  function step(i){
+   const j=Math.floor(i/30);
+   v=speeds[j];engine.update(1/30,Math.min(8,j+1),v,1);
+   motor.update(engine,0)
+  }
+  step(0);
+  const events=Array.from({length:329},(_,i)=>ac.suspend((i+1)/30).then(()=>{
+   step(i+1);return ac.resume()
+  }));
+  const signal=(await ac.startRendering()).getChannelData(0);await Promise.all(events);
+  // Six firings in two crank revolutions give a tone at RPM / 20.
+  return speeds.map((_,j)=>{
+   const start=j*sr+Math.round(.37*sr);
+   let peak=0,freq=0;
+   for(let hz=250;hz<=690;hz+=2){
+    const k=2*Math.cos(2*Math.PI*hz/sr);
+    let a=0,b=0;
+    for(let i=0;i<sr/2;i++){
+     const y=signal[start+i]*(1-Math.cos(4*Math.PI*i/sr))+k*a-b;
+     b=a;a=y
+    }
+    const power=a*a+b*b-k*a*b;
+    if(power>peak){peak=power;freq=hz}
+   }
+   return freq
+  })
+ },{code,wav});
+ console.log('Rendered firing frequencies (Hz)',bins);
+ const expected=[401,495,544,572,590,600,593,584,584,584,584];
+ bins.forEach((hz,i)=>assert(Math.abs(hz-expected[i])<=5,'pitch mismatch at second '+i));
  for(const enabled of [true,false]){
  const results=await page.evaluate(async({code,wav,enabled})=>{
   const ac=new OfflineAudioContext(1,48000*11,48000);
   const bytes=Uint8Array.from(atob(wav),c=>c.charCodeAt(0)).buffer;
   const buffer=await ac.decodeAudioData(bytes.slice(0));
+  const tail=buffer.getChannelData(0).subarray(Math.round(3.4*ac.sampleRate));
+  if(tail.length!==134400||Math.abs(tail[0]-tail.at(-1))>.15||
+     tail.reduce((s,x)=>s+x*x,0)/tail.length<.008)throw Error('Missing or broken Silverstone loop');
   const enginePack=Promise.resolve(enabled?bytes:null);
   const master=ac.createGain();master.gain.value=0;master.connect(ac.destination);
-  const run=true,d=0,vol={value:100},maxSpeed=[0,24,35,46,57,67,77,85,94];let v=0;
-  const motor=eval(code.replace('return {update,quiet,ignite','return {engineRPM,update,quiet,ignite')+';buildMotor(ac,master)');
+  const run=true,d=0,vol={value:100};let v=0;
+  const {motor,engineRPM,engine}=eval(code+';({motor:buildMotor(ac,master),engineRPM,engine})');
+  await motor.ready;
+  function update(dt,gear,gas,offset=0,view=0){
+   engine.update(dt,gear,v,gas);
+   motor.update(engine,0,offset,0,view)
+  }
   const speeds=[20,30,40,50,60,70,80,91];
-  const rpm=speeds.map((v,i)=>Math.round(motor.engineRPM(i+1,v)));
-  await new Promise(resolve=>setTimeout(resolve,80));
-  motor.update(.01,1,0,0);
+  const rpm=speeds.map((v,i)=>Math.round(engineRPM(i+1,v)));
+  update(.01,1,0);
   const sequence=[[2.1,21,1,1],[2.8,21,2,1],[2.9,21,2,1],[3.5,21,1,0],[3.7,21,1,0],[4,21,1,0],[4.6,21,1,0],[5.2,21,1,0],[5.8,21,1,0],[6.4,21,1,0],[7,80,7,1],[7.15,80,7,1],[7.9,80,8,1],[8.05,80,8,1],[9,91,8,1],[9.6,91,8,1],[10.2,91,8,0],[10.6,91,8,0]];
   const tasks=sequence.map(([at,speed,gear,gas])=>ac.suspend(at).then(()=>{
-   v=speed;if(at===4||at===6.4||at===10.6)motor.quiet();else motor.update(.2,gear,gas,0,at===5.2?6.4:0,0,at===5.8?1:0);
+   v=speed;if(at===4||at===6.4||at===10.6)motor.quiet();else update(.2,gear,gas,at===5.2?6.4:0,at===5.8?1:0);
    return ac.resume()
   }));
   const out=(await ac.startRendering()).getChannelData(0);await Promise.all(tasks);
@@ -49,7 +97,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
  assert.deepEqual(rpm,[8028,9900,10882,11432,11804,11993,11854,11686]);
  assert(Math.abs(seventh-593)<=5 && Math.abs(eighth-518)<=5 && Math.abs(fast-584)<=5);
  assert(full>.065 && full<.32 && lift<full && stop<.0001);
- assert(Math.abs(duration-3.9)<.001&&start>0&&gas>.04&&cut<gas*.75&&recovered>cut&&paused<.0001&&peak<1);
+ assert(Math.abs(duration-6.2)<.001&&start>0&&gas>.04&&cut<gas*.75&&recovered>cut&&paused<.0001&&peak<1);
  assert(kerb>coast*1.1 && cockpit>0 && muted<.0001);
  if(enabled)assert(start>.06 && coast>.045)
  }
