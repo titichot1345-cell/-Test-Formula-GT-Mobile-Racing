@@ -8,6 +8,19 @@ const ctx={stroke(){},save(){},restore(){},ellipse:check,arc:check,moveTo:check,
 const world=vm.createContext({window:{},g:ctx,W:852,H:393,d:0,x:0,v:40,turn:.1});
 vm.runInContext(source.slice(source.indexOf('const points='),source.indexOf('const g=c.'))+';const L=7004,D=[0];'+source.slice(source.indexOf('const barrier='),source.indexOf('const el='))+';function rect(col,...p){g.fillStyle=col;g.fillRect(...p)}function poly(col,...p){g.lineTo(...p)}',world);
 vm.runInContext(file('cpu3d.js'),world);
+vm.runInContext('buildGuide(1)',world);
+const guide=vm.runInContext(`Array.from({length:L},(_,i)=>[
+ guideOffset(i),guideOffset(i+L),guideTone(i,0),guideTone(i,65),
+ guideV2[guideIndex(i)]-guideV2[guideIndex(i+4)]
+])`,world);
+assert(guide.every(([x,wrap,slow,,drop])=>Math.abs(x)<3.66&&x===wrap&&slow===0&&drop<=192.01));
+assert.deepEqual([...new Set(guide.map(row=>row[3]))].sort(),[0,1,2]);
+assert(guide.some(([x])=>x>2)&&guide.some(([x])=>x< -2));
+assert(vm.runInContext('guideOffset(-1)===guideOffset(L-1)',world));
+assert(vm.runInContext('const normal=guideV2.slice();buildGuide(.5);guideV2.every((v,i)=>v<=normal[i])&&guideV2.some((v,i)=>v<normal[i])',world));
+vm.runInContext('buildGuide(1)',world);
+world.window.showLine=true;
+console.log('PASS Spa guide bounds, seam, brake calibration and three speed cues');
 for(let view=0;view<3;view++)for(let dist of [0,5,219,917,1100,2250,3980,4980,6800,7003.9]){
  world.window.viewMode=view;world.d=dist;world.x=dist%3-1;paths=0;world.window.softwareSpa();assert(paths>1200)
 }

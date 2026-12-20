@@ -239,6 +239,41 @@ for(const {xyz,rgb} of trackChunks.values()){
  scene.add(new T.Mesh(mesh,asphalt))
 }
 trackChunks.clear();
+// One reusable draw for the next 156 metres. Each dash spans one road cell.
+const dashCount=39, guideMesh=new T.BufferGeometry();
+const dashPositions=new T.BufferAttribute(new Float32Array(dashCount*18),3).setUsage(T.DynamicDrawUsage);
+const dashColors=new T.BufferAttribute(new Float32Array(dashCount*18),3).setUsage(T.DynamicDrawUsage);
+guideMesh.setAttribute('position',dashPositions);
+guideMesh.setAttribute('color',dashColors);
+const palette=guideColors.map(c=>new T.Color(c));
+const ribbon=new T.Mesh(guideMesh,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,
+ toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+ribbon.frustumCulled=false;
+scene.add(ribbon);
+let lastCell=-1;
+const ends=[0,1,0,0,1,1],widths=[-.34,-.29,.34,.34,-.29,.29];
+function updateRibbon(){
+ ribbon.visible=!!window.showLine;
+ if(!ribbon.visible)return;
+ const cell=Math.floor(d/4);
+ let changed=false;
+ for(let j=0;j<dashCount;j++){
+  const t=(cell+j)*4,color=palette[guideTone(t,v)];
+  if(cell!==lastCell){
+   for(let n=0;n<6;n++){
+    const k=(t/2+ends[n])%N,p=road[k],s=side[k],q=guideOffset(k*step)+widths[n];
+    dashPositions.setXYZ(j*6+n,p.x+s.x*q,p.y+.018,p.z+s.z*q)
+   }
+  }
+  if(Math.abs(dashColors.getX(j*6)-color.r)>.0001||Math.abs(dashColors.getY(j*6)-color.g)>.0001){
+   for(let n=0;n<6;n++)dashColors.setXYZ(j*6+n,color.r,color.g,color.b);
+   changed=true
+  }
+ }
+ if(cell!==lastCell)dashPositions.needsUpdate=true;
+ if(changed)dashColors.needsUpdate=true;
+ lastCell=cell
+}
 let seed=43;function rand(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
 // Exclude trees near every part of the circuit, including adjacent hairpins.
 // The grid makes this a small, one-time startup cost rather than a per-frame test.
@@ -320,14 +355,30 @@ part(black,1.87,.07,.4,.11,-2.33);part(red,1.76,.052,.23,.2,-2.29);
 part(black,1.64,.135,.35,.85,2.11);part(red,1.6,.085,.26,.69,2.12);
 part(black,.46,.12,.8,.58,-.24);part(red,.32,.32,1.15,.65,.79);
 const helmet=new T.Mesh(new T.SphereGeometry(.17,14,10),mat(0xd4f82a));helmet.position.set(0,.69,-.2);lite.add(helmet);
+// Share a rounded tread and gold sidewall ring on each axle.
+function slickGeometry(half){
+const profile=[[.215,-half],[.276,-half],[.285,-half],[.294,-half],[.31,-half],[.344,.02-half],
+   [.355,.049-half],[.355,half-.049],[.344,half-.02],[.31,half],[.294,half],[.285,half],[.276,half],[.215,half]];
+ const slick=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),28);
+ const tint=[];
+ for(let i=0;i<slick.attributes.position.count;i++){
+  const row=i%profile.length;
+  tint.push(...(row===2||row===11?[1,.65,.08]:[.012,.013,.016]));
+ }
+ slick.setAttribute('color',new T.Float32BufferAttribute(tint,3));
+ return slick
+}
+const slicks=[slickGeometry(.145),slickGeometry(.18)];
+const rubber=new T.MeshStandardMaterial({vertexColors:true,roughness:.84});
 let front=[];
 for(let q of [-1,1]){
  part(red,.47,.32,1.62,.34,.27,q*.51);part(black,.04,.41,.48,.76,2.11,q*.8);
  part(black,.06,.7,.12,.45,2.04,q*.23);part(black,.06,.25,.48,.2,-2.33,q*.9);
  for(let z of [-1.7,1.7]){
  const pivot=new T.Group();pivot.position.set(q*.765,.355,z);lite.add(pivot);if(z<0)front.push(pivot);
- for(let [rad,width,color] of [[.355,z<0?.29:.36,0x16171a],[.22,z<0?.3:.37,0x434750]]){
- let tyre=new T.Mesh(new T.CylinderGeometry(rad,rad,width,28),mat(color));tyre.rotation.z=Math.PI/2;pivot.add(tyre)}
+ const tyre=new T.Mesh(slicks[z<0?0:1],rubber);
+ const rim=new T.Mesh(new T.CylinderGeometry(.22,.22,z<0?.3:.37,28),mat(0x434750));
+ tyre.rotation.z=rim.rotation.z=Math.PI/2;pivot.add(tyre,rim);
  part(black,1.54,.06,.1,.31,z)
  }}
 const shadow=new T.Mesh(new T.PlaneGeometry(1.9,4.8),new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.38}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.035;car.add(shadow);
@@ -336,7 +387,33 @@ const hd=document.getElementById('hd');
 const carbon=mat(black);carbon.metalness=.26;carbon.roughness=.4;
 mat(red).metalness=.32;mat(red).roughness=.26;
 const halo=new T.Mesh(new T.TorusGeometry(.34,.031,7,28),carbon);halo.rotation.x=Math.PI/2;halo.scale.y=1.53;halo.position.set(0,.825,-.23);lite.add(halo);
-part(black,.048,.32,.046,.676,-.738);part(0xff3014,.16,.09,.08,.315,1.83);
+part(black,.048,.32,.046,.676,-.738);
+// A small original wing decal and a single batch of diffuser fins and rain LEDs.
+const banner=document.createElement('canvas');banner.width=512;banner.height=48;
+const ink=banner.getContext('2d');
+ink.fillStyle='#111622';ink.fillRect(0,0,512,48);
+ink.fillStyle='#e92840';ink.fillRect(0,0,512,5);
+ink.fillStyle='#d0ff44';
+for(const edge of [0,422])for(let i=0;i<3;i++)ink.fillRect(edge+i*31,6,21,42);
+ink.fillStyle='#fff';ink.textAlign='center';ink.font='italic bold 39px sans-serif';
+ink.fillText('FORMULA GT',256,40,296);
+const decal=new T.CanvasTexture(banner);decal.colorSpace=T.SRGBColorSpace;
+const wingFace=new T.Mesh(new T.PlaneGeometry(1.55,.134),new T.MeshBasicMaterial({map:decal,toneMapped:false}));
+wingFace.position.set(0,.85,2.289);lite.add(wingFace);
+const trim=[];
+for(const side of [-1,1]){
+ trim.push([side*.795,.78,2.355,.046,.37,.035,0xeb233b]);
+ for(const offset of [.15,.29,.43])trim.push([side*offset,.155,1.97,.025,.18,.43,0x0e1219]);
+}
+trim.push([0,.31,2.08,.19,.235,.15,0x161821]);
+for(let i=-1;i<=1;i++)for(let j=-2;j<=2;j++)
+ trim.push([i*.049,.31+j*.039,2.161,.04,.031,.018,0xff2812]);
+const accents=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({toneMapped:false}),trim.length);
+trim.forEach(([x,y,z,w,h,l,color],i)=>{
+ accents.setMatrixAt(i,new T.Matrix4().makeScale(w,h,l).setPosition(x,y,z));
+ accents.setColorAt(i,new T.Color(color));
+});
+lite.add(accents);
 for(let q of [-1,1]){part(red,.17,.084,.095,.7,-.67,q*.51);part(black,.29,.045,.045,.63,-.67,q*.4);part(black,.05,.33,.05,.68,.14,q*.235)}
 const wheel=part(black,.31,.13,.055,.63,-.57);
 const contact=document.createElement('canvas');contact.width=contact.height=128;
@@ -360,6 +437,7 @@ hd.hidden=false;
 let lastView=-1,oldW=0,oldH=0,lastFrame=null;
 const lastCar=vec(),travel=vec(),cameraTarget=vec(),carTarget=vec();
 window.renderSpa=()=>{
+ updateRibbon();
  if(W!==oldW||H!==oldH){oldW=W;oldH=H;renderer.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix()}
  const now=performance.now(),dt=lastFrame===null?0:Math.min(.1,(now-lastFrame)/1000);
  if(run&&dt>0){

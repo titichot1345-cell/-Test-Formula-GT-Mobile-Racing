@@ -231,7 +231,10 @@ body.testing nav button{height:clamp(62px,21vh,120px);pointer-events:auto;font-s
 </div>
 <dialog id=setup aria-labelledby="setupTitle">
 <header><span id=setupTitle>ตั้งค่าเกม</span><button id=done>เสร็จสิ้น</button></header>
-<h3>การควบคุม</h3><select id=mode aria-label="การควบคุม"><option>ปุ่ม / ลูกศร</option><option>จอยเกม</option><option>เอียงมือถือ</option><option>พวงมาลัยสัมผัส</option><option>ไจโร (หมุนมือถือ)</option></select><label>ความไว <input id=s type=range value=55></label><label>ช่วยเลี้ยว <input id=a type=range value=65></label><label>เสียง <input id=vol type=range value=35></label><details><summary>ระบบช่วยขับและเกียร์</summary><label><input id=coach type=checkbox checked>เตือนจุดเบรก</label><label>คันเร่ง<input type=range id=power min=35 value=100></label><label>แรงเบรก<input type=range id=stopping min=35 value=100></label><label>กันล้อฟรี<input id=tc type=range value=40></label><label><input id=manual type=checkbox>เกียร์มือ Q/E</label><label><input id=autoGas type=checkbox>เร่งอัตโนมัติ</label><label><input id=autoBrake type=checkbox>ช่วยเบรกก่อนโค้ง</label><label><input id=slide type=checkbox>ไล่น้ำหนักแป้นด้วยการลากขึ้น</label></details><h3>กราฟิก</h3><button hidden id="hd">โหลดรถ HD · 26 MB</button><select id="graphics" aria-label="กราฟิก"><option value="auto">3D อัตโนมัติ</option><option value="cpu">3D แบบ CPU</option><option value="lite">2D ประหยัดพลังงาน</option></select><details><summary>เครดิตเสียงและข้อมูลสนาม</summary><small>เสียงจำลองทั้ง 8 เกียร์อิง <a href="https://github.com/TracingInsights-Archive/2025/blob/main/Belgian%20Grand%20Prix/Qualifying/ALB/19_tel.json" target="_blank" rel="noopener">Spa 2025 · ALB Q รอบ 19 · TracingInsights</a> และ <a href="https://github.com/TracingInsights-Archive/2025/blob/main/Belgian%20Grand%20Prix/Qualifying/ALB/1_tel.json" target="_blank" rel="noopener">รอบ 1</a> · V6 สังเคราะห์ผสมเสียงจาก Freesound โดย rfhache · <a href="https://freesound.org/people/rfhache/sounds/44770/" target="_blank" rel="noopener">F1 BR 06 Engine Starts 9.wav</a> และ <a href="https://freesound.org/people/rfhache/sounds/44224/" target="_blank" rel="noopener">F1 BR 07 Passing MainStraight.wav</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://freesound.org/people/WebbFilmsUK/sounds/200810/" target="_blank" rel="noopener">F1 Single Car Pass.wav · WebbFilmsUK · Silverstone 2012</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · ตัดต่อ ปรับความถี่ กรองเสียง วนซ้ำ และปรับระดับเสียงตามรอบเครื่อง</small><small>ระดับความสูงจำลอง · จุดจับเวลาอิงปี 2025 โดยประมาณ</small><small><a href="https://sketchfab.com/3d-models/f1-2026-concept-polygon-model-ea3bde709b1e4dc9b0ec8557d106ed42" target="_blank" rel="noopener">F1 2026 concept · Qvist_designs</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://github.com/filan214/F1---2026-Car-Details/blob/71fafa72b34bfbed07a01d8bc93b969246e7b4e2/dist/models/ATTRIBUTION.md" target="_blank" rel="noopener">APEX adaptation</a> · regrouped, recolored, scaled &amp; rotated</small></details></dialog></main>
+<h3>เส้นแนะนำบนถนน</h3>
+<label>Racing Line <input type=checkbox id=coach checked></label>
+<small>เขียว · เร่งได้　 เหลือง · ผ่อนคันเร่ง　 แดง · เบรก</small>
+<h3>การควบคุม</h3><select id=mode aria-label="การควบคุม"><option>ปุ่ม / ลูกศร</option><option>จอยเกม</option><option>เอียงมือถือ</option><option>พวงมาลัยสัมผัส</option><option>ไจโร (หมุนมือถือ)</option></select><label>ความไว <input id=s type=range value=55></label><label>ช่วยเลี้ยว <input id=a type=range value=65></label><label>เสียง <input id=vol type=range value=35></label><details><summary>ระบบช่วยขับและเกียร์</summary><label>คันเร่ง<input type=range id=power min=35 value=100></label><label>แรงเบรก<input type=range id=stopping min=35 value=100></label><label>กันล้อฟรี<input id=tc type=range value=40></label><label><input id=manual type=checkbox>เกียร์มือ Q/E</label><label><input id=autoGas type=checkbox>เร่งอัตโนมัติ</label><label><input id=autoBrake type=checkbox>ช่วยเบรกก่อนโค้ง</label><label><input id=slide type=checkbox>ไล่น้ำหนักแป้นด้วยการลากขึ้น</label></details><h3>กราฟิก</h3><button hidden id="hd">โหลดรถ HD · 26 MB</button><select id="graphics" aria-label="กราฟิก"><option value="auto">3D อัตโนมัติ</option><option value="cpu">3D แบบ CPU</option><option value="lite">2D ประหยัดพลังงาน</option></select><details><summary>เครดิตเสียงและข้อมูลสนาม</summary><small>เสียงจำลองทั้ง 8 เกียร์อิง <a href="https://github.com/TracingInsights-Archive/2025/blob/main/Belgian%20Grand%20Prix/Qualifying/ALB/19_tel.json" target="_blank" rel="noopener">Spa 2025 · ALB Q รอบ 19 · TracingInsights</a> และ <a href="https://github.com/TracingInsights-Archive/2025/blob/main/Belgian%20Grand%20Prix/Qualifying/ALB/1_tel.json" target="_blank" rel="noopener">รอบ 1</a> · V6 สังเคราะห์ผสมเสียงจาก Freesound โดย rfhache · <a href="https://freesound.org/people/rfhache/sounds/44770/" target="_blank" rel="noopener">F1 BR 06 Engine Starts 9.wav</a> และ <a href="https://freesound.org/people/rfhache/sounds/44224/" target="_blank" rel="noopener">F1 BR 07 Passing MainStraight.wav</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://freesound.org/people/WebbFilmsUK/sounds/200810/" target="_blank" rel="noopener">F1 Single Car Pass.wav · WebbFilmsUK · Silverstone 2012</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · ตัดต่อ ปรับความถี่ กรองเสียง วนซ้ำ และปรับระดับเสียงตามรอบเครื่อง</small><small>ระดับความสูงจำลอง · จุดจับเวลาอิงปี 2025 โดยประมาณ</small><small><a href="https://sketchfab.com/3d-models/f1-2026-concept-polygon-model-ea3bde709b1e4dc9b0ec8557d106ed42" target="_blank" rel="noopener">F1 2026 concept · Qvist_designs</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://github.com/filan214/F1---2026-Car-Details/blob/71fafa72b34bfbed07a01d8bc93b969246e7b4e2/dist/models/ATTRIBUTION.md" target="_blank" rel="noopener">APEX adaptation</a> · regrouped, recolored, scaled &amp; rotated</small></details></dialog></main>
 <script>
 const points=[[0,0],[-114,-198],[-115,-207],[-110,-215],[-99,-219],[-87,-215],[-50,-197],[41,-153],[84,-126],[130,-93],[170,-59],[202,-24],[376,183],[388,194],[409,207],[446,232],[463,248],[477,270],[485,290],[491,312],[496,354],[499,369],[504,382],[514,400],[600,537],[654,624],[669,656],[679,680],[690,719],[759,958],[863,1320],[888,1407],[889,1421],[887,1437],[878,1449],[866,1460],[850,1468],[841,1477],[835,1488],[830,1503],[831,1519],[852,1613],[851,1629],[848,1644],[837,1660],[823,1671],[584,1836],[569,1842],[554,1843],[538,1838],[525,1829],[516,1815],[512,1802],[511,1787],[516,1773],[524,1759],[536,1749],[641,1685],[652,1673],[658,1662],[661,1648],[660,1631],[616,1504],[603,1452],[572,1293],[557,1201],[554,1185],[546,1168],[536,1155],[521,1140],[504,1129],[486,1122],[466,1119],[404,1114],[380,1117],[358,1123],[336,1133],[318,1145],[297,1164],[284,1184],[269,1211],[210,1359],[157,1491],[145,1511],[132,1525],[114,1536],[95,1541],[78,1542],[61,1538],[46,1531],[22,1515],[6,1509],[-14,1505],[-33,1508],[-51,1513],[-66,1524],[-75,1536],[-87,1552],[-184,1704],[-194,1713],[-205,1719],[-220,1722],[-236,1721],[-249,1715],[-315,1667],[-354,1639],[-363,1627],[-373,1611],[-379,1597],[-383,1579],[-384,1561],[-381,1540],[-374,1522],[-366,1498],[-353,1462],[-330,1422],[-305,1387],[-268,1345],[-205,1283],[-168,1254],[-136,1236],[26,1152],[49,1137],[72,1120],[92,1100],[110,1079],[126,1057],[148,1017],[166,978],[206,888],[213,869],[217,848],[218,822],[214,798],[190,737],[164,669],[132,585],[124,554],[117,516],[112,482],[109,452],[100,317],[102,308],[107,301],[116,299],[130,301],[145,301],[155,299],[161,292],[163,284],[159,273],[107,188],[0,0]];
 const g=c.getContext('2d'),L=7004,D=[0],K={},cl=(x,b=1)=>Math.max(-b,Math.min(b,x));
@@ -267,6 +270,40 @@ function curvatureAt(t){
  if(engineTest)return 0;
  const m=(t%L+L)%L,i=Math.floor(m);
  return bends[i]+(bends[(i+1)%L]-bends[i])*(m-i)
+}
+// A suggested line, not a surveyed racing trajectory. Sample every four
+// metres and look to either side of each bend to set up a wide entry/exit.
+const guideCount=L/4, guideX=new Float32Array(guideCount), guideV2=new Float32Array(guideCount);
+const guideColors=['#42ef94','#ffcb39','#ff493d'];
+let guideBrake=-1;
+function guideIndex(t){return (Math.floor(t/4)%guideCount+guideCount)%guideCount}
+function guideOffset(t){
+ const i=guideIndex(t);
+ return guideX[i]+(guideX[(i+1)%guideCount]-guideX[i])*(t/4-Math.floor(t/4))
+}
+function guideTone(t,speed){
+ const limit=guideV2[guideIndex(t)];
+ return speed*speed>limit?2:(speed+4)**2>limit&&limit<91*91?1:0
+}
+function buildGuide(brakePower){
+ if(engineTest||guideBrake===brakePower)return;
+ const first=guideBrake<0;
+ guideBrake=brakePower;
+ for(let i=0;i<guideCount;i++){
+  const t=i*4;
+  if(first){
+   let bend=0;
+   for(let j=-24;j<=24;j+=4)
+    bend+=curvatureAt(t+j)-.5*(curvatureAt(t+j-76)+curvatureAt(t+j+76));
+   guideX[i]=3.65*Math.tanh(bend*6);
+  }
+  guideV2[i]=Math.min(91*91,15/Math.max(.0001,Math.abs(curvatureAt(t+2))));
+ }
+ // Back-propagate the braking distance twice to connect the lap seam.
+ for(let j=guideCount*2-1;j>=0;j--){
+  const i=j%guideCount;
+  guideV2[i]=Math.min(guideV2[i],guideV2[(i+1)%guideCount]+2*24*brakePower*4)
+ }
 }
 // Shared static circuit details. Each vertex is [distance, lateral offset, height] in metres.
 const trackDetails=new Map();
@@ -430,7 +467,7 @@ let impact=0,slip=0;let v=0,d=0,x=0,turn=0,time=0,best=0,lap=1,run=false,last=0,
 let heardGear=1,shiftPulse=0;
 // Sample the lap by distance so the reference survives pauses and frame-rate changes.
 const pbKey='spa26.pb1',endIndex=Math.ceil(L/10);
-let reference=null,trace=[0],brakeCue=false;
+let reference=null,trace=[0];
 try{
  const stored=engineTest?null:JSON.parse(localStorage.getItem(pbKey));
  if(Array.isArray(stored)&&stored.length===endIndex+1&&stored[0]===0&&
@@ -509,7 +546,7 @@ if(!engineTest&&el('garage')){
  refreshGarage(false)
 }
 pause.onclick=()=>{play(false);refreshGarage(true)};onblur=()=>{if(run)pause.click()};
-reset.onclick=()=>{motor?.reset();engine=createEngine();impact=0;window.bodyYaw=window.camLag=0;trace=[0];brakeCue=false;selectedGear=heardGear=1;shiftPulse=0;splits=[];previous=[];trapSpeed=0;slip=v=d=x=time=turn=0;lap=1;refreshGarage(false)};
+reset.onclick=()=>{motor?.reset();engine=createEngine();impact=0;window.bodyYaw=window.camLag=0;trace=[0];selectedGear=heardGear=1;shiftPulse=0;splits=[];previous=[];trapSpeed=0;slip=v=d=x=time=turn=0;lap=1;refreshGarage(false)};
 go.onclick=()=>{
  play(true);go.blur?.();
  showControlStatus('');
@@ -804,13 +841,12 @@ function frame(now){
  turn+=(steerTarget-turn)*(1-Math.exp(-rate*dt));
  let curve=curvatureAt(d);
  // Gameplay approximation: recoverable gravel/grass drag, no lateral motion at rest.
- brakeCue=false;
  const autoStop=el('autoBrake')?.checked;
- if(!engineTest&&v>9&&(autoStop||el('coach')?.checked)){
+ if(!engineTest&&v>9&&autoStop){
  for(let u=8;u<230;u+=8){
   const curvature=Math.abs(curvatureAt(d+u));
   if(v*v>15/Math.max(.0001,curvature)+48*(u-8)*Number(el('stopping')?.value??100)/100){
-    brakeCue=true;if(autoStop)brake=Math.max(brake,.85);break
+    brake=Math.max(brake,.85);break
   }
  }}
  if(engineTest)gas=testPedal(gas,brake);
@@ -882,6 +918,8 @@ function frame(now){
  motor?.update(engine,brake,x,slip,window.viewMode||0,soloEngine,referenceTone);
  }
  const [X,Y]=pos(d);
+ window.showLine=!engineTest&&!!el('coach')?.checked;
+ if(window.showLine)buildGuide(Number(el('stopping')?.value??100)/100);
  const graphics=el('graphics')?.value||'auto';
  let used='2d';
  if(graphics==='auto'&&window.renderSpa){
@@ -913,6 +951,10 @@ function frame(now){
  function strip(col,l,b){poly(col,u+l*r,y,u+b*r,y,U+b*R,Y2,U+l*R,Y2)}
  strip(k?'#639344':'#67994b',-30,30);strip('#b0ac99',-8,8);strip(k?'#f2c534':'#db3b31',-6.8,6.8);strip('#fafae9',-6.12,6.12);strip(k?'#474c51':'#484d52',-5.95,5.95);
  if(!engineTest&&(d+t+L)%L<3)strip('white',-6,6);
+ if(window.showLine&&t>=0&&t<156&&Math.floor((d+t)/3)%2===0){
+  const p=u+guideOffset(d+t)*r,q=U+guideOffset(d+t+3)*R;
+  poly(guideColors[guideTone(d+t,v)],p-.34*r,y,p+.34*r,y,q+.29*R,Y2,q-.29*R,Y2)
+ }
  for(let side of [-1,1]){
  const near=u+side*barrier*r,farX=U+side*barrier*R;
  poly(k?'#d13432':'#edb939',near,y,farX,Y2,farX,Y2-1.12*R,near,y-1.12*r);
@@ -947,11 +989,6 @@ function frame(now){
    rect('#081725ee',12,119,185,24);
    g.fillStyle=delta<=0?'#bcff48':'#ff947c';g.font='bold 14px monospace';
    g.fillText('Δ BEST   '+(delta>0?'+':'')+delta.toFixed(2)+' s',22,136)
- }
- if(run&&brakeCue&&el('coach')?.checked&&Math.abs(x)<=6){
-   rect('#c83218ef',W/2-49,H*.66,98,26);
-   g.textAlign='center';g.fillStyle='white';g.font='bold 15px Arial';
-   g.fillText(el('autoBrake')?.checked?'ช่วยเบรก':'เบรก',W/2,H*.66+18);g.textAlign='left';
  }
  g.save();g.translate(W-79,104);g.scale(.043,.043);g.translate(-250,-810);g.strokeStyle='white';g.lineWidth=48;g.beginPath();points.forEach(p=>g.lineTo(...p));g.stroke();g.fillStyle='#c4ff32';g.beginPath();g.arc(X,Y,110,0,7);g.fill();g.restore();
  rect('#081725e0',W/2-68,H-56,136,52);
