@@ -96,3 +96,18 @@ const worst=vm.runInContext(`(()=>{
 })()`,world);
 console.log('Max offset displacement over 0.2 mm of travel (m)',worst);
 assert(worst.jump<.001,'offset camera jumped at a metre boundary');
+
+// The separate sound-test road must retain the same projection on
+// either side of a gantry, the Spa finish distance and long runs.
+const straight=vm.createContext({window:{location:{search:'?mode=engine&v=1'}},g:ctx,W:852,H:393,d:0,x:0,v:90,turn:0});
+ctx.fillText=(text,...coords)=>check(...coords);
+vm.runInContext(source.slice(source.indexOf('const points='),source.indexOf('const g=c.'))+';const L=7004,D=[0];'+source.slice(source.indexOf('const barrier='),source.indexOf('const el='))+';function rect(col,...p){g.fillRect(...p)}function poly(col,...p){g.lineTo(...p)}',straight);
+vm.runInContext(file('cpu3d.js'),straight);
+for(const view of [0,1,2])for(const distance of [0,238,245,250,258,7003.99,7004.01,15000,100000.5]){
+ straight.window.viewMode=view;straight.d=distance;paths=0;
+ straight.window.softwareSpa();
+ assert(paths>1000);
+ assert.equal(vm.runInContext('at(d,0)[0]',straight),distance);
+ assert.equal(vm.runInContext('height(d)+Math.abs(curvatureAt(d))',straight),0);
+}
+console.log('PASS straight-road projections for all three cameras to 100 km');

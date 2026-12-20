@@ -48,6 +48,24 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
  console.log('Rendered firing frequencies (Hz)',bins);
  const expected=[401,495,544,572,590,600,593,584,584,584,584];
  bins.forEach((hz,i)=>assert(Math.abs(hz-expected[i])<=5,'pitch mismatch at second '+i));
+ // The test page can remove road, transmission and wind noise while
+ // leaving the engine path live. Stress the kerb channel to hear the cut.
+ const [withRoad,solo,restored]=await page.evaluate(async code=>{
+  const ac=new OfflineAudioContext(1,48000*3,48000),master=ac.createGain();
+  master.connect(ac.destination);
+  const run=true,d=300,v=70,vol={value:100},enginePack=null;
+  const {motor,engine}=eval(code+';({motor:buildMotor(ac,master),engine})');
+  engine.update(.2,6,v,0);engine.update(.2,6,v,0);
+  motor.update(engine,0,6.5);
+  const events=[1,2].map(t=>ac.suspend(t).then(()=>{
+   motor.update(engine,0,6.5,0,0,t===1);return ac.resume()
+  }));
+  const out=(await ac.startRendering()).getChannelData(0);await Promise.all(events);
+  return [0,1,2].map(i=>Math.sqrt(out.subarray(i*48000+24000,(i+1)*48000)
+   .reduce((sum,x)=>sum+x*x,0)/24000))
+ },code);
+ assert(solo>.025&&solo<Math.min(withRoad,restored)*.8);
+ console.log('PASS engine-only monitoring and return to full mix');
  for(const enabled of [true,false]){
  const results=await page.evaluate(async({code,wav,enabled})=>{
   const ac=new OfflineAudioContext(1,48000*11,48000);
@@ -74,7 +92,15 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
    return ac.resume()
   }));
   const out=(await ac.startRendering()).getChannelData(0);await Promise.all(tasks);
-  function rms(t){let sum=0;for(let i=Math.round(t*48000);i<Math.round(t*48000)+4800;i++)sum+=out[i]*out[i];return Math.sqrt(sum/4800)}
+  function rms(t,count=4800){
+   let sum=0;
+   const start=Math.round(t*48000);
+   for(let i=start;i<start+count;i++)sum+=out[i]*out[i];
+   return Math.sqrt(sum/count)
+  }
+  // Average the settled portions of the coast and kerb windows. Comparing
+  // isolated 100 ms peaks confuses a changing sample envelope with tyre noise.
+  const coast=rms(4.75,21600),kerb=rms(5.35,21600);
   // Locate the strongest firing tone in a half-second Hann window.
   function tone(t){
    let peak=0,hz=0;
@@ -90,7 +116,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
    }
    return hz
   }
-  return [buffer.duration,rms(.9),rms(2.6),rms(2.8),rms(3.2),rms(4.5),out.reduce((a,b)=>Math.max(a,Math.abs(b)),0),rms(5),rms(5.6),rms(6.2),rms(6.8),tone(7.3),tone(8.25),tone(9.45),rms(9.8),rms(10.45),rms(10.85),rpm]
+  return [buffer.duration,rms(.9),rms(2.6),rms(2.8),rms(3.2),rms(4.5),out.reduce((a,b)=>Math.max(a,Math.abs(b)),0),coast,kerb,rms(6.2),rms(6.8),tone(7.3),tone(8.25),tone(9.45),rms(9.8),rms(10.45),rms(10.85),rpm]
  },{code,wav,enabled});
  console.log(enabled?'sample mix':'fallback',results);
  const [duration,start,gas,cut,recovered,paused,peak,coast,kerb,cockpit,muted,seventh,eighth,fast,full,lift,stop,rpm]=results;
