@@ -65,3 +65,21 @@ for(const view of [0,1,2])for(const base of [40,220,920,1100,3980,7000])for(let 
 }
 console.log('Road gaps at bottom of viewport:',misses,'/',frames);
 assert.equal(misses,0);
+
+// Both renderers consume these shared circuit coordinates.
+const {brakeMarkers,trackDetails}=vm.runInContext('({brakeMarkers,trackDetails})',world);
+assert.equal(new Set(brakeMarkers.map(m=>m.entry)).size,6);
+for(const entry of new Set(brakeMarkers.map(m=>m.entry))){
+ assert.deepEqual(Array.from(brakeMarkers.filter(m=>m.entry===entry),m=>entry-m.t),[150,100,50])
+}
+let grid=0;
+for(const [key,tiles] of trackDetails){
+ assert(key>=0 && key<7004/4);
+ for(const [color,points] of tiles){
+  assert.equal(points.length,4);
+  assert(points.every(p=>p.length===3 && p.every(Number.isFinite)));
+  if(color==='#fcfcf5')grid++;
+ }
+}
+assert.equal(grid,20*3);
+console.log('PASS Spa circuit geometry, 20 grid slots and six sets of distance boards');

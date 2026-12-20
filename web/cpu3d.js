@@ -17,6 +17,8 @@ const treeCell=32,treeGrid=new Map();
 for(let i=0;i<L;i+=4){const p=route[i],key=Math.floor(p[0]/treeCell)+','+Math.floor(p[1]/treeCell);if(!treeGrid.has(key))treeGrid.set(key,[]);treeGrid.get(key).push(p)}
 function treeClear(p){const gx=Math.floor(p[0]/treeCell),gy=Math.floor(p[1]/treeCell);for(let x=gx-1;x<=gx+1;x++)for(let y=gy-1;y<=gy+1;y++)for(const q of treeGrid.get(x+','+y)||[])if((p[0]-q[0])**2+(p[1]-q[1])**2<22**2)return false;return true}
 const treeOK=Array.from({length:Math.ceil(L/4)},(_,i)=>[-1,1].map(q=>treeClear(at(i*4,q*(24+3*Math.sin(i*7))))));
+const scenery=new Map();
+for(const [key,tiles] of trackDetails)scenery.set(key,tiles.map(([col,pts])=>[col,pts.map(p=>at(...p))]));
 const carFaces=[];
 function block(X,Y,Z,w,l,h,top,back,side=back,front=w){
  const pts=[];
@@ -109,7 +111,7 @@ function paint(){
   const t=base+i*step,k=t/step,a=q=>project(at(t,q));
   for(const q of [-1,1]){
     const m=(t+L)%L;
-    if(q===1&&(m<103||m>L-180))continue;
+    if(pitZone(m))continue;
     const ki=((k%treeOK.length)+treeOK.length)%treeOK.length;if(!treeOK[ki][q===-1?0:1])continue;
     const p=a(q*(24+3*Math.sin(ki*7)));if(!p||p[2]<2)continue;
     const r=focal/p[2],h=r*(10+5*Math.sin(ki*4.51+q)),u=p[0],y=p[1];if(u<-h||u>W+h)continue;
@@ -150,20 +152,22 @@ function paint(){
    const p=a(q),r=b(q);
    if(p&&r)face('#638346',[p,r,[r[0],H],[p[0],H]])
   }
-  strip(-barrier,barrier,k%2?'#72974b':'#71954c');strip(-8,8,'#8b9689');strip(-7,7,k%2?'#efc03b':'#cd4433');strip(-6.14,6.14,'#ecebe6');strip(-6,6,k%5===0?'#454b4f':'#43484d');
+  strip(-barrier,barrier,k%2?'#72974b':'#71954c');strip(-8,8,'#8b9689');strip(-7,7,Math.abs(curvatureAt(t+2))>.0015?(k%2?'#efc03b':'#cd4433'):'#929d99');strip(-6.14,6.14,'#ecebe6');strip(-6,6,k%5===0?'#454b4f':'#43484d');
   // Subtle wheel paths provide visual texture without expensive grain shaders.
   strip(-2.25,-1.92,k%2?'#40464a':'#41474b');strip(1.92,2.25,k%2?'#40464a':'#41474b');
-  if(k%3===0)strip(-.05,.05,'#64696b');
+  const details=scenery.get((k+L/4)%(L/4));
+  if(details)for(const [color,corners] of details){
+   const vertices=corners.map(point=>project(point,true));
+   const pts=vertices.some(p=>p[2]<near)?clipTile(vertices):vertices;
+   if(pts.length>=3)face(color,pts)
+  }
   if(t%L===0)face('#fff',[a(-6),a(6),project(at(.55,6)),project(at(.55,-6))]);
   for(let q of [-1,1]){
    const wall=q*barrier,red=Math.floor(((t+L)%L)/8)%2;
    strip(wall,wall,'#363d42',-.28,.17);
    strip(wall,wall,red?'#c53030':'#e6ad32',.15,1.12);
    strip(wall,wall+q*.55,red?'#fb6550':'#ffdc69',1.12,1.12);
-   if(((t+L)%L>L-180||(t+L)%L<103)&&q===1){
-    strip(17,17,'#424f59',0,7);strip(17,17,'#afc3ca',4,5.8);strip(17,17,'#e7e6dd',6.55,7.1);strip(17,17,'#da2634',3.55,3.9)
 
-   }
   }
  }
  const origin=at(d,x),ang=angle(d)+(window.bodyYaw||0),ca=Math.cos(ang),sa=Math.sin(ang),slope=(height(d+1)-height(d-1))*.5;
