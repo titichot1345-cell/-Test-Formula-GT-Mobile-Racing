@@ -17,18 +17,17 @@ const vec=(...a)=>new T.Vector3(...a);
 // Height shape is illustrative. Span 102.2 m, high near T7, low near T15.
 const profile=[[0,48],[240,53],[900,12],[1170,49],[2100,98],[2460,102.2],[3100,66],[3800,37],[4440,28],[5000,0],[5500,9],[6200,35],[6700,46],[7004,48]];
 function elev(t){
- t=(t+L)%L;let i=1;while(profile[i][0]<t)i++;
+ t=(t%L+L)%L;let i=1;while(profile[i][0]<t)i++;
  const [u,y]=profile[i-1],[w,z]=profile[i],f=(t-u)/(w-u);
  return y+(z-y)*(.5-.5*Math.cos(Math.PI*f))
 }
-const curve=new T.CatmullRomCurve3(points.slice(0,-1).map(([u,w],i)=>vec(u,elev(anchor(i)),w)),true);
-curve.arcLengthDivisions=5600;
-const N=3502,road=Array.from({length:N},(_,i)=>curve.getPointAt(i/N));
-const side=road.map((_,i)=>{const f=road[(i+1)%N].clone().sub(road[(i+N-1)%N]);return vec(-f.z,0,f.x).normalize()});
 function sample(t,offset=0,height=0){
- const k=((t%L+L)%L)/2,i=Math.floor(k),j=(i+1)%N;
- const p=road[i].clone().lerp(road[j],k-i).addScaledVector(side[i].clone().lerp(side[j],k-i),offset);p.y+=height;return p
+ const [u,w]=pos(t),heading=angle(t);
+ return vec(u-Math.sin(heading)*offset,elev(t)+height,w+Math.cos(heading)*offset)
 }
+const N=Math.ceil(L/2),step=L/N;
+const road=Array.from({length:N},(_,i)=>sample(i*step));
+const side=road.map((_,i)=>{const heading=angle(i*step);return vec(-Math.sin(heading),0,Math.cos(heading))});
 const colors=new Map();
 function mat(color){if(!colors.has(color))colors.set(color,new T.MeshStandardMaterial({color,roughness:.68}));return colors.get(color)}
 function box(parent,col,w,h,l,X,Y,Z){
@@ -48,7 +47,7 @@ band(-6,6,0,0,0x45484b,0x484b4d,8);
 for(let q of [-1,1]){
  band(6*q,6.16*q,0,0,0xffffff);band(6.16*q,7*q,0,.065,0xe53720,0xf1ce39);
  band(7*q,9*q,.065,-.04,0x718376);band(9*q,14*q,-.04,0,0x739952,0x759b54,8);
- band(14*q,14*q,0,.88,0x99a2a3,0xaeb5b6,4);band(14*q,65*q,0,3,0x52833f);
+ band(14*q,14*q,0,.88,0x99a2a3,0xaeb5b6,4);band(14*q,65*q,0,-5,0x52833f);
 }
 const mesh=new T.BufferGeometry();mesh.setAttribute('position',new T.Float32BufferAttribute(xyz,3));mesh.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
 const asphalt=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
@@ -90,14 +89,18 @@ while(planted<treeCount&&attempts++<treeCount*20){
  // Leave the pit-building strip clear on the positive side of the start.
  if(q>0&&(t<120||t>L-165)&&offset<39)continue;
  const base=sample(t,q*offset);
- if(!clearOfRoad(base,18))continue;
  // A visible trunk and uneven crowns make the forest less like a wall of cones.
  const crown=h*(.70+rand()*.12),trunk=h-crown;
+ const spin=rand()*Math.PI*2,lean=(rand()-.5)*.035;
+ const radiusX=h*(.19+rand()*.055),radiusZ=h*(.19+rand()*.055);
+ // Keep the entire crown outside the barrier, with room for the road grid spacing.
+ const crownReach=Math.max(radiusX,radiusZ)+crown*.5*Math.abs(Math.sin(lean));
+ if(!clearOfRoad(base,14+crownReach+step))continue;
  temp.position.copy(base);temp.position.y+=trunk+crown*.5;
- temp.rotation.set(0,rand()*Math.PI*2,(rand()-.5)*.035);
- temp.scale.set(h*(.19+rand()*.055),crown,h*(.19+rand()*.055));temp.updateMatrix();
+ temp.rotation.set(0,spin,lean);
+ temp.scale.set(radiusX,crown,radiusZ);temp.updateMatrix();
  forest.setMatrixAt(planted,temp.matrix);forest.setColorAt(planted,treeColors[Math.floor(rand()*treeColors.length)]);
- temp.position.copy(base);temp.position.y+=trunk*.5;temp.rotation.set(0,0,0);temp.scale.set(h*.13,trunk,h*.13);temp.updateMatrix();
+ temp.position.copy(base);temp.position.y+=trunk*.5-3;temp.rotation.set(0,0,0);temp.scale.set(h*.13,trunk+6,h*.13);temp.updateMatrix();
  trunks.setMatrixAt(planted,temp.matrix);planted++
 }
 forest.count=trunks.count=planted;scene.add(forest,trunks);
@@ -156,13 +159,33 @@ hd.onclick=async()=>{
  }catch{hd.textContent='โหลด HD ไม่ได้ · ลองใหม่'}finally{hd.disabled=false}
 };
 hd.hidden=false;
-let oldW=0,oldH=0;
+let lastView=-1,oldW=0,oldH=0,lastFrame=null;
+const lastCar=vec(),travel=vec(),cameraTarget=vec(),carTarget=vec();
 window.renderSpa=()=>{
  if(W!==oldW||H!==oldH){oldW=W;oldH=H;renderer.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix()}
- car.position.copy(sample(d,x,.018));car.lookAt(sample(d-3,x,.018));front.forEach(o=>o.rotation.y=-turn*.32);
+ const now=performance.now(),dt=lastFrame===null?0:Math.min(.1,(now-lastFrame)/1000);
+ const heading=angle(d)+(window.bodyYaw||0);
+ car.position.copy(sample(d,x,.018));
+ const grade=(elev(d+2)-elev(d-2))/4;
+ carTarget.copy(car.position);
+ carTarget.x-=Math.cos(heading);carTarget.z-=Math.sin(heading);carTarget.y-=grade;
+ car.lookAt(carTarget);
+ for(const pivot of front)pivot.rotation.y=-turn*.32;
  const view=window.viewMode||0;
- cam.position.copy(sample(d-[6.65,1.32,9][view],x,[1.77,1.25,3.45][view]));
- cam.lookAt(sample(d+[8,14,12][view],x*.84,[.6,.43,.72][view]));
+ const desiredPosition=sample(d-[6.65,1.32,9][view],x,[1.77,1.25,3.45][view]);
+ const desiredTarget=sample(d+[8,14,12][view],x*.84,[.6,.43,.72][view]);
+ travel.copy(car.position).sub(lastCar);
+ const snap=lastFrame===null||lastView!==view||travel.lengthSq()>100;
+ // Smooth relative to the car to avoid falling metres behind it at high speed.
+ cam.position.add(travel);cameraTarget.add(travel);
+ lastView=view;lastCar.copy(car.position);
+ const blend=snap?1:1-Math.exp(-dt*(view===1?55:24));
+ cam.position.lerp(desiredPosition,blend);
+ cameraTarget.lerp(desiredTarget,blend);
+ cam.lookAt(cameraTarget);
+ lastFrame=now;
  sky.position.copy(cam.position);
- cam.fov=(view===1?68:54)+v*.085;cam.updateProjectionMatrix();renderer.render(scene,cam)
+ const fov=(view===1?68:54)+v*.085;
+ cam.fov+=(fov-cam.fov)*(snap?1:1-Math.exp(-dt*8));
+ cam.updateProjectionMatrix();renderer.render(scene,cam)
 };

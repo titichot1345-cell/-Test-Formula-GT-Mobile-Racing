@@ -12,6 +12,11 @@ function at(t,off=0,h=0){
  const f=(t%L+L)%L,k=Math.floor(f),p=route[k],q=route[(k+1)%L],u=f-k;
  return [p[0]+(q[0]-p[0])*u+off*p[3],p[1]+(q[1]-p[1])*u+off*p[4],p[2]+(q[2]-p[2])*u+h]
 }
+// Check each candidate against all nearby sections, including across the lap seam.
+const treeCell=32,treeGrid=new Map();
+for(let i=0;i<L;i+=4){const p=route[i],key=Math.floor(p[0]/treeCell)+','+Math.floor(p[1]/treeCell);if(!treeGrid.has(key))treeGrid.set(key,[]);treeGrid.get(key).push(p)}
+function treeClear(p){const gx=Math.floor(p[0]/treeCell),gy=Math.floor(p[1]/treeCell);for(let x=gx-1;x<=gx+1;x++)for(let y=gy-1;y<=gy+1;y++)for(const q of treeGrid.get(x+','+y)||[])if((p[0]-q[0])**2+(p[1]-q[1])**2<22**2)return false;return true}
+const treeOK=Array.from({length:Math.ceil(L/4)},(_,i)=>[-1,1].map(q=>treeClear(at(i*4,q*(24+3*Math.sin(i*7))))));
 const carFaces=[];
 function block(X,Y,Z,w,l,h,top,back,side=back,front=w){
  const pts=[];
@@ -54,7 +59,7 @@ block(0,-2.04,.94,1.55,.32,.025,red,deep);
 block(0,-1.96,.23,.14,.08,.14,'#ff8450','#ff2711');
 function paint(){
  const view=window.viewMode||0,back=[6.75,1.6,9.6][view],lift=[1.72,1.26,3.68][view];
- const eye=at(d-back,x,lift),target=at(d+9,x*.85,.7);
+ const eye=at(d-back,x-(view===1?0:window.camLag||0),lift),target=at(d+9,x*.93+(window.bodyYaw||0)*3,.7);
  const yaw=Math.atan2(target[1]-eye[1],target[0]-eye[0]),sn=Math.sin(yaw),cs=Math.cos(yaw);
  const pitch=Math.atan2(target[2]-eye[2],Math.hypot(target[1]-eye[1],target[0]-eye[0])),cp=Math.cos(pitch),sp=Math.sin(pitch);
  const focal=Math.min(W*.78,H*(view===1?.82:1.06))/(1+v*.0015);
@@ -80,29 +85,38 @@ function paint(){
  }
  rect('#638346',0,horizon,W,H);
  const step=4,base=Math.floor(d/step)*step;
+ // Paint the entire forest behind the drivable surface, including overlapping bends.
+ for(let i=76;i>=-3;i--){
+  const t=base+i*step,k=t/step,a=q=>project(at(t,q));
+  for(const q of [-1,1]){
+    const m=(t+L)%L;
+    if(q===1&&(m<103||m>L-180))continue;
+    const ki=((k%treeOK.length)+treeOK.length)%treeOK.length;if(!treeOK[ki][q===-1?0:1])continue;
+    const p=a(q*(24+3*Math.sin(ki*7)));if(!p||p[2]<2)continue;
+    const r=focal/p[2],h=r*(10+5*Math.sin(ki*4.51+q)),u=p[0],y=p[1];if(u<-h||u>W+h)continue;
+    rect('#423f30',u-r*.13,y-h*.5,r*.26,h*.5);
+    for(let j=0;j<3;j++){let w=h*(.26-.05*j),f=y-h*(.09+.19*j);poly(['#143c2c','#1c4935','#28563a'][j],u-w,f,u,f-h*.54,u+w,f)}
+  }
+ }
  for(let i=76;i>=-3;i--){
   const t=base+i*step,k=Math.round(t/step),a=(q,h=0)=>project(at(t,q,h)),b=(q,h=0)=>project(at(t+step,q,h));
   const mid=a(0),next=b(0);if(!next||next[2]<.4||mid&&next[2]<mid[2])continue;
   const strip=(l,r,col,y=0,z=0)=>face(col,[a(l,y),a(r,z),b(r,z),b(l,y)]);
-  strip(-26,26,k%2?'#72974b':'#71954c');strip(-8,8,'#8b9689');strip(-7,7,k%2?'#efc03b':'#cd4433');strip(-6.14,6.14,'#ecebe6');strip(-6,6,k%5===0?'#454b4f':'#43484d');
+  strip(-12,12,k%2?'#72974b':'#71954c');strip(-8,8,'#8b9689');strip(-7,7,k%2?'#efc03b':'#cd4433');strip(-6.14,6.14,'#ecebe6');strip(-6,6,k%5===0?'#454b4f':'#43484d');
   // Subtle wheel paths provide visual texture without expensive grain shaders.
   strip(-2.25,-1.92,k%2?'#40464a':'#41474b');strip(1.92,2.25,k%2?'#40464a':'#41474b');
   if(k%3===0)strip(-.05,.05,'#64696b');
-  if(t===0)face('#fff',[a(-6),a(6),project(at(.55,6)),project(at(.55,-6))]);
+  if(t%L===0)face('#fff',[a(-6),a(6),project(at(.55,6)),project(at(.55,-6))]);
   for(let q of [-1,1]){
    strip(q*12,q*12,k%2?'#7e8588':'#92999d',0,.85);strip(q*12,q*12,'#dbe1de',.8,.94);
    if(k%3===0){const p=a(q*12,.9);if(p&&p[2]>2){const r=focal/p[2];rect('#596568',p[0]-r*.055,p[1],r*.11,r*.85)}}
-   if(t>-180&&t<103&&q===1){
+   if(((t+L)%L>L-180||(t+L)%L<103)&&q===1){
     strip(17,17,'#424f59',0,7);strip(17,17,'#afc3ca',4,5.8);strip(17,17,'#e7e6dd',6.55,7.1);strip(17,17,'#da2634',3.55,3.9)
-   }else{
-    const p=a(q*(17+3*Math.sin(k*7)));if(!p||p[2]<2)continue;
-    const r=focal/p[2],h=r*(10+5*Math.sin(k*4.51+q)),u=p[0],y=p[1];if(u<-h||u>W+h)continue;
-    rect('#423f30',u-r*.13,y-h*.5,r*.26,h*.5);
-    for(let j=0;j<3;j++){let w=h*(.26-.05*j),f=y-h*(.09+.19*j);poly(['#143c2c','#1c4935','#28563a'][j],u-w,f,u,f-h*.54,u+w,f)}
+
    }
   }
  }
- const origin=at(d,x),ang=angle(d)+turn*.052,ca=Math.cos(ang),sa=Math.sin(ang),slope=(height(d+1)-height(d-1))*.5;
+ const origin=at(d,x),ang=angle(d)+(window.bodyYaw||0),ca=Math.cos(ang),sa=Math.sin(ang),slope=(height(d+1)-height(d-1))*.5;
  const transform=([u,z,h])=>project([origin[0]+z*ca-u*sa,origin[1]+z*sa+u*ca,origin[2]+h+z*slope]);
  face('#171a1d99',[[-1,-2.32,0],[1,-2.32,0],[1,2.4,0],[-1,2.4,0]].map(transform));
  const draw=[];

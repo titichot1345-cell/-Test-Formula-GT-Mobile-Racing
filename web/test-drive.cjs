@@ -242,3 +242,19 @@ test('full lap saves and reloads a 10 m best-lap reference', () => {
   for (let i = 1; i <= 2400 && blocked.state().lap < 2; i++) blocked.step(i * 50);
   assert.equal(blocked.state().lap, 2, 'blocked storage should not prevent completing a lap');
 });
+
+test('direction changes stay consistent at 30, 60 and 120 Hz',()=>{
+ const results=[30,60,120].map(fps=>{
+  const game=createGame();game.start();game.set({v:50,d:25});
+  for(let i=0;i<fps*2;i++){
+   game.key('ArrowRight',i<fps/2);game.key('ArrowLeft',i>=fps/2&&i<fps);
+   game.step((i+1)*1000/fps);
+  }
+  return game.state()
+ });
+ for(const s of results){
+  assert(Math.abs(s.x-results[0].x)<.12);
+  assert(Math.abs(s.d-results[0].d)<.25);
+  assert(Math.abs(s.turn)<.01)
+ }
+});

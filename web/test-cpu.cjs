@@ -12,3 +12,24 @@ for(let view=0;view<3;view++)for(let dist of [0,5,219,917,1100,2250,3980,4980,68
  world.window.viewMode=view;world.d=dist;world.x=dist%3-1;paths=0;world.window.softwareSpa();assert(paths>1200)
 }
 console.log('PASS 30 software 3D views across the circuit with finite projected coordinates');
+
+// Validate all generated tree positions against every metre of track.
+const trees=vm.runInContext('treeOK.flatMap((row,i)=>row.flatMap((ok,j)=>ok?[at(i*4,(j*2-1)*(24+3*Math.sin(i*7)))]:[]))',world);
+const roadPoints=vm.runInContext('route',world);
+function verify(list,name){
+ let min=Infinity;
+ for(const [u,w,r=0] of list){
+  let sq=Infinity;
+  for(let i=0;i<roadPoints.length;i++){
+   const p=roadPoints[i],du=p[0]-u,dw=p[1]-w;
+   sq=Math.min(sq,du*du+dw*dw)
+  }
+  min=Math.min(min,Math.sqrt(sq)-r)
+ }
+ assert(list.length>1000&&min>14);
+ console.log('PASS',name,list.length,'trees, min clearance',min.toFixed(2),'m')
+}
+verify(trees.map(p=>[p[0],p[1],3.9]),'CPU');
+const gl=file('spa3d.js');
+const candidates=vm.runInContext('(()=>{const vec=(x,y,z)=>({x,y,z}),result=[];'+gl.slice(gl.indexOf('const profile='),gl.indexOf('const side='))+gl.slice(gl.indexOf('let seed='),gl.indexOf('const treeCount='))+'const treeCount=2600;'+gl.slice(gl.indexOf('let planted='),gl.indexOf(' temp.position.copy(base)'))+'result.push([base.x,base.z,crownReach]);planted++}return result})()',world);
+verify(candidates,'WebGL');

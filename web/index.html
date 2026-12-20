@@ -36,11 +36,29 @@ points.slice(1).forEach(([x,y],i)=>D.push(D[i]+Math.hypot(x-points[i][0],y-point
 // Approximate T4, T5 and T15 anchors on the MIT polyline, not surveyed timing loops.
 const anchor=i=>D[i]*L/D.at(-1),trap=anchor(22)+30,S1=anchor(33)-145,S2=anchor(107)-48;
 let splits=[],previous=[],trapSpeed=0;
-function pos(t){
+function rawPoint(t){
  let u=((t%L+L)%L)/L*D.at(-1),i=1;while(D[i]<u)i++;
  let f=(u-D[i-1])/(D[i]-D[i-1]);return points[i].map((x,j)=>x*f+points[i-1][j]*(1-f))
 }
+// Smooth the closed path at metre intervals, preserving timing distances.
+let racePath=Array.from({length:L},(_,i)=>rawPoint(i));
+for(let pass=0;pass<3;pass++){
+ racePath=racePath.map((_,i)=>{
+  let u=0,w=0;
+  for(let j=-5;j<=5;j++){const p=racePath[(i+j+L)%L];u+=p[0];w+=p[1]}
+  return [u/11,w/11]
+ })
+}
+function pos(t){
+ const m=(t%L+L)%L,i=Math.floor(m),f=m-i,p=racePath[i],q=racePath[(i+1)%L];
+ return [p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f]
+}
 function angle(t){let [x,y]=pos(t-8),[X,Y]=pos(t+8);return Math.atan2(Y-y,X-x)}
+const bends=Float32Array.from(racePath,(_,i)=>Math.sin(angle(i+8)-angle(i-8))/16);
+function curvatureAt(t){
+ const m=(t%L+L)%L,i=Math.floor(m);
+ return bends[i]+(bends[(i+1)%L]-bends[i])*(m-i)
+}
 const el=id=>document.getElementById?.(id);
 let hand=0,gyroInput=0,selectedGear=1,previousUp=false,previousDown=false;
 const wheel=el('wheel'),pointerInputs={};
@@ -162,7 +180,7 @@ function play(ok){run=ok;
  }
  m.hidden=ok;n.hidden=pause.hidden=!ok;clearKeys();if(gain){gain.gain.cancelScheduledValues(ctx.currentTime);gain.gain.value=0}}
 pause.onclick=()=>{play(false);go.textContent='ขับต่อ　→'};onblur=()=>{if(run)pause.click()};
-reset.onclick=()=>{trace=[0];brakeCue=false;selectedGear=heardGear=1;shiftPulse=0;splits=[];previous=[];trapSpeed=0;slip=v=d=x=time=turn=0;lap=1;go.textContent='เริ่มขับ　→'};
+reset.onclick=()=>{window.bodyYaw=window.camLag=0;trace=[0];brakeCue=false;selectedGear=heardGear=1;shiftPulse=0;splits=[];previous=[];trapSpeed=0;slip=v=d=x=time=turn=0;lap=1;go.textContent='เริ่มขับ　→'};
 go.onclick=()=>{
  play(true);
  showControlStatus('');
@@ -231,14 +249,16 @@ function frame(now){
  const held=(key)=>Math.max(K[key]||0,pointerInputs[key]||0);
  let gas=Math.max(held('ArrowUp'),pad?.buttons?.[7]?.value||0),brake=Math.max(held('ArrowDown'),pad?.buttons?.[6]?.value||0);
  let input=held('ArrowRight')-held('ArrowLeft')||(mode.selectedIndex===2?tilt:mode.selectedIndex===3?hand:mode.selectedIndex===4?gyroInput:gamepadSteering(pad?.axes?.[0]));
- turn+=(cl(input*(.45+s.value/100))-turn)*Math.min(1,dt*7);
- let curve=Math.sin(angle(d+9)-angle(d-9))/18;
+ const steerTarget=cl(input*(.45+s.value/100));
+ const rate=Math.abs(steerTarget)<Math.abs(turn)?10:8.5-.035*v;
+ turn+=(steerTarget-turn)*(1-Math.exp(-rate*dt));
+ let curve=curvatureAt(d);
  // Gameplay approximation: recoverable gravel/grass drag, no lateral motion at rest.
  brakeCue=false;
  const autoStop=el('autoBrake')?.checked;
  if(v>9&&(autoStop||el('coach')?.checked)){
  for(let u=8;u<230;u+=8){
-  const curvature=Math.abs(Math.sin(angle(d+u+9)-angle(d+u-9))/18);
+  const curvature=Math.abs(curvatureAt(d+u));
   if(v*v>15/Math.max(.0001,curvature)+48*(u-8)*Number(el('stopping')?.value??100)/100){
     brakeCue=true;if(autoStop)brake=Math.max(brake,.85);break
   }
@@ -250,18 +270,31 @@ function frame(now){
  gas*=1-Math.abs(turn)*Number(el('tc')?.value??0)*.005;
  if(el('manual')?.checked){if(v>=maxSpeed[gear])gas=0;else gas*=Math.max(.25,Math.min(1,v/maxSpeed[gear]+1.1/gear))}
  gyroInput*=Math.exp(-dt*.35);
- const offTrack=Math.abs(x)>6;
- const traction=offTrack?0.58:1;
- const resistance=offTrack?4+0.18*v:0;
- v=Math.max(0,Math.min(91,v+dt*(gas*16*traction-brake*37-1.3-.00175*v*v-resistance)));
- let assist=a.value/100;
- if(v<=0.001){v=0;slip=0}
- else{
-   const moving=Math.min(1,v/8);
-   let demand=curve*v*v,grip=(17+.002*v*v)*traction;
-   slip+=(cl(demand,grip)*assist+turn*grip*moving-demand-slip*2.6)*dt;
-   x=cl(x+dt*(slip*moving-x*assist*.38*moving),10);
+ // Blend kerb and grass contact across the width of the tyres.
+ const edge=Math.min(1,Math.max(0,(Math.abs(x)-5.65)/1.65));
+ const grass=edge*edge*(3-2*edge),traction=1-.42*grass;
+ const resistance=grass*(4+.18*v);
+ const assist=a.value/100;
+ const steps=Math.max(1,Math.ceil(dt*120)),h=dt/steps;
+ for(let step=0;step<steps;step++){
+   v=Math.max(0,Math.min(91,v+h*(gas*16*traction-brake*37*(1-.33*grass)-1.3-.00175*v*v-resistance)));
+   const rolling=Math.min(1,v/7),grip=(17+.002*v*v)*traction;
+   const demand=curve*v*v;
+   const steer=turn*rolling*(1-.32*v/91);
+   const lateral=cl(cl(demand,grip)*assist+steer*grip,grip);
+   // Bound sideways motion on very tight bends and cushion the outer barrier.
+   const drift=cl(lateral-demand,grip*1.25);
+   const wall=Math.max(0,Math.abs(x)-9);
+   const damping=2.75+wall*6;
+   const centering=x*assist*(1-Math.abs(turn))*.98;
+   slip+=(drift-centering-slip*damping)*h;
+   slip=cl(slip,Math.min(9,v*.32));
+   x=cl(x+slip*h*rolling,10);
    if(Math.abs(x)>=10&&Math.sign(slip)===Math.sign(x))slip=0;
+   if(v<=.001){slip=0;v=0}
+   const yaw=cl(Math.atan2(slip*rolling,Math.max(9,v)),.17);
+   window.bodyYaw=(window.bodyYaw||0)+(yaw-(window.bodyYaw||0))*(1-Math.exp(-h*10));
+   window.camLag=(window.camLag||0)+(cl(slip*.085,.48)-(window.camLag||0))*(1-Math.exp(-h*7));
  }
  const before=d;
  d+=v*dt;if(d>0||lap>1||time>0)time+=dt;
@@ -317,11 +350,10 @@ function frame(now){
  if((d+t+L)%L<3)strip('white',-6,6);
  for(let side of [-1,1]){
  strip('#bcc7c8',side*10,side*10.35);
- if(i%2===0){let q=u+side*r*(13+2*Math.sin(d+t)),height=r*(7+2*Math.cos(d+t));poly(k?'#123e32':'#1c5238',q-2*r,y,q,y-height,q+2*r,y)}
  }
  }
  if(Math.abs(x)>6){g.fillStyle='#ffca42';g.textAlign='center';g.fillText(x>0?'◀ กลับเข้าแทร็ก':'กลับเข้าแทร็ก ▶',W/2,40);g.textAlign='left'}
- g.save();g.translate(W/2,H*.83);g.scale(F/660,F/660);g.rotate(turn*.045);
+ g.save();g.translate(W/2,H*.83);g.scale(F/660,F/660);g.rotate(window.bodyYaw||0);
  for(let j of [-1,1]){
  rect('#101217',j*66-16,-87,32,51);rect('#0d1015',j*79-24,-40,48,69);
  rect('#333840',j*79-19,-36,38,5);rect('#e5b837',j*79-22,-26,44,3);
@@ -355,8 +387,8 @@ function frame(now){
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
-import('./cpu3d.js?v=28').catch(console.warn);
+import('./cpu3d.js?v=29').catch(console.warn);
 if(document.createElement('canvas').getContext('webgl2')){
- import('./spa3d.js?v=27b').catch(console.warn)
+ import('./spa3d.js?v=29').catch(console.warn)
 }
 </script></html>
