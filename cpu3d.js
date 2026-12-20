@@ -68,6 +68,10 @@ function paint(){
   g.beginPath();g.moveTo(points[0][0],points[0][1]);for(let j=1;j<points.length;j++)g.lineTo(points[j][0],points[j][1]);g.closePath();g.fillStyle=col;g.fill()
  }
  const sky=g.createLinearGradient(0,0,0,H*.55);sky.addColorStop(0,'#527fa9');sky.addColorStop(.74,'#d3e5e9');sky.addColorStop(1,'#eef1e7');rect(sky,0,0,W,H);
+ // Soft, fixed cloud banks add depth without per-pixel noise.
+ g.save();g.globalAlpha=.15;g.fillStyle='#fff';
+ for(let j=0;j<5;j++){const cx=((j*347-yaw*90)%(W+240)+W+240)%(W+240)-120,cy=H*(.09+j*.025);g.beginPath();g.ellipse(cx,cy,W*.10,H*.014,0,0,Math.PI*2);g.fill()}
+ g.restore();
  const horizon=H*.49+focal*sp/cp;
  for(let j=0;j<3;j++){
   g.beginPath();g.moveTo(0,H);
@@ -80,11 +84,14 @@ function paint(){
   const t=base+i*step,k=Math.round(t/step),a=(q,h=0)=>project(at(t,q,h)),b=(q,h=0)=>project(at(t+step,q,h));
   const mid=a(0),next=b(0);if(!next||next[2]<.4||mid&&next[2]<mid[2])continue;
   const strip=(l,r,col,y=0,z=0)=>face(col,[a(l,y),a(r,z),b(r,z),b(l,y)]);
-  strip(-26,26,k%2?'#72974b':'#71954c');strip(-8,8,'#8b9689');strip(-7,7,k%2?'#efc03b':'#cd4433');strip(-6.14,6.14,'#ecebe6');strip(-6,6,'#43484d');
+  strip(-26,26,k%2?'#72974b':'#71954c');strip(-8,8,'#8b9689');strip(-7,7,k%2?'#efc03b':'#cd4433');strip(-6.14,6.14,'#ecebe6');strip(-6,6,k%5===0?'#454b4f':'#43484d');
+  // Subtle wheel paths provide visual texture without expensive grain shaders.
+  strip(-2.25,-1.92,k%2?'#40464a':'#41474b');strip(1.92,2.25,k%2?'#40464a':'#41474b');
   if(k%3===0)strip(-.05,.05,'#64696b');
   if(t===0)face('#fff',[a(-6),a(6),project(at(.55,6)),project(at(.55,-6))]);
   for(let q of [-1,1]){
    strip(q*12,q*12,k%2?'#7e8588':'#92999d',0,.85);strip(q*12,q*12,'#dbe1de',.8,.94);
+   if(k%3===0){const p=a(q*12,.9);if(p&&p[2]>2){const r=focal/p[2];rect('#596568',p[0]-r*.055,p[1],r*.11,r*.85)}}
    if(t>-180&&t<103&&q===1){
     strip(17,17,'#424f59',0,7);strip(17,17,'#afc3ca',4,5.8);strip(17,17,'#e7e6dd',6.55,7.1);strip(17,17,'#da2634',3.55,3.9)
    }else{
