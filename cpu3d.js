@@ -63,10 +63,29 @@ function paint(){
  const yaw=Math.atan2(target[1]-eye[1],target[0]-eye[0]),sn=Math.sin(yaw),cs=Math.cos(yaw);
  const pitch=Math.atan2(target[2]-eye[2],Math.hypot(target[1]-eye[1],target[0]-eye[0])),cp=Math.cos(pitch),sp=Math.sin(pitch);
  const focal=Math.min(W*.78,H*(view===1?.82:1.06))/(1+v*.0015);
- function project([X,Y,Z]){
+ const near=.22;
+ function project([X,Y,Z],retain=false){
   const dx=X-eye[0],dy=Y-eye[1],dz=Z-eye[2],f=dx*cs+dy*sn,depth=f*cp+dz*sp;
-  if(depth<.22)return null;
+  if(depth<near)return retain?[dy*cs-dx*sn,dz*cp-f*sp,depth]:null;
   return [W/2+(dy*cs-dx*sn)*focal/depth,H*.49-(dz*cp-f*sp)*focal/depth,depth]
+ }
+ // A crossing edge needs interpolation before perspective division.
+ // Only tiles straddling the camera plane take this path.
+ function clipTile(pts){
+  const out=[];
+  let prev=pts[pts.length-1];
+  for(const p of pts){
+   const inside=p[2]>=near;
+   if(inside!==(prev[2]>=near)){
+    const a=inside?prev:p,b=inside?p:prev;
+    const f=(near-a[2])/(b[2]-a[2]);
+    const u=(b[0]-W/2)*b[2]/focal,w=(H*.49-b[1])*b[2]/focal;
+    out.push([W/2+(a[0]+(u-a[0])*f)*focal/near,H*.49-(a[1]+(w-a[1])*f)*focal/near,near])
+   }
+   if(inside)out.push(p);
+   prev=p
+  }
+  return out
  }
  function face(col,points){
   if(points.some(pt=>!pt))return;
@@ -109,9 +128,15 @@ function paint(){
  }
  for(let i=visibleEnd;i>=-3;i--){
   const t=base+i*step,k=Math.round(t/step),a=(q,h=0)=>project(at(t,q,h)),b=(q,h=0)=>project(at(t+step,q,h));
-  const mid=a(0),next=b(0);if(!next||next[2]<.4||mid&&next[2]<mid[2])continue;
+  const mid=a(0),next=b(0);if(mid&&next&&next[2]<mid[2])continue;
   const strip=(l,r,col,y=0,z=0)=>{
     const pts=[a(l,y),a(r,z),b(r,z),b(l,y)];
+    if(pts.includes(null)){
+     const clipped=clipTile([pts[0]||project(at(t,l,y),true),pts[1]||project(at(t,r,z),true),
+       pts[2]||project(at(t+step,r,z),true),pts[3]||project(at(t+step,l,y),true)]);
+     if(clipped.length>=3)face(col,clipped);
+     return
+    }
     face(col,pts);
     // Cover subpixel gaps at adjacent asphalt tiles without widening kerbs.
     if(l===-6&&r===6&&pts.every(Boolean)){
