@@ -43,11 +43,58 @@ function band(l,r,h1,h2,color,alt=color,period=3){
  }
  }
 }
+// Continuous valley floor. Seed every grid cell under the route, then limit
+// the rise between neighbours so the terrain never cuts through a lower bend.
+function valley(points){
+ const size=12,nx=261,nz=321,x0=-1320,z0=-1104;
+ const y=new Float32Array(nx*nz).fill(112);
+ for(const p of points){
+  const k=Math.floor((p.z-z0)/size)*nx+Math.floor((p.x-x0)/size);
+  for(const i of [k,k+1,k+nx,k+nx+1])y[i]=Math.min(y[i],p.y-6);
+ }
+ for(let i=0;i<y.length;i++){
+  if(i%nx)y[i]=Math.min(y[i],y[i-1]+2);
+  if(i>=nx)y[i]=Math.min(y[i],y[i-nx]+2)
+ }
+ for(let i=y.length-1;i>=0;i--){
+  if(i%nx<nx-1)y[i]=Math.min(y[i],y[i+1]+2);
+  if(i<y.length-nx)y[i]=Math.min(y[i],y[i+nx]+2)
+ }
+ function ground(X,Z){
+  const u=(X-x0)/size,w=(Z-z0)/size,i=Math.floor(u),j=Math.floor(w),k=j*nx+i;
+  const a=u-i,b=w-j;
+  return a+b<=1?y[k]*(1-a-b)+y[k+1]*a+y[k+nx]*b:
+    y[k+nx+1]*(a+b-1)+y[k+1]*(1-b)+y[k+nx]*(1-a)
+ }
+ return {nx,nz,x0,z0,size,y,ground}
+}
+const floorData=valley(road);
+{
+ const {nx,nz,x0,z0,size,y}=floorData;
+ const geo=new T.PlaneGeometry((nx-1)*size,(nz-1)*size,nx-1,nz-1);
+ geo.rotateX(-Math.PI/2);
+ geo.translate(x0+(nx-1)*size/2,0,z0+(nz-1)*size/2);
+ for(let i=0;i<y.length;i++)geo.attributes.position.setY(i,y[i]);
+ geo.computeVertexNormals();
+ scene.add(new T.Mesh(geo,new T.MeshLambertMaterial({color:0x587e40})))
+}
+// Join both verges to the floor with a sloped grassy bank.
+function bank(q){
+ const tone=new T.Color(0x628a44);
+ for(let i=0;i<N;i++){
+  const j=(i+1)%N;
+  for(const [k,outer] of [[i,0],[j,0],[i,1],[i,1],[j,0],[j,1]]){
+   const p=road[k],s=side[k],offset=q*(14+outer*14);
+   const X=p.x+s.x*offset,Z=p.z+s.z*offset;
+   xyz.push(X,outer?floorData.ground(X,Z)-2.5:p.y,Z);rgb.push(tone.r,tone.g,tone.b)
+  }
+ }
+}
 band(-6,6,0,0,0x45484b,0x484b4d,8);
 for(let q of [-1,1]){
  band(6*q,6.16*q,0,0,0xffffff);band(6.16*q,7*q,0,.065,0xe53720,0xf1ce39);
  band(7*q,9*q,.065,-.04,0x718376);band(9*q,14*q,-.04,0,0x739952,0x759b54,8);
- band(14*q,14*q,0,.88,0x99a2a3,0xaeb5b6,4);band(14*q,65*q,0,-5,0x52833f);
+ band(14*q,14*q,0,.88,0x99a2a3,0xaeb5b6,4);bank(q);
 }
 const mesh=new T.BufferGeometry();mesh.setAttribute('position',new T.Float32BufferAttribute(xyz,3));mesh.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
 const asphalt=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
@@ -96,11 +143,13 @@ while(planted<treeCount&&attempts++<treeCount*20){
  // Keep the entire crown outside the barrier, with room for the road grid spacing.
  const crownReach=Math.max(radiusX,radiusZ)+crown*.5*Math.abs(Math.sin(lean));
  if(!clearOfRoad(base,14+crownReach+step))continue;
+ const soil=floorData.ground(base.x,base.z);
+ base.y=Math.max(soil,base.y-5);
  temp.position.copy(base);temp.position.y+=trunk+crown*.5;
  temp.rotation.set(0,spin,lean);
  temp.scale.set(radiusX,crown,radiusZ);temp.updateMatrix();
  forest.setMatrixAt(planted,temp.matrix);forest.setColorAt(planted,treeColors[Math.floor(rand()*treeColors.length)]);
- temp.position.copy(base);temp.position.y+=trunk*.5-3;temp.rotation.set(0,0,0);temp.scale.set(h*.13,trunk+6,h*.13);temp.updateMatrix();
+ temp.position.copy(base);temp.position.y+=trunk*.5-(base.y-soil+1)*.5;temp.rotation.set(0,0,0);temp.scale.set(h*.13,trunk+base.y-soil+1,h*.13);temp.updateMatrix();
  trunks.setMatrixAt(planted,temp.matrix);planted++
 }
 forest.count=trunks.count=planted;scene.add(forest,trunks);

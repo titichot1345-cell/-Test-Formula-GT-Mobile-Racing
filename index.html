@@ -342,7 +342,12 @@ function frame(now){
  rect('#639344',0,h,W,H);
  let ang=angle(d),cs=Math.cos(ang),sn=Math.sin(ang);
  function project(t){let [u,w]=pos(d+t),z=(u-X)*cs+(w-Y)*sn+6,scale=F/Math.max(.1,z);return [W/2+((w-Y)*cs-(u-X)*sn-x)*scale,h+3.25*scale,scale,z]}
- for(let i=100;i>=-1;i--){
+ let far=0;
+ for(;far<100;far++){
+  const t=far*3-d%3;
+  if(project(t+3)[3]<=project(t)[3])break
+ }
+ for(let i=far-1;i>=-1;i--){
  let t=i*3-d%3,[u,y,r,z]=project(t),[U,Y2,R,Z]=project(t+3);if(z<1||Z<=z)continue;
  let k=Math.floor((d+t)/6)%2;
  function strip(col,l,b){poly(col,u+l*r,y,u+b*r,y,U+b*R,Y2,U+l*R,Y2)}
@@ -387,8 +392,8 @@ function frame(now){
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
-import('./cpu3d.js?v=29b').catch(console.warn);
+import('./cpu3d.js?v=30').catch(console.warn);
 if(document.createElement('canvas').getContext('webgl2')){
- import('./spa3d.js?v=29').catch(console.warn)
+ import('./spa3d.js?v=30').catch(console.warn)
 }
 </script></html>
