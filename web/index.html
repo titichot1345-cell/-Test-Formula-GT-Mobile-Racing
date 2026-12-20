@@ -322,8 +322,8 @@ go.onclick=()=>{
  }
  startEngineAudio();
 };
-// spa-engine.wav contains two seconds of ignition and a crossfaded straight sample.
-const enginePack=typeof fetch==='function'?fetch('./spa-engine.wav?v=1').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null):null;
+// spa-engine.wav contains ignition, two power bands, coast and low-rev textures.
+const enginePack=typeof fetch==='function'?fetch('./spa-engine.wav?v=2').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null):null;
 function buildMotor(ac,master){
  const bus=ac.createBiquadFilter();
  bus.type='lowpass';bus.Q.value=.6;bus.connect(master);
@@ -343,28 +343,44 @@ function buildMotor(ac,master){
  for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
  const air=ac.createBiquadFilter();air.type='bandpass';air.Q.value=.75;air.connect(master);
  const rush=layer(ac.createBufferSource(),air);rush.source.buffer=noise;rush.source.loop=true;rush.source.start();
- let recording,starter,lastGas=0,vent=0,previous=1,blip=0,cut=0,first=true;
+ // Transmission whine follows road speed, independent of engine pitch.
+ const box=layer(ac.createOscillator(),master);
+ box.source.start();
+ const surface=ac.createBiquadFilter();surface.type='lowpass';surface.frequency.value=420;surface.connect(master);
+ const tyres=layer(ac.createBufferSource(),surface);
+ tyres.source.buffer=noise;tyres.source.loop=true;tyres.source.start();
+ const rumble=layer(ac.createOscillator(),surface);
+ rumble.source.type='triangle';rumble.source.start();
+ let bands=[],recording,starter,lastGas=0,vent=0,previous=1,blip=0,cut=0,first=true;
  function ignite(){
   if(!recording||!first||!run)return;
   first=false;
   if(v>4||d>2||!Number(vol.value))return;
   starter=layer(ac.createBufferSource(),master);
-  starter.source.buffer=recording.source.buffer;
+  starter.source.buffer=recording;
   starter.level.value=.44;
   starter.source.start(0,0,2)
  }
  enginePack?.then(bytes=>bytes&&ac.decodeAudioData(bytes.slice(0))).then(buffer=>{
-  if(!buffer||buffer.duration<2.17)return;
-  recording=layer(ac.createBufferSource());
-  const s=recording.source;s.buffer=buffer;s.loop=true;s.loopStart=2;s.loopEnd=buffer.duration;
-  s.start(0,2);ignite()
+  if(!buffer||Math.abs(buffer.duration-3.9)>.002)return;
+  // Isolate each loop to keep the ignition transient out of the resampler.
+  const marks=[2,2.64,2.88,3.64,3.9];
+  bands=marks.slice(1).map((end,i)=>{
+   const start=Math.round(marks[i]*buffer.sampleRate),stop=Math.round(end*buffer.sampleRate);
+   const clip=ac.createBuffer(1,stop-start,buffer.sampleRate);
+   clip.copyToChannel(buffer.getChannelData(0).subarray(start,stop),0);
+   const voice=layer(ac.createBufferSource());
+   voice.source.buffer=clip;voice.source.loop=true;voice.source.start();
+   return voice
+  });
+  recording=buffer;ignite()
  }).catch(()=>{recording=null});
  function quiet(){
   if(starter){starter.source.stop();starter=null}
   master.gain.cancelScheduledValues(ac.currentTime);
   master.gain.setTargetAtTime(0,ac.currentTime,.008)
  }
- function update(dt,gear,gas,brake){
+ function update(dt,gear,gas,brake,offset=0,slide=0,view=0){
   const now=ac.currentTime;
   const set=(p,value,t=.035)=>p.setTargetAtTime(value,now,t);
   if(gear>previous)cut=.095;
@@ -374,15 +390,34 @@ function buildMotor(ac,master){
   lastGas=gas;
   const speed=v/91,load=Math.max(gas,blip/.135*.85);
   const rpm=Math.min(12400,Math.max(2600+load*3100,12300*v/maxSpeed[gear])+blip*6700);
-  const fire=rpm/20,torque=(1-.79*cut/.095)*(.22+.78*load);
+  const fire=rpm/20,shift=1-.82*cut/.095,torque=shift*(.22+.78*load);
+  const cockpit=view===1;
+  const smooth=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)};
+  const high=smooth((rpm-7600)/3800),drive=smooth((rpm-3000)/3400);
+  const rev=rpm/12400;
   set(master.gain,Number(vol.value)/100,.014);
-  set(bus.frequency,850+fire*3+load*2700);
+  set(bus.frequency,(cockpit ? .71 : 1)*(900+fire*3+load*3100),.055);
   set(pulse.source.frequency,fire/3+Math.sin(now*32)*.36,.024);
-  set(pulse.level,(recording ? .22 : .34)*torque,.012);
+  set(pulse.level,(recording ? .15 : .34)*torque,.012);
   if(recording){
-   set(recording.source.playbackRate,Math.max(.35,fire/770),.026);
-   set(recording.level,torque*(.12+.53*rpm/12400),.014)
+   const power=shift*load*(.6+.36*rev)*drive;
+   const mix=(i,rate,level)=>{
+    set(bands[i].source.playbackRate,rate,.026);
+    set(bands[i].level,level,.018)
+   };
+   mix(0,Math.max(.4,fire/520),power*Math.sqrt(1-high));
+   mix(1,Math.max(.48,fire/770),power*Math.sqrt(high));
+   mix(2,Math.max(.38,fire/510),shift*drive*(1-load)*(.34+.24*rev));
+   mix(3,Math.max(.55,fire/215),shift*(1-drive)*(.27+.36*load))
   }
+  set(box.source.frequency,120+speed*1720,.025);
+  set(box.level,speed*(cockpit ? .033 : .012)*(.6+.4*load));
+  const shoulder=Math.abs(offset),kerb=smooth((shoulder-5.15)/.75)*(1-smooth((shoulder-7.15)/.8));
+  const dirt=smooth((shoulder-6.6)/1.4);
+  set(surface.frequency,370+650*dirt+Math.min(1,Math.abs(slide)/6)*800);
+  set(tyres.level,speed*(.02+.38*dirt+.16*kerb+.025*Math.abs(slide)),.025);
+  set(rumble.source.frequency,Math.max(22,v/.65),.012);
+  set(rumble.level,Math.min(1,v/24)*kerb*.13,.012);
   set(turbo.source.frequency,820+rpm*.15+load*490,.12);
   set(turbo.level,.016*load*rpm/12400,.065);
   set(air.frequency,580+speed*830+vent*2250);
@@ -512,7 +547,7 @@ function frame(now){
  trace=[0];
  previous=[...splits,finish-splits[0]-splits[1]];splits=[];
  d-=L;best=best?Math.min(best,finish):finish;time-=finish;lap++}
- motor?.update(dt,gear,gas,brake);
+ motor?.update(dt,gear,gas,brake,x,slip,window.viewMode||0);
  }
  const [X,Y]=pos(d);
  const graphics=el('graphics')?.value||'auto';
