@@ -231,7 +231,7 @@ body.testing nav button{height:clamp(62px,21vh,120px);pointer-events:auto;font-s
 </div>
 <dialog id=setup aria-labelledby="setupTitle">
 <header><span id=setupTitle>ตั้งค่าเกม</span><button id=done>เสร็จสิ้น</button></header>
-<h3>การควบคุม</h3><select id=mode aria-label="การควบคุม"><option>ปุ่ม / ลูกศร</option><option>จอยเกม</option><option>เอียงมือถือ</option><option>พวงมาลัยสัมผัส</option><option>ไจโร</option></select><label>ความไว <input id=s type=range value=55></label><label>ช่วยเลี้ยว <input id=a type=range value=65></label><label>เสียง <input id=vol type=range value=35></label><details><summary>ระบบช่วยขับและเกียร์</summary><label><input id=coach type=checkbox checked>เตือนจุดเบรก</label><label>คันเร่ง<input type=range id=power min=35 value=100></label><label>แรงเบรก<input type=range id=stopping min=35 value=100></label><label>กันล้อฟรี<input id=tc type=range value=40></label><label><input id=manual type=checkbox>เกียร์มือ Q/E</label><label><input id=autoGas type=checkbox>เร่งอัตโนมัติ</label><label><input id=autoBrake type=checkbox>ช่วยเบรกก่อนโค้ง</label><label><input id=slide type=checkbox>ไล่น้ำหนักแป้นด้วยการลากขึ้น</label></details><h3>กราฟิก</h3><button hidden id="hd">โหลดรถ HD · 26 MB</button><select id="graphics" aria-label="กราฟิก"><option value="auto">3D อัตโนมัติ</option><option value="cpu">3D แบบ CPU</option><option value="lite">2D ประหยัดพลังงาน</option></select><details><summary>เครดิตเสียงและข้อมูลสนาม</summary><small>เสียงจำลองทั้ง 8 เกียร์อิง <a href="https://github.com/TracingInsights-Archive/2025/blob/main/Belgian%20Grand%20Prix/Qualifying/ALB/19_tel.json" target="_blank" rel="noopener">Spa 2025 · ALB Q รอบ 19 · TracingInsights</a> และ <a href="https://github.com/TracingInsights-Archive/2025/blob/main/Belgian%20Grand%20Prix/Qualifying/ALB/1_tel.json" target="_blank" rel="noopener">รอบ 1</a> · V6 สังเคราะห์ผสมเสียงจาก Freesound โดย rfhache · <a href="https://freesound.org/people/rfhache/sounds/44770/" target="_blank" rel="noopener">F1 BR 06 Engine Starts 9.wav</a> และ <a href="https://freesound.org/people/rfhache/sounds/44224/" target="_blank" rel="noopener">F1 BR 07 Passing MainStraight.wav</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://freesound.org/people/WebbFilmsUK/sounds/200810/" target="_blank" rel="noopener">F1 Single Car Pass.wav · WebbFilmsUK · Silverstone 2012</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · ตัดต่อ ปรับความถี่ กรองเสียง วนซ้ำ และปรับระดับเสียงตามรอบเครื่อง</small><small>ระดับความสูงจำลอง · จุดจับเวลาอิงปี 2025 โดยประมาณ</small><small><a href="https://sketchfab.com/3d-models/f1-2026-concept-polygon-model-ea3bde709b1e4dc9b0ec8557d106ed42" target="_blank" rel="noopener">F1 2026 concept · Qvist_designs</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://github.com/filan214/F1---2026-Car-Details/blob/71fafa72b34bfbed07a01d8bc93b969246e7b4e2/dist/models/ATTRIBUTION.md" target="_blank" rel="noopener">APEX adaptation</a> · regrouped, recolored, scaled &amp; rotated</small></details></dialog></main>
+<h3>การควบคุม</h3><select id=mode aria-label="การควบคุม"><option>ปุ่ม / ลูกศร</option><option>จอยเกม</option><option>เอียงมือถือ</option><option>พวงมาลัยสัมผัส</option><option>ไจโร (หมุนมือถือ)</option></select><label>ความไว <input id=s type=range value=55></label><label>ช่วยเลี้ยว <input id=a type=range value=65></label><label>เสียง <input id=vol type=range value=35></label><details><summary>ระบบช่วยขับและเกียร์</summary><label><input id=coach type=checkbox checked>เตือนจุดเบรก</label><label>คันเร่ง<input type=range id=power min=35 value=100></label><label>แรงเบรก<input type=range id=stopping min=35 value=100></label><label>กันล้อฟรี<input id=tc type=range value=40></label><label><input id=manual type=checkbox>เกียร์มือ Q/E</label><label><input id=autoGas type=checkbox>เร่งอัตโนมัติ</label><label><input id=autoBrake type=checkbox>ช่วยเบรกก่อนโค้ง</label><label><input id=slide type=checkbox>ไล่น้ำหนักแป้นด้วยการลากขึ้น</label></details><h3>กราฟิก</h3><button hidden id="hd">โหลดรถ HD · 26 MB</button><select id="graphics" aria-label="กราฟิก"><option value="auto">3D อัตโนมัติ</option><option value="cpu">3D แบบ CPU</option><option value="lite">2D ประหยัดพลังงาน</option></select><details><summary>เครดิตเสียงและข้อมูลสนาม</summary><small>เสียงจำลองทั้ง 8 เกียร์อิง <a href="https://github.com/TracingInsights-Archive/2025/blob/main/Belgian%20Grand%20Prix/Qualifying/ALB/19_tel.json" target="_blank" rel="noopener">Spa 2025 · ALB Q รอบ 19 · TracingInsights</a> และ <a href="https://github.com/TracingInsights-Archive/2025/blob/main/Belgian%20Grand%20Prix/Qualifying/ALB/1_tel.json" target="_blank" rel="noopener">รอบ 1</a> · V6 สังเคราะห์ผสมเสียงจาก Freesound โดย rfhache · <a href="https://freesound.org/people/rfhache/sounds/44770/" target="_blank" rel="noopener">F1 BR 06 Engine Starts 9.wav</a> และ <a href="https://freesound.org/people/rfhache/sounds/44224/" target="_blank" rel="noopener">F1 BR 07 Passing MainStraight.wav</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://freesound.org/people/WebbFilmsUK/sounds/200810/" target="_blank" rel="noopener">F1 Single Car Pass.wav · WebbFilmsUK · Silverstone 2012</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · ตัดต่อ ปรับความถี่ กรองเสียง วนซ้ำ และปรับระดับเสียงตามรอบเครื่อง</small><small>ระดับความสูงจำลอง · จุดจับเวลาอิงปี 2025 โดยประมาณ</small><small><a href="https://sketchfab.com/3d-models/f1-2026-concept-polygon-model-ea3bde709b1e4dc9b0ec8557d106ed42" target="_blank" rel="noopener">F1 2026 concept · Qvist_designs</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://github.com/filan214/F1---2026-Car-Details/blob/71fafa72b34bfbed07a01d8bc93b969246e7b4e2/dist/models/ATTRIBUTION.md" target="_blank" rel="noopener">APEX adaptation</a> · regrouped, recolored, scaled &amp; rotated</small></details></dialog></main>
 <script>
 const points=[[0,0],[-114,-198],[-115,-207],[-110,-215],[-99,-219],[-87,-215],[-50,-197],[41,-153],[84,-126],[130,-93],[170,-59],[202,-24],[376,183],[388,194],[409,207],[446,232],[463,248],[477,270],[485,290],[491,312],[496,354],[499,369],[504,382],[514,400],[600,537],[654,624],[669,656],[679,680],[690,719],[759,958],[863,1320],[888,1407],[889,1421],[887,1437],[878,1449],[866,1460],[850,1468],[841,1477],[835,1488],[830,1503],[831,1519],[852,1613],[851,1629],[848,1644],[837,1660],[823,1671],[584,1836],[569,1842],[554,1843],[538,1838],[525,1829],[516,1815],[512,1802],[511,1787],[516,1773],[524,1759],[536,1749],[641,1685],[652,1673],[658,1662],[661,1648],[660,1631],[616,1504],[603,1452],[572,1293],[557,1201],[554,1185],[546,1168],[536,1155],[521,1140],[504,1129],[486,1122],[466,1119],[404,1114],[380,1117],[358,1123],[336,1133],[318,1145],[297,1164],[284,1184],[269,1211],[210,1359],[157,1491],[145,1511],[132,1525],[114,1536],[95,1541],[78,1542],[61,1538],[46,1531],[22,1515],[6,1509],[-14,1505],[-33,1508],[-51,1513],[-66,1524],[-75,1536],[-87,1552],[-184,1704],[-194,1713],[-205,1719],[-220,1722],[-236,1721],[-249,1715],[-315,1667],[-354,1639],[-363,1627],[-373,1611],[-379,1597],[-383,1579],[-384,1561],[-381,1540],[-374,1522],[-366,1498],[-353,1462],[-330,1422],[-305,1387],[-268,1345],[-205,1283],[-168,1254],[-136,1236],[26,1152],[49,1137],[72,1120],[92,1100],[110,1079],[126,1057],[148,1017],[166,978],[206,888],[213,869],[217,848],[218,822],[214,798],[190,737],[164,669],[132,585],[124,554],[117,516],[112,482],[109,452],[100,317],[102,308],[107,301],[116,299],[130,301],[145,301],[155,299],[161,292],[163,284],[159,273],[107,188],[0,0]];
 const g=c.getContext('2d'),L=7004,D=[0],K={},cl=(x,b=1)=>Math.max(-b,Math.min(b,x));
@@ -331,7 +331,7 @@ const el=id=>document.getElementById?.(id);
 let hand=0,gyroInput=0,selectedGear=1,previousUp=false,previousDown=false;
 const wheel=el('wheel'),pointerInputs={};
 let wheelPointer=null,wheelBounds;
-let sensorAttempt=0,sensorDeadline=0,tiltCenter=null,gyroTime=null,sensorAngle=null;
+let sensorAttempt=0,sensorDeadline=0,tiltCenter=null,sensorAngle=null;
 function showControlStatus(message){
  const status=el('controlStatus');
  if(status){status.textContent=message;status.hidden=!message}
@@ -349,7 +349,7 @@ function acceptSensorSample(){
  sensorDeadline=Date.now()+2000;
  const angle=screenAngle();
  if(sensorAngle!==angle){
-  sensorAngle=angle;tiltCenter=null;gyroTime=null;tilt=gyroInput=0;
+  sensorAngle=angle;tiltCenter=null;tilt=gyroInput=0;
   showControlStatus('');
  }
  return angle;
@@ -444,7 +444,7 @@ function paceDelta(m,t){
 }
 function resize(){W=c.width=innerWidth;H=c.height=innerHeight}resize();onresize=resize;
 function clearKeys(){
- resetWheel();tilt=gyroInput=0;tiltCenter=gyroTime=sensorAngle=null;
+ resetWheel();tilt=gyroInput=0;tiltCenter=sensorAngle=null;
  sensorAttempt++;sensorDeadline=0;
  for(const k in K)K[k]=0;
  for(const button of n.children)button.clearHold();
@@ -471,21 +471,15 @@ for(let b of n.children){
  b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{if(e.pointerId===activePointer)b.clearHold()};
 }
 ondeviceorientation=e=>{
- if(!run||mode.selectedIndex!==2||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
+ const sensorMode=mode.selectedIndex;
+ if(!run||![2,4].includes(sensorMode)||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
  const angle=acceptSensorSample()*Math.PI/180;
  const pitch=e.beta*Math.PI/180,roll=e.gamma*Math.PI/180;
  const lateral=Math.sin(roll)*Math.cos(pitch)*Math.cos(angle)+Math.sin(pitch)*Math.sin(angle);
  tiltCenter??=lateral;
- tilt=cl((lateral-tiltCenter)/.45);
+ const steering=cl((lateral-tiltCenter)/(sensorMode===4?.32:.45));
+ if(sensorMode===4)gyroInput=steering;else tilt=steering;
 };
-window.addEventListener?.('devicemotion',e=>{
- const rate=e.rotationRate?.alpha;
- if(!run||mode.selectedIndex!==4||!Number.isFinite(rate))return;
- acceptSensorSample();
- const elapsed=gyroTime===null?0:Math.min(.05,Math.max(0,(e.timeStamp-gyroTime)/1000));
- gyroTime=e.timeStamp;
- if(Math.abs(rate)>1.5)gyroInput=cl(gyroInput-rate*elapsed/39);
-});
 function play(ok){run=ok;
  if(el('wheel')){
  const useWheel=mode.selectedIndex===3;el('wheel').hidden=!ok||!useWheel;
@@ -521,7 +515,7 @@ go.onclick=()=>{
  showControlStatus('');
  if([2,4].includes(mode.selectedIndex)){
   const requestedMode=mode.selectedIndex,attempt=sensorAttempt;
-  const provider=requestedMode===2?window.DeviceOrientationEvent:window.DeviceMotionEvent;
+  const provider=window.DeviceOrientationEvent;
   const ready=result=>{
    if(attempt!==sensorAttempt||mode.selectedIndex!==requestedMode)return;
    if(result==='granted')sensorDeadline=Date.now()+2000;
@@ -826,7 +820,6 @@ function frame(now){
  if(brake>.04)gas=0;
  gas*=1-Math.abs(turn)*Number(el('tc')?.value??0)*.005;
  if(el('manual')?.checked&&testDrive!=='hold'){const revs=engineRPM(gear,v);if(revs>=revLimit)gas=0;else gas*=Math.max(.25,Math.min(1,revs/revLimit+1.1/gear))}
- gyroInput*=Math.exp(-dt*.35);
  // Blend kerb and grass contact across the width of the tyres.
  const edge=Math.min(1,Math.max(0,(Math.abs(x)-5.65)/1.65));
  const grass=edge*edge*(3-2*edge),traction=1-.42*grass;

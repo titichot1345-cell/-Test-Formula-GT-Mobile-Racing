@@ -70,7 +70,9 @@ function createGame(gamepads = [], storage = new Map(), storageBlocked = false) 
     key(name, down) { K[name] = down ? 1 : 0; },
     keyEvent(name, down, repeat = false) { (down ? onkeydown : onkeyup)({ key: name, repeat }); },
     step(now) { frame(now); },
-    state() { return { impact, v, d, x, time, lap, turn, hand, selectedGear, rpm:engine.rpm, splits: [...splits], previous: [...previous], best, S1, S2, L, trap, trapSpeed, slip, keys: { ...K }, pointer: typeof pointerInputs === 'undefined' ? {} : { ...pointerInputs } }; },
+    state() { return { impact, v, d, x, time, lap, turn, hand, tilt, gyroInput, selectedGear, rpm:engine.rpm, splits: [...splits], previous: [...previous], best, S1, S2, L, trap, trapSpeed, slip, keys: { ...K }, pointer: typeof pointerInputs === 'undefined' ? {} : { ...pointerInputs } }; },
+    orientation(beta, gamma) { ondeviceorientation({ beta, gamma }); },
+    screenAngle(value) { screen.orientation.angle = value; },
     set(values) { if ('slip' in values) slip=values.slip; if ('v' in values) v = values.v; if ('d' in values) d = values.d; if ('x' in values) x = values.x; if ('time' in values) time = values.time; if ('splits' in values) splits = [...values.splits]; if ('previous' in values) previous = [...values.previous]; },
   };`, context, { filename: 'web/index.html' });
   return context.__test;
@@ -221,6 +223,18 @@ test('gamepad steering deadzone suppresses small stick drift', () => {
   const game = createGame([pad]);
   game.start(); game.elements.mode.selectedIndex = 1; game.step(50);
   assert.ok(Math.abs(game.state().turn) < 0.0001, `small stick drift escaped the deadzone: ${game.state().turn}`);
+});
+
+test('gyro steering uses absolute orientation in portrait and landscape', () => {
+  const game = createGame();game.start();game.elements.mode.selectedIndex = 4;
+  game.orientation(0, 0);game.orientation(0, 20);game.step(50);
+  let state=game.state();
+  assert.ok(state.gyroInput > .9, `portrait gyro input was not captured: ${state.gyroInput}`);
+  assert.ok(state.turn > 0, `portrait gyro did not steer: ${state.turn}`);
+  game.screenAngle(90);game.orientation(0, 0);game.orientation(20, 0);game.step(100);
+  state=game.state();
+  assert.ok(state.gyroInput > .9, `landscape gyro input was not captured: ${state.gyroInput}`);
+  assert.ok(state.turn > 0, `landscape gyro did not steer: ${state.turn}`);
 });
 
 test('full lap saves and reloads a 10 m best-lap reference', () => {
