@@ -98,7 +98,16 @@ function paint(){
     for(let j=0;j<3;j++){let w=h*(.26-.05*j),f=y-h*(.09+.19*j);poly(['#143c2c','#1c4935','#28563a'][j],u-w,f,u,f-h*.54,u+w,f)}
   }
  }
- for(let i=76;i>=-3;i--){
+ // Stop at the first reversal in depth or a crest hiding the next section.
+ // This keeps the rendered road connected through tight bends and hills.
+ let visibleEnd=76,previous=null,crest=Infinity;
+ for(let i=0;i<=76;i++){
+  const p=project(at(base+i*step));
+  if(!p||p[2]<1)continue;
+  if(previous&&(p[2]<=previous[2]||p[1]>crest+Math.max(2,H*.004))){visibleEnd=i-2;break}
+  crest=Math.min(crest,p[1]);previous=p
+ }
+ for(let i=visibleEnd;i>=-3;i--){
   const t=base+i*step,k=Math.round(t/step),a=(q,h=0)=>project(at(t,q,h)),b=(q,h=0)=>project(at(t+step,q,h));
   const mid=a(0),next=b(0);if(!next||next[2]<.4||mid&&next[2]<mid[2])continue;
   const strip=(l,r,col,y=0,z=0)=>{
@@ -110,6 +119,12 @@ function paint(){
      g.moveTo(pts[2][0],pts[2][1]);g.lineTo(pts[3][0],pts[3][1]);g.stroke()
     }
   };
+  // Extend the outside terrain downwards at the far visible edge.
+  if(i===visibleEnd){const l=a(-12),r=a(12);if(l&&r)face('#638346',[l,r,[r[0],H],[l[0],H]])}
+  for(const q of [-12,12]){
+   const p=a(q),r=b(q);
+   if(p&&r)face('#638346',[p,r,[r[0],H],[p[0],H]])
+  }
   strip(-12,12,k%2?'#72974b':'#71954c');strip(-8,8,'#8b9689');strip(-7,7,k%2?'#efc03b':'#cd4433');strip(-6.14,6.14,'#ecebe6');strip(-6,6,k%5===0?'#454b4f':'#43484d');
   // Subtle wheel paths provide visual texture without expensive grain shaders.
   strip(-2.25,-1.92,k%2?'#40464a':'#41474b');strip(1.92,2.25,k%2?'#40464a':'#41474b');

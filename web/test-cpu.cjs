@@ -31,5 +31,16 @@ function verify(list,name){
 }
 verify(trees.map(p=>[p[0],p[1],3.9]),'CPU');
 const gl=file('spa3d.js');
-const candidates=vm.runInContext('(()=>{const vec=(x,y,z)=>({x,y,z}),result=[];'+gl.slice(gl.indexOf('const profile='),gl.indexOf('const side='))+gl.slice(gl.indexOf('let seed='),gl.indexOf('const treeCount='))+'const treeCount=2600;'+gl.slice(gl.indexOf('let planted='),gl.indexOf(' temp.position.copy(base)'))+'result.push([base.x,base.z,crownReach]);planted++}return result})()',world);
+const candidates=vm.runInContext('(()=>{const vec=(x,y,z)=>({x,y,z}),result=[];'+gl.slice(gl.indexOf('const profile='),gl.indexOf('const side='))+gl.slice(gl.indexOf('let seed='),gl.indexOf('const treeCount='))+'const treeCount=2600;'+gl.slice(gl.indexOf('let planted='),gl.indexOf(' const soil='))+'result.push([base.x,base.z,crownReach]);planted++}return result})()',world);
 verify(candidates,'WebGL');
+const terrain=vm.runInContext('('+gl.slice(gl.indexOf('function valley('),gl.indexOf('const floorData='))+')',world);
+const valleyFloor=terrain(roadPoints.filter((_,i)=>i%2===0).map(([x,z,y])=>({x,y,z})));
+assert(valleyFloor.y.every(Number.isFinite));
+let gap=Infinity;
+for(const [u,w,h,s,t] of roadPoints){
+ for(const q of [-14,-6,0,6,14]){
+  gap=Math.min(gap,h-valleyFloor.ground(u+s*q,w+t*q))
+ }
+}
+assert(gap>0,'terrain crosses track');
+console.log('PASS valley under every metre of track, min vertical gap',gap.toFixed(2));
