@@ -174,7 +174,7 @@ const chunks=vm.runInContext(`(()=>{
  ${gl.slice(gl.indexOf('const profile='),gl.indexOf('const colors='))}
  ${gl.slice(gl.indexOf('const sectionLength='),gl.indexOf('function valley('))}
  ${gl.slice(gl.indexOf('function valley('),gl.indexOf('function* terrainTiles('))}
- ${gl.slice(gl.indexOf('function bank('),gl.indexOf('const asphalt='))}
+ ${gl.slice(gl.indexOf('function makeBankSurface('),gl.indexOf('const asphalt='))}
  return {N,details:[...trackDetails.values()].reduce((n,a)=>n+a.length,0),
    chunks:[...trackChunks].map(([i,c])=>({i,n:c.xyz.length/9,valid:c.xyz.length===c.rgb.length&&c.xyz.every(Number.isFinite)&&c.rgb.every(Number.isFinite)}))}
 })()`,world);
@@ -182,6 +182,20 @@ assert(chunks.chunks.every(c=>c.valid&&c.n>0&&Number.isInteger(c.n)));
 assert.equal(chunks.chunks.length,Math.ceil(7004/160));
 assert.equal(chunks.chunks.reduce((sum,c)=>sum+c.n,0),38*chunks.N+2*chunks.details);
 console.log('PASS track sections retain all original geometry');
+
+// The probe must select the top of overlapping bank/floor triangles and
+// include their shared edges, including negative coordinates and tile seams.
+const makeBankSurface=vm.runInContext('('+gl.slice(gl.indexOf('function makeBankSurface('),gl.indexOf('const bankSurface='))+')',world);
+{
+ const s=makeBankSurface(()=>2);
+ s.add([-32,5,0],[32,9,0],[-32,5,32]);
+ s.add([32,9,0],[32,9,32],[-32,5,32]);
+ s.add([-16,11,0],[16,11,0],[0,11,32]);
+ assert.equal(s.height(-32,8),5);assert.equal(s.height(32,32),9);
+ assert.equal(s.height(0,16),11);assert.equal(s.height(24,16),8.5);
+ assert.equal(s.height(34,16),2);s.clear();assert.equal(s.height(0,16),2)
+}
+console.log('PASS uppermost bank height across triangle seams and overlaps');
 
 // Execute the real planting and batching code with lightweight mesh stubs.
 // This checks that every deterministic tree has exactly one crown/trunk,
@@ -192,18 +206,23 @@ const forestBatches=vm.runInContext(`(()=>{
  class Mesh {constructor(geo,mat,count){this.count=count;this.matrices=[];this.colors=[];this.instanceMatrix={};this.instanceColor={}}setMatrixAt(i,m){this.matrices[i]=m}setColorAt(i,c){this.colors[i]=c}computeBoundingSphere(){this.bounded=true}}
  const T={Color:class{constructor(value){this.value=value}},Object3D:Transform,InstancedMesh:Mesh,ConeGeometry:class{},CylinderGeometry:class{}};
  const vec=(x,y,z)=>new V(x,y,z),mat=x=>x,batches=[],scene={add(...meshes){batches.push(meshes)}};
- ${gl.slice(gl.indexOf('const profile='),gl.indexOf('const side='))}
+ ${gl.slice(gl.indexOf('const profile='),gl.indexOf('const colors='))}
+ ${gl.slice(gl.indexOf('const sectionLength='),gl.indexOf('function valley('))}
  ${gl.slice(gl.indexOf('function valley('),gl.indexOf('function* terrainTiles('))}
- ${gl.slice(gl.indexOf('let seed='),gl.indexOf('function aligned('))}
+ ${gl.slice(gl.indexOf('function makeBankSurface('),gl.indexOf('const asphalt='))}
+ ${gl.slice(gl.indexOf('let seed='),gl.indexOf('bankSurface.clear();'))}
  return batches.map(([c,t])=>({key:c.name.split(' ')[1],cc:c.count,tc:t.count,bounded:c.bounded&&t.bounded,
-  trees:c.matrices.map((m,i)=>({c:m.pos,t:t.matrices[i].pos,scale:t.matrices[i].scale,color:c.colors[i].value,soil:floorData.ground(m.pos.x,m.pos.z),key:forestTileKey(m.pos.x,m.pos.z)}))}))
+  trees:c.matrices.map((m,i)=>({c:m.pos,crown:m.scale,t:t.matrices[i].pos,scale:t.matrices[i].scale,color:c.colors[i].value,soil:bankSurface.height(m.pos.x,m.pos.z),floor:floorData.ground(m.pos.x,m.pos.z),key:forestTileKey(m.pos.x,m.pos.z)}))}))
 })()`,world);
 assert(forestBatches.length>=10 && forestBatches.length<100);
 assert.equal(new Set(forestBatches.map(b=>b.key)).size,forestBatches.length);
 assert(forestBatches.every(b=>b.bounded&&b.cc===b.tc&&b.cc===b.trees.length&&b.cc<400));
 const batchedTrees=forestBatches.flatMap(b=>{
- assert(b.trees.every(t=>t.key===b.key&&t.c.x===t.t.x&&t.c.z===t.t.z&&Math.abs(t.t.y-t.scale.y*.5-t.soil+1)<1e-6&&Number.isFinite(t.color)));
+ assert(b.trees.every(t=>t.key===b.key&&t.c.x===t.t.x&&t.c.z===t.t.z&&Math.abs(t.t.y-t.scale.y*.5-t.soil+1)<1e-6&&Math.abs(t.t.y+t.scale.y*.5-t.c.y+t.crown.y*.5)<1e-6&&Math.abs(t.scale.y-(t.scale.x/.13-t.crown.y+1))<1e-6&&Number.isFinite(t.color)));
  return b.trees.map(t=>[t.c.x,t.c.z].join(','))
 });
 assert.deepEqual(Array.from(batchedTrees).sort(),Array.from(candidates,t=>[t[0],t[1]].join(',')).sort());
+const raised=forestBatches.flatMap(b=>b.trees).filter(t=>t.soil>t.floor+.01);
+assert(raised.length>0,'no trees on bank surface exercised');
 console.log('PASS all '+batchedTrees.length+' trees retain positions and ground contact in '+forestBatches.length+' bounded tiles');
+console.log('PASS',raised.length,'trees grounded on raised banks with unstretched trunks');

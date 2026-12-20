@@ -115,17 +115,44 @@ function* terrainTiles(nx,nz,points,normals,size){
  }
  geo.dispose()
 }
+// Index the same triangles used by the grass banks. A vertical probe returns
+// the uppermost ground surface even where a bank overlaps the valley floor.
+function makeBankSurface(ground){
+ const size=32,cells=new Map(),key=(x,z)=>`${x},${z}`;
+ function add(a,b,c){
+  const left=Math.floor(Math.min(a[0],b[0],c[0])/size),right=Math.floor(Math.max(a[0],b[0],c[0])/size);
+  const near=Math.floor(Math.min(a[2],b[2],c[2])/size),far=Math.floor(Math.max(a[2],b[2],c[2])/size);
+  const triangle=[a,b,c];
+  for(let x=left;x<=right;x++)for(let z=near;z<=far;z++){
+   const k=key(x,z);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(triangle)
+  }
+ }
+ function height(X,Z){
+  let y=ground(X,Z);
+  for(const [a,b,c] of cells.get(key(Math.floor(X/size),Math.floor(Z/size)))||[]){
+   const bx=b[0]-a[0],bz=b[2]-a[2],cx=c[0]-a[0],cz=c[2]-a[2],det=bx*cz-bz*cx;
+   if(Math.abs(det)<1e-8)continue;
+   const dx=X-a[0],dz=Z-a[2],u=(dx*cz-dz*cx)/det,v=(bx*dz-bz*dx)/det;
+   if(u>=-1e-6&&v>=-1e-6&&u+v<=1+1e-6)y=Math.max(y,a[1]+u*(b[1]-a[1])+v*(c[1]-a[1]))
+  }
+  return y
+ }
+ return {add,height,clear:()=>cells.clear()}
+}
+const bankSurface=makeBankSurface(floorData.ground);
 // Join both verges to the floor with a sloped grassy bank.
 function bank(q){
  const tone=new T.Color(0x628a44);
  for(let i=0;i<N;i++){
   const {xyz,rgb}=trackChunk(i*step);
   const j=(i+1)%N;
-  for(const [k,outer] of [[i,0],[j,0],[i,1],[i,1],[j,0],[j,1]]){
+  const corners=[[i,0],[j,0],[i,1],[i,1],[j,0],[j,1]].map(([k,outer])=>{
    const p=road[k],s=side[k],offset=q*(barrier+outer*(28-barrier));
    const X=p.x+s.x*offset,Z=p.z+s.z*offset;
-   xyz.push(X,outer?floorData.ground(X,Z)-2.5:p.y,Z);rgb.push(tone.r,tone.g,tone.b)
-  }
+   return [X,outer?floorData.ground(X,Z)-2.5:p.y,Z]
+  });
+  bankSurface.add(corners[0],corners[1],corners[2]);bankSurface.add(corners[3],corners[4],corners[5]);
+  for(const point of corners){xyz.push(...point);rgb.push(tone.r,tone.g,tone.b)}
  }
 }
 band(-6,6,0,0,0x45484b,0x484b4d,8);
@@ -205,13 +232,15 @@ while(planted<treeCount&&attempts++<treeCount*20){
  // Keep the entire crown outside the barrier, with room for the road grid spacing.
  const crownReach=Math.max(radiusX,radiusZ)+crown*.5*Math.abs(Math.sin(lean));
  if(!clearOfRoad(base,14+crownReach+step))continue;
- const soil=floorData.ground(base.x,base.z);
- base.y=Math.max(soil,base.y-5);
+ const soil=bankSurface.height(base.x,base.z);
+ // Anchor to the visible terrain instead of extending trunks all the way
+ // up to the adjacent road. Embed the root by one metre to cover slopes.
+ base.y=soil;
  temp.position.copy(base);temp.position.y+=trunk+crown*.5;
  temp.rotation.set(0,spin,lean);
  temp.scale.set(radiusX,crown,radiusZ);temp.updateMatrix();
  const crownMatrix=temp.matrix.clone(),color=treeColors[Math.floor(rand()*treeColors.length)];
- temp.position.copy(base);temp.position.y+=trunk*.5-(base.y-soil+1)*.5;temp.rotation.set(0,0,0);temp.scale.set(h*.13,trunk+base.y-soil+1,h*.13);temp.updateMatrix();
+ temp.position.copy(base);temp.position.y+=(trunk-1)*.5;temp.rotation.set(0,0,0);temp.scale.set(h*.13,trunk+1,h*.13);temp.updateMatrix();
  const key=forestTileKey(base.x,base.z);
  if(!treeTiles.has(key))treeTiles.set(key,[]);
  treeTiles.get(key).push({crownMatrix,trunkMatrix:temp.matrix.clone(),color});planted++
@@ -228,6 +257,7 @@ for(const [key,trees] of treeTiles){
  scene.add(forest,trunks)
 }
 treeTiles.clear();
+bankSurface.clear();
 function aligned(t,offset){
  const o=new T.Group();o.position.copy(sample(t,offset));o.lookAt(sample(t+3,offset));scene.add(o);return o
 }
