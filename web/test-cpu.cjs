@@ -6,7 +6,7 @@ let paths=0;
 function check(...coords){assert(coords.every(Number.isFinite));paths++}
 const ctx={stroke(){},save(){},restore(){},ellipse:check,arc:check,moveTo:check,lineTo:check,fillRect:check,beginPath(){},closePath(){},fill(){},createLinearGradient(){return {addColorStop(){}}}};
 const world=vm.createContext({window:{},g:ctx,W:852,H:393,d:0,x:0,v:40,turn:.1});
-vm.runInContext(source.slice(source.indexOf('const points='),source.indexOf('const g=c.'))+';const L=7004,D=[0];'+source.slice(source.indexOf('const barrier='),source.indexOf('const el='))+';function rect(col,...p){g.fillRect(...p)}function poly(col,...p){g.lineTo(...p)}',world);
+vm.runInContext(source.slice(source.indexOf('const points='),source.indexOf('const g=c.'))+';const L=7004,D=[0];'+source.slice(source.indexOf('const barrier='),source.indexOf('const el='))+';function rect(col,...p){g.fillStyle=col;g.fillRect(...p)}function poly(col,...p){g.lineTo(...p)}',world);
 vm.runInContext(file('cpu3d.js'),world);
 for(let view=0;view<3;view++)for(let dist of [0,5,219,917,1100,2250,3980,4980,6800,7003.9]){
  world.window.viewMode=view;world.d=dist;world.x=dist%3-1;paths=0;world.window.softwareSpa();assert(paths>1200)
@@ -65,6 +65,33 @@ for(const view of [0,1,2])for(const base of [40,220,920,1100,3980,7000])for(let 
 }
 console.log('Road gaps at bottom of viewport:',misses,'/',frames);
 assert.equal(misses,0);
+
+// On an uphill camera, every visible tree root must be on the projected
+// grass, not suspended against the sky. Inspect actual Canvas paths.
+let outline=null,roots=0,unsupported=0;
+const asphaltFill=ctx.fill;
+ctx.fill=()=>{
+ if(ctx.fillStyle==='#638346'&&vertices.length===Math.ceil(world.W/4)+3)outline=vertices.slice(1,-1);
+ asphaltFill()
+};
+ctx.fillRect=(u,y,w,h)=>{
+ check(u,y,w,h);
+ if(ctx.fillStyle!=='#423f30')return;
+ const x=u+w*.5,baseY=y+h;
+ if(x<0||x>world.W||baseY<0||baseY>world.H)return;
+ assert(outline&&outline.length===Math.ceil(world.W/4)+1);
+ const i=Math.min(outline.length-2,Math.floor(x/4)),a=outline[i],b=outline[i+1];
+ const turf=a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);
+ roots++;
+ if(baseY<turf-1)unsupported++
+};
+for(const view of [0,1,2])for(const d of [0,240,710,900,1015,1100,1800,2460,3100,3980,4980,6700,7003])for(const x of [-7,0,7]){
+ Object.assign(world,{d,x});world.window.viewMode=view;outline=null;
+ world.window.softwareSpa();assert(outline&&outline.every(p=>p.every(Number.isFinite)))
+}
+console.log('Visible CPU tree roots above the terrain:',unsupported,'/',roots);
+assert(roots>1000);assert.equal(unsupported,0);
+ctx.fill=asphaltFill;ctx.fillRect=check;
 
 // Both renderers consume these shared circuit coordinates.
 const {brakeMarkers,trackDetails}=vm.runInContext('({brakeMarkers,trackDetails})',world);
