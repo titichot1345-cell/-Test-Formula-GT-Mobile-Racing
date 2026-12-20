@@ -2,13 +2,15 @@
 // Approximate elevation profile shared in shape with the WebGL circuit.
 const heights=[[0,48],[240,53],[900,12],[1170,49],[2100,98],[2460,102.2],[3100,66],[3800,37],[4440,28],[5000,0],[5500,9],[6200,35],[6700,46],[7004,48]];
 function height(t){
+ if(engineTest)return 0;
  t=(t%L+L)%L;let i=1;while(heights[i][0]<t)i++;
  const [a,b]=heights[i-1],[q,r]=heights[i];return b+(r-b)*(.5-.5*Math.cos(Math.PI*(t-a)/(q-a)))
 }
-const route=Array.from({length:L},(_,i)=>{
+const route=engineTest?[]:Array.from({length:L},(_,i)=>{
  const [X,Y]=pos(i),ang=angle(i);return [X,Y,height(i),-Math.sin(ang),Math.cos(ang)]
 });
 function at(t,off=0,h=0){
+ if(engineTest)return [t,off,h];
  const f=(t%L+L)%L,k=Math.floor(f),p=route[k],q=route[(k+1)%L],u=f-k;
  // Interpolate the lateral direction too. Holding it for a full metre
  // made the car and camera jump independently in tight bends.
@@ -18,9 +20,9 @@ function at(t,off=0,h=0){
 }
 // Check each candidate against all nearby sections, including across the lap seam.
 const treeCell=32,treeGrid=new Map();
-for(let i=0;i<L;i+=4){const p=route[i],key=Math.floor(p[0]/treeCell)+','+Math.floor(p[1]/treeCell);if(!treeGrid.has(key))treeGrid.set(key,[]);treeGrid.get(key).push(p)}
+for(let i=0;i<route.length;i+=4){const p=route[i],key=Math.floor(p[0]/treeCell)+','+Math.floor(p[1]/treeCell);if(!treeGrid.has(key))treeGrid.set(key,[]);treeGrid.get(key).push(p)}
 function treeClear(p){const gx=Math.floor(p[0]/treeCell),gy=Math.floor(p[1]/treeCell);for(let x=gx-1;x<=gx+1;x++)for(let y=gy-1;y<=gy+1;y++)for(const q of treeGrid.get(x+','+y)||[])if((p[0]-q[0])**2+(p[1]-q[1])**2<22**2)return false;return true}
-const treeOK=Array.from({length:Math.ceil(L/4)},(_,i)=>[-1,1].map(q=>treeClear(at(i*4,q*(24+3*Math.sin(i*7))))));
+const treeOK=engineTest?[]:Array.from({length:Math.ceil(L/4)},(_,i)=>[-1,1].map(q=>treeClear(at(i*4,q*(24+3*Math.sin(i*7))))));
 const scenery=new Map();
 for(const [key,tiles] of trackDetails)scenery.set(key,tiles.map(([col,pts])=>[col,pts.map(p=>at(...p))]));
 const carFaces=[];
@@ -63,8 +65,96 @@ block(0,-2.03,.64,1.51,.32,.065,red,deep);
 block(0,-2.04,.84,1.55,.34,.105,grey,ink);
 block(0,-2.04,.94,1.55,.32,.025,red,deep);
 block(0,-1.96,.23,.14,.08,.14,'#ff8450','#ff2711');
+// A straight, flat test road with no lap seam. Render a fixed number of
+// roadside objects around the camera, regardless of total distance.
+function runway(project,face,eye,horizon,focal){
+ const start=eye[0],mid=W*.5;
+ const stripe=(l,r,tone,lo=0,hi=lo,from=.55,to=1900)=>{
+  const a=start+from,b=start+to;
+  face(tone,[project([a,l,lo]),project([a,r,hi]),project([b,r,hi]),project([b,l,lo])])
+ };
+ const roadTone=g.createLinearGradient(0,horizon,0,H);
+ roadTone.addColorStop(0,'#787e82');roadTone.addColorStop(.21,'#494f54');roadTone.addColorStop(1,'#35393d');
+ stripe(-11,11,'#92a461');
+ stripe(-8.5,8.5,'#457f86');
+ stripe(-6.7,6.7,'#e1e2d9');
+ stripe(-6,6,roadTone);
+ for(const s of [-1,1]){
+  stripe(s*1.6,s*2.08,'#15152022');
+  stripe(s*5.68,s*5.81,'#faf9ef');
+  stripe(s*7.95,s*8.04,'#dee4da');
+  stripe(s*9.2,s*10.1,'#24352a55')
+ }
+ // The near end of each marking disappears below the screen.
+ const base=Math.floor(start/4)*4;
+ for(let k=0;k<69;k++){
+  const t=base+k*4,offset=t-start;
+  if(offset+4<.55)continue;
+  const a=Math.max(.55,offset);
+  for(const s of [-1,1]){
+   if(t%8===0)stripe(s*6,s*6.7,'#c44c3c',0,0,a,offset+4);
+   if(t%12===0)stripe(s*3.3,s*3.42,'#f3f1e9',0,0,a,offset+4)
+  }
+  if(t%20===0&&offset>1)stripe(-6,6,'#20282c45',0,0,offset,offset+.035)
+ }
+ // Vary the spacing and silhouettes so the verge gives a speed cue.
+ for(let i=55;i>=0;i--){
+  const t=base+8*i;
+  if(t-start<2)continue;
+  for(const s of [-1,1]){
+   const phase=t*.741+s*31;
+   const [u,y,z]=project([t,s*(21+7*Math.cos(phase)),0]),r=focal/z;
+   const h=r*(9+5*Math.sin(phase*.53));
+   if(u<-h||u>W+h)continue;
+   rect('#504338',u-r*.16,y-h*.43,.32*r,h*.45);
+   for(let j=0;j<3;j++){
+    const w=h*(.28-j*.055),b=y-h*(.09+.19*j);
+    poly(['#1b3d38','#255044','#34624b'][j],u-w,b,u,b-.53*h,u+w,b);
+    poly('#152e353b',u-w,b,u,b-.53*h,u+w*.18,b)
+   }
+  }
+ }
+ for(const side of [-10,10]){
+  stripe(side,side,'#414a53',-.1,1.02);
+  for(const level of [.18,.47,.76]){
+   stripe(side,side,'#8b969b',level,level+.18);
+   stripe(side,side,'#cdd1d1',level+.17,level+.235)
+  }
+ }
+ for(let i=27;i>=0;i--){
+  const t=Math.floor(start/16)*16+i*16;
+  if(t-start<1)continue;
+  for(const side of [-10,10]){
+   const [u,y,z]=project([t,side,1.6]),r=focal/z;
+   if(u<-r||u>W+r)continue;
+   rect('#d9e1df',u-.1*r,y,.2*r,.67*r);
+   rect('#f44b30',u-.11*r,y+.09*r,.22*r,.19*r);
+   rect('#424c55',u-.07*r,y+.66*r,.14*r,.94*r)
+  }
+ }
+ // A gantry at each 250 m mark, numbered by total distance.
+ const gate=(Math.floor(start/250)+1)*250;
+ if(gate>0&&gate-start>2){
+  const [,y,z]=project([gate,0,6.8]),r=focal/z;
+  for(const side of [-9.5,9.5]){
+   const [a,b]=project([gate,side,0]),[u]=project([gate,side,6.8]);
+   poly('#3d4b55',u-.16*r,y,u+.16*r,y,a+.16*r,b,a-.16*r,b)
+  }
+  rect('#152234',mid-10*r,y,20*r,1.65*r);
+  rect('#bff547',mid-10*r,y+1.48*r,20*r,.14*r);
+  if(r>3){
+   g.save();g.textAlign='center';g.fillStyle='#f1f3eb';g.font='bold italic '+r+'px Arial';
+   g.fillText(gate+' M',mid,y+1.1*r);
+   for(const s of [-1,1])for(let i=0;i<3;i++){
+    const a=mid+s*(7+i*.55)*r;
+    poly('#caff4a',a,y+.36*r,a+.3*r,y+.36*r,a-.05*r,y+1.05*r,a-.35*r,y+1.05*r)
+   }
+   g.restore()
+  }
+ }
+}
 function paint(){
- const view=window.viewMode||0,back=[6.75,1.6,9.6][view],lift=[1.72,1.26,3.68][view];
+ const view=window.viewMode||0,back=(engineTest?[7.4,1.6,10.4]:[6.75,1.6,9.6])[view],lift=[1.72,1.26,3.68][view];
  const eye=at(d-back,x-(view===1?0:window.camLag||0),lift),target=at(d+9,x*.93+(window.bodyYaw||0)*3,.7);
  const yaw=Math.atan2(target[1]-eye[1],target[0]-eye[0]),sn=Math.sin(yaw),cs=Math.cos(yaw);
  const pitch=Math.atan2(target[2]-eye[2],Math.hypot(target[1]-eye[1],target[0]-eye[0])),cp=Math.cos(pitch),sp=Math.sin(pitch);
@@ -109,6 +199,8 @@ function paint(){
   g.lineTo(W,H);g.fillStyle=['#80989b','#4e7066','#264d41'][j];g.fill()
  }
  rect('#638346',0,horizon,W,H);
+ if(engineTest)runway(project,face,eye,horizon,focal);
+ else{
  const step=4,base=Math.floor(d/step)*step;
  // Paint the entire forest behind the drivable surface, including overlapping bends.
  for(let i=76;i>=-3;i--){
@@ -173,6 +265,7 @@ function paint(){
    strip(wall,wall+q*.55,red?'#fb6550':'#ffdc69',1.12,1.12);
 
   }
+ }
  }
  const origin=at(d,x),ang=angle(d)+(window.bodyYaw||0),ca=Math.cos(ang),sa=Math.sin(ang),slope=(height(d+1)-height(d-1))*.5;
  const transform=([u,z,h])=>project([origin[0]+z*ca-u*sa,origin[1]+z*sa+u*ca,origin[2]+h+z*slope]);
