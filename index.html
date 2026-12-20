@@ -123,7 +123,7 @@ SOFTWARE.
 </div>
 <dialog id=setup aria-labelledby="setupTitle">
 <header><span id=setupTitle>ตั้งค่าเกม</span><button id=done>เสร็จสิ้น</button></header>
-<h3>การควบคุม</h3><select id=mode aria-label="การควบคุม"><option>ปุ่ม / ลูกศร</option><option>จอยเกม</option><option>เอียงมือถือ</option><option>พวงมาลัยสัมผัส</option><option>ไจโร</option></select><label>ความไว <input id=s type=range value=55></label><label>ช่วยเลี้ยว <input id=a type=range value=65></label><label>เสียง <input id=vol type=range value=35></label><details><summary>ระบบช่วยขับและเกียร์</summary><label><input id=coach type=checkbox checked>เตือนจุดเบรก</label><label>คันเร่ง<input type=range id=power min=35 value=100></label><label>แรงเบรก<input type=range id=stopping min=35 value=100></label><label>กันล้อฟรี<input id=tc type=range value=40></label><label><input id=manual type=checkbox>เกียร์มือ Q/E</label><label><input id=autoGas type=checkbox>เร่งอัตโนมัติ</label><label><input id=autoBrake type=checkbox>ช่วยเบรกก่อนโค้ง</label><label><input id=slide type=checkbox>ไล่น้ำหนักแป้นด้วยการลากขึ้น</label></details><h3>กราฟิก</h3><button hidden id="hd">โหลดรถ HD · 26 MB</button><select id="graphics" aria-label="กราฟิก"><option value="auto">3D อัตโนมัติ</option><option value="cpu">3D แบบ CPU</option><option value="lite">2D ประหยัดพลังงาน</option></select><details><summary>เครดิตและข้อมูลสนาม</summary><small>ระดับความสูงจำลอง · จุดจับเวลาอิงปี 2025 โดยประมาณ</small><small><a href="https://sketchfab.com/3d-models/f1-2026-concept-polygon-model-ea3bde709b1e4dc9b0ec8557d106ed42" target="_blank" rel="noopener">F1 2026 concept · Qvist_designs</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://github.com/filan214/F1---2026-Car-Details/blob/71fafa72b34bfbed07a01d8bc93b969246e7b4e2/dist/models/ATTRIBUTION.md" target="_blank" rel="noopener">APEX adaptation</a> · regrouped, recolored, scaled &amp; rotated</small></details></dialog></main>
+<h3>การควบคุม</h3><select id=mode aria-label="การควบคุม"><option>ปุ่ม / ลูกศร</option><option>จอยเกม</option><option>เอียงมือถือ</option><option>พวงมาลัยสัมผัส</option><option>ไจโร</option></select><label>ความไว <input id=s type=range value=55></label><label>ช่วยเลี้ยว <input id=a type=range value=65></label><label>เสียง <input id=vol type=range value=35></label><details><summary>ระบบช่วยขับและเกียร์</summary><label><input id=coach type=checkbox checked>เตือนจุดเบรก</label><label>คันเร่ง<input type=range id=power min=35 value=100></label><label>แรงเบรก<input type=range id=stopping min=35 value=100></label><label>กันล้อฟรี<input id=tc type=range value=40></label><label><input id=manual type=checkbox>เกียร์มือ Q/E</label><label><input id=autoGas type=checkbox>เร่งอัตโนมัติ</label><label><input id=autoBrake type=checkbox>ช่วยเบรกก่อนโค้ง</label><label><input id=slide type=checkbox>ไล่น้ำหนักแป้นด้วยการลากขึ้น</label></details><h3>กราฟิก</h3><button hidden id="hd">โหลดรถ HD · 26 MB</button><select id="graphics" aria-label="กราฟิก"><option value="auto">3D อัตโนมัติ</option><option value="cpu">3D แบบ CPU</option><option value="lite">2D ประหยัดพลังงาน</option></select><details><summary>เครดิตเสียงและข้อมูลสนาม</summary><small>เสียงจาก Freesound โดย rfhache · <a href="https://freesound.org/people/rfhache/sounds/44770/" target="_blank" rel="noopener">F1 BR 06 Engine Starts 9.wav</a> และ <a href="https://freesound.org/people/rfhache/sounds/44224/" target="_blank" rel="noopener">F1 BR 07 Passing MainStraight.wav</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · ตัดต่อ กรองเสียง วนซ้ำ และปรับระดับเสียงตามรอบเครื่อง</small><small>ระดับความสูงจำลอง · จุดจับเวลาอิงปี 2025 โดยประมาณ</small><small><a href="https://sketchfab.com/3d-models/f1-2026-concept-polygon-model-ea3bde709b1e4dc9b0ec8557d106ed42" target="_blank" rel="noopener">F1 2026 concept · Qvist_designs</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://github.com/filan214/F1---2026-Car-Details/blob/71fafa72b34bfbed07a01d8bc93b969246e7b4e2/dist/models/ATTRIBUTION.md" target="_blank" rel="noopener">APEX adaptation</a> · regrouped, recolored, scaled &amp; rotated</small></details></dialog></main>
 <script>
 const points=[[0,0],[-114,-198],[-115,-207],[-110,-215],[-99,-219],[-87,-215],[-50,-197],[41,-153],[84,-126],[130,-93],[170,-59],[202,-24],[376,183],[388,194],[409,207],[446,232],[463,248],[477,270],[485,290],[491,312],[496,354],[499,369],[504,382],[514,400],[600,537],[654,624],[669,656],[679,680],[690,719],[759,958],[863,1320],[888,1407],[889,1421],[887,1437],[878,1449],[866,1460],[850,1468],[841,1477],[835,1488],[830,1503],[831,1519],[852,1613],[851,1629],[848,1644],[837,1660],[823,1671],[584,1836],[569,1842],[554,1843],[538,1838],[525,1829],[516,1815],[512,1802],[511,1787],[516,1773],[524,1759],[536,1749],[641,1685],[652,1673],[658,1662],[661,1648],[660,1631],[616,1504],[603,1452],[572,1293],[557,1201],[554,1185],[546,1168],[536,1155],[521,1140],[504,1129],[486,1122],[466,1119],[404,1114],[380,1117],[358,1123],[336,1133],[318,1145],[297,1164],[284,1184],[269,1211],[210,1359],[157,1491],[145,1511],[132,1525],[114,1536],[95,1541],[78,1542],[61,1538],[46,1531],[22,1515],[6,1509],[-14,1505],[-33,1508],[-51,1513],[-66,1524],[-75,1536],[-87,1552],[-184,1704],[-194,1713],[-205,1719],[-220,1722],[-236,1721],[-249,1715],[-315,1667],[-354,1639],[-363,1627],[-373,1611],[-379,1597],[-383,1579],[-384,1561],[-381,1540],[-374,1522],[-366,1498],[-353,1462],[-330,1422],[-305,1387],[-268,1345],[-205,1283],[-168,1254],[-136,1236],[26,1152],[49,1137],[72,1120],[92,1100],[110,1079],[126,1057],[148,1017],[166,978],[206,888],[213,869],[217,848],[218,822],[214,798],[190,737],[164,669],[132,585],[124,554],[117,516],[112,482],[109,452],[100,317],[102,308],[107,301],[116,299],[130,301],[145,301],[155,299],[161,292],[163,284],[159,273],[107,188],[0,0]];
 const g=c.getContext('2d'),L=7004,D=[0],K={},cl=(x,b=1)=>Math.max(-b,Math.min(b,x));
@@ -210,7 +210,7 @@ if(wheel){
   field.onchange=()=>{try{localStorage.setItem(key,JSON.stringify(field[prop]))}catch{}}
  }
 }
-let impact=0,slip=0;let v=0,d=0,x=0,turn=0,time=0,best=0,lap=1,run=false,last=0,tilt=0,ctx,gain,osc,engineFilter,W,H;
+let impact=0,slip=0;let v=0,d=0,x=0,turn=0,time=0,best=0,lap=1,run=false,last=0,tilt=0,ctx,gain,motor,W,H;
 let heardGear=1,shiftPulse=0;
 // Sample the lap by distance so the reference survives pauses and frame-rate changes.
 const pbKey='spa26.pb1',endIndex=Math.ceil(L/10);
@@ -276,7 +276,7 @@ function play(ok){run=ok;
  n.children[0].hidden=n.children[1].hidden=useWheel;
  el('camera').hidden=!ok||!window.active3D;el('shifts').hidden=!ok||!el('manual').checked;
  }
- m.hidden=ok;n.hidden=pause.hidden=!ok;clearKeys();if(gain){gain.gain.cancelScheduledValues(ctx.currentTime);gain.gain.value=0}}
+ m.hidden=ok;n.hidden=pause.hidden=!ok;clearKeys();if(!ok)motor?.quiet()}
 function refreshGarage(paused){
  if(!el('garage'))return;
  m.classList.toggle('paused',paused);
@@ -299,7 +299,7 @@ if(el('garage')){
  refreshGarage(false)
 }
 pause.onclick=()=>{play(false);refreshGarage(true)};onblur=()=>{if(run)pause.click()};
-reset.onclick=()=>{impact=0;window.bodyYaw=window.camLag=0;trace=[0];brakeCue=false;selectedGear=heardGear=1;shiftPulse=0;splits=[];previous=[];trapSpeed=0;slip=v=d=x=time=turn=0;lap=1;refreshGarage(false)};
+reset.onclick=()=>{motor?.reset();impact=0;window.bodyYaw=window.camLag=0;trace=[0];brakeCue=false;selectedGear=heardGear=1;shiftPulse=0;splits=[];previous=[];trapSpeed=0;slip=v=d=x=time=turn=0;lap=1;refreshGarage(false)};
 go.onclick=()=>{
  play(true);go.blur?.();
  showControlStatus('');
@@ -322,27 +322,90 @@ go.onclick=()=>{
  }
  startEngineAudio();
 };
+// spa-engine.wav contains two seconds of ignition and a crossfaded straight sample.
+const enginePack=typeof fetch==='function'?fetch('./spa-engine.wav?v=1').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null):null;
+function buildMotor(ac,master){
+ const bus=ac.createBiquadFilter();
+ bus.type='lowpass';bus.Q.value=.6;bus.connect(master);
+ function layer(source,destination=bus){
+  const mix=ac.createGain();mix.gain.value=0;
+  source.connect(mix);mix.connect(destination);
+  return {source,level:mix.gain}
+ }
+ // A four-stroke V6 produces three firing pulses per crank revolution.
+ const pulse=layer(ac.createOscillator());
+ const harmonics=Float32Array.of(0,.12,.21,1,.11,.05,.53,.07,.03,.28,0,0,.17,0,0,.09,0,0,.05);
+ pulse.source.setPeriodicWave(ac.createPeriodicWave(new Float32Array(harmonics.length),harmonics));
+ pulse.source.start();
+ const turbo=layer(ac.createOscillator(),master);
+ turbo.source.start();
+ const noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),samples=noise.getChannelData(0);
+ for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+ const air=ac.createBiquadFilter();air.type='bandpass';air.Q.value=.75;air.connect(master);
+ const rush=layer(ac.createBufferSource(),air);rush.source.buffer=noise;rush.source.loop=true;rush.source.start();
+ let recording,starter,lastGas=0,vent=0,previous=1,blip=0,cut=0,first=true;
+ function ignite(){
+  if(!recording||!first||!run)return;
+  first=false;
+  if(v>4||d>2||!Number(vol.value))return;
+  starter=layer(ac.createBufferSource(),master);
+  starter.source.buffer=recording.source.buffer;
+  starter.level.value=.44;
+  starter.source.start(0,0,2)
+ }
+ enginePack?.then(bytes=>bytes&&ac.decodeAudioData(bytes.slice(0))).then(buffer=>{
+  if(!buffer||buffer.duration<2.17)return;
+  recording=layer(ac.createBufferSource());
+  const s=recording.source;s.buffer=buffer;s.loop=true;s.loopStart=2;s.loopEnd=buffer.duration;
+  s.start(0,2);ignite()
+ }).catch(()=>{recording=null});
+ function quiet(){
+  if(starter){starter.source.stop();starter=null}
+  master.gain.cancelScheduledValues(ac.currentTime);
+  master.gain.setTargetAtTime(0,ac.currentTime,.008)
+ }
+ function update(dt,gear,gas,brake){
+  const now=ac.currentTime;
+  const set=(p,value,t=.035)=>p.setTargetAtTime(value,now,t);
+  if(gear>previous)cut=.095;
+  if(gear<previous)blip=.135;
+  previous=gear;
+  if(lastGas-gas>.35&&v>14)vent=lastGas;
+  lastGas=gas;
+  const speed=v/91,load=Math.max(gas,blip/.135*.85);
+  const rpm=Math.min(12400,Math.max(2600+load*3100,12300*v/maxSpeed[gear])+blip*6700);
+  const fire=rpm/20,torque=(1-.79*cut/.095)*(.22+.78*load);
+  set(master.gain,Number(vol.value)/100,.014);
+  set(bus.frequency,850+fire*3+load*2700);
+  set(pulse.source.frequency,fire/3+Math.sin(now*32)*.36,.024);
+  set(pulse.level,(recording ? .22 : .34)*torque,.012);
+  if(recording){
+   set(recording.source.playbackRate,Math.max(.35,fire/770),.026);
+   set(recording.level,torque*(.12+.53*rpm/12400),.014)
+  }
+  set(turbo.source.frequency,820+rpm*.15+load*490,.12);
+  set(turbo.level,.016*load*rpm/12400,.065);
+  set(air.frequency,580+speed*830+vent*2250);
+  set(rush.level,.105*speed*speed+.14*vent+.05*brake*speed,.023);
+  cut=Math.max(0,cut-dt);blip=Math.max(0,blip-dt);vent*=Math.exp(-dt*8)
+ }
+ return {update,quiet,ignite,reset(){quiet();previous=1;lastGas=vent=cut=blip=0;first=true}}
+}
 function startEngineAudio(){
  const Audio=window.AudioContext||window.webkitAudioContext;
  if(!Audio)return;
  try{
   if(!ctx){
    ctx=new Audio();
-   gain=ctx.createGain();gain.gain.value=0;gain.connect(ctx.destination);
-   engineFilter=ctx.createBiquadFilter();
-   engineFilter.type='lowpass';engineFilter.frequency.value=1100;engineFilter.Q.value=.85;
-   engineFilter.connect(gain);
-   // A four-stroke V6 fires three times per crankshaft revolution.
-   osc=[['triangle',1,.62],['sawtooth',.5,.23],['sawtooth',2,.15]].map(([type,ratio,level])=>{
-    const voice=ctx.createOscillator(),mix=ctx.createGain();
-    voice.type=type;mix.gain.value=level;voice.connect(mix);mix.connect(engineFilter);
-    voice.start();
-    return {voice,ratio};
-   });
+   gain=ctx.createGain();gain.gain.value=0;
+   const limiter=ctx.createDynamicsCompressor();
+   limiter.threshold.value=-10;limiter.ratio.value=6;limiter.attack.value=.003;limiter.release.value=.11;
+   gain.connect(limiter);limiter.connect(ctx.destination);
+   motor=buildMotor(ctx,gain)
   }
-  ctx.resume().catch(()=>{});
- }catch{}
-};
+  ctx.resume().catch(()=>{});motor?.ignite()
+ }catch(error){console.warn('Audio unavailable',error)}
+}
 function poly(color,...p){g.fillStyle=color;g.beginPath();for(let i=0;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fill()}
 function rect(color,...p){g.fillStyle=color;g.fillRect(...p)}
 function clock(t){const cs=Math.round(t*100);return Math.floor(cs/6000)+':'+((cs%6000)/100).toFixed(2).padStart(5,'0')}
@@ -449,13 +512,7 @@ function frame(now){
  trace=[0];
  previous=[...splits,finish-splits[0]-splits[1]];splits=[];
  d-=L;best=best?Math.min(best,finish):finish;time-=finish;lap++}
- if(gain&&osc&&engineFilter){
-  const now=ctx.currentTime,rpm=2400+Math.min(1,v/maxSpeed[gear])*9900;
-  const firingHz=rpm/60*3,load=cl(gas),shiftCut=Math.max(.28,1-shiftPulse*5);
-  gain.gain.setTargetAtTime(vol.value/100*(.025+load*.115)*shiftCut,now,.025);
-  engineFilter.frequency.setTargetAtTime(firingHz*(2.1+load*3.2),now,.045);
-  for(const {voice,ratio} of osc)voice.frequency.setTargetAtTime(firingHz*ratio,now,.036);
- }
+ motor?.update(dt,gear,gas,brake);
  }
  const [X,Y]=pos(d);
  const graphics=el('graphics')?.value||'auto';
