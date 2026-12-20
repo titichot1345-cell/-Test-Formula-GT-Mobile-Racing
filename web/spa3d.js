@@ -52,23 +52,53 @@ function band(l,r,h1,h2,color,alt=color,period=3){
  }
  }
 }
-// Continuous valley floor. Seed every grid cell under the route, then limit
-// the rise between neighbours so the terrain never cuts through a lower bend.
-function valley(points){
- const size=12,nx=261,nz=321,x0=-1320,z0=-1104;
- const y=new Float32Array(nx*nz).fill(112);
- for(const p of points){
-  const k=Math.floor((p.z-z0)/size)*nx+Math.floor((p.x-x0)/size);
-  for(const i of [k,k+1,k+nx,k+nx+1])y[i]=Math.min(y[i],p.y-6);
+// Build a continuous terrain bed beneath the full road corridor, not just
+// its centreline. A shallow global slope limit left elevated sections more
+// than 20 m above the valley, making the hillside look like a viaduct.
+function valley(points,normals){
+ const size=12,nx=261,nz=321,x0=-1320,z0=-1104,rise=5,diagonal=rise*Math.SQRT2;
+ const y=new Float32Array(nx*nz).fill(112),broad=y.slice();
+ for(let j=0;j<points.length;j++){
+  const p=points[j],n=normals[j];
+  const centre=Math.floor((p.z-z0)/size)*nx+Math.floor((p.x-x0)/size);
+  for(const i of [centre,centre+1,centre+nx,centre+nx+1])broad[i]=Math.min(broad[i],p.y-6);
+  // Reserve clearance under the asphalt, kerbs, runoff and barrier.
+  for(const q of [-14,-7,0,7,14]){
+   const k=Math.floor((p.z+n.z*q-z0)/size)*nx+Math.floor((p.x+n.x*q-x0)/size);
+   for(const i of [k,k+1,k+nx,k+nx+1])y[i]=Math.min(y[i],p.y-2.2)
+  }
  }
+ const corridorCap=y.slice(),dist=Float32Array.from(y,h=>h<112?0:Infinity);
+ // Propagate the height ceiling in eight directions. The diagonal cost
+ // reduces axis-aligned ridges while letting terrain follow steeper grades.
  for(let i=0;i<y.length;i++){
-  if(i%nx)y[i]=Math.min(y[i],y[i-1]+2);
-  if(i>=nx)y[i]=Math.min(y[i],y[i-nx]+2)
+  if(i%nx){y[i]=Math.min(y[i],y[i-1]+rise);broad[i]=Math.min(broad[i],broad[i-1]+2);dist[i]=Math.min(dist[i],dist[i-1]+1)}
+  if(i>=nx){
+   y[i]=Math.min(y[i],y[i-nx]+rise);broad[i]=Math.min(broad[i],broad[i-nx]+2);dist[i]=Math.min(dist[i],dist[i-nx]+1);
+   if(i%nx){y[i]=Math.min(y[i],y[i-nx-1]+diagonal);dist[i]=Math.min(dist[i],dist[i-nx-1]+Math.SQRT2)}
+   if(i%nx<nx-1){y[i]=Math.min(y[i],y[i-nx+1]+diagonal);dist[i]=Math.min(dist[i],dist[i-nx+1]+Math.SQRT2)}
+  }
  }
  for(let i=y.length-1;i>=0;i--){
-  if(i%nx<nx-1)y[i]=Math.min(y[i],y[i+1]+2);
-  if(i<y.length-nx)y[i]=Math.min(y[i],y[i+nx]+2)
+  if(i%nx<nx-1){y[i]=Math.min(y[i],y[i+1]+rise);broad[i]=Math.min(broad[i],broad[i+1]+2);dist[i]=Math.min(dist[i],dist[i+1]+1)}
+  if(i<y.length-nx){
+   y[i]=Math.min(y[i],y[i+nx]+rise);broad[i]=Math.min(broad[i],broad[i+nx]+2);dist[i]=Math.min(dist[i],dist[i+nx]+1);
+   if(i%nx){y[i]=Math.min(y[i],y[i+nx-1]+diagonal);dist[i]=Math.min(dist[i],dist[i+nx-1]+Math.SQRT2)}
+   if(i%nx<nx-1){y[i]=Math.min(y[i],y[i+nx+1]+diagonal);dist[i]=Math.min(dist[i],dist[i+nx+1]+Math.SQRT2)}
+  }
  }
+ // Keep the original gentle hills away from the racing corridor. Fade the
+ // rebuilt roadbed into them over 72 m, instead of raising the whole valley.
+ for(let i=0;i<y.length;i++){
+  const t=Math.max(0,Math.min(1,(dist[i]-1.5)/6)),f=t*t*(3-2*t);
+  y[i]=y[i]+(broad[i]-y[i])*f
+ }
+ // Soften corners without allowing smoothing to raise the road corridor.
+ const smooth=y.slice();
+ for(let z=1;z<nz-1;z++)for(let x=1;x<nx-1;x++){
+  const i=z*nx+x;smooth[i]=Math.min(corridorCap[i],(y[i]*4+y[i-1]+y[i+1]+y[i-nx]+y[i+nx])/8)
+ }
+ y.set(smooth);
  function ground(X,Z){
   const u=(X-x0)/size,w=(Z-z0)/size,i=Math.floor(u),j=Math.floor(w),k=j*nx+i;
   const a=u-i,b=w-j;
@@ -77,7 +107,7 @@ function valley(points){
  }
  return {nx,nz,x0,z0,size,y,ground}
 }
-const floorData=valley(road);
+const floorData=valley(road,side);
 function* terrainTiles(nx,nz,points,normals,size){
  for(let z=0;z<nz-1;z+=size)for(let x=0;x<nx-1;x+=size){
   const w=Math.min(size,nx-1-x)+1,h=Math.min(size,nz-1-z)+1;

@@ -34,16 +34,20 @@ const gl=file('spa3d.js');
 const candidates=vm.runInContext('(()=>{const vec=(x,y,z)=>({x,y,z}),result=[];'+gl.slice(gl.indexOf('const profile='),gl.indexOf('const side='))+gl.slice(gl.indexOf('let seed='),gl.indexOf('const treeCount='))+'const treeCount=2600;'+gl.slice(gl.indexOf('let planted='),gl.indexOf(' const soil='))+'result.push([base.x,base.z,crownReach]);rand();planted++}return result})()',world);
 verify(candidates,'WebGL');
 const terrain=vm.runInContext('('+gl.slice(gl.indexOf('function valley('),gl.indexOf('const floorData='))+')',world);
-const valleyFloor=terrain(roadPoints.filter((_,i)=>i%2===0).map(([x,z,y])=>({x,y,z})));
+const samples=roadPoints.filter((_,i)=>i%2===0);
+const valleyFloor=terrain(samples.map(([x,z,y])=>({x,y,z})),samples.map(([, , ,x,z])=>({x,z})));
 assert(valleyFloor.y.every(Number.isFinite));
-let gap=Infinity;
+let gap=Infinity,maxGap=-Infinity;const gaps=[];
 for(const [u,w,h,s,t] of roadPoints){
- for(const q of [-14,-6,0,6,14]){
-  gap=Math.min(gap,h-valleyFloor.ground(u+s*q,w+t*q))
+ for(let q=-14;q<=14;q+=2){
+  const clearance=h-valleyFloor.ground(u+s*q,w+t*q);gaps.push(clearance);
+  gap=Math.min(gap,clearance);maxGap=Math.max(maxGap,clearance)
  }
 }
-assert(gap>0,'terrain crosses track');
-console.log('PASS valley under every metre of track, min vertical gap',gap.toFixed(2));
+assert(gap>1.7,'terrain crosses or nearly touches track');
+assert(maxGap<6.5,'terrain is too far below the road');
+gaps.sort((a,b)=>a-b);const p95=gaps[Math.floor(gaps.length*.95)];assert(p95<4);
+console.log('PASS road corridor terrain clearance at',gaps.length,'points: min',gap.toFixed(2),'max',maxGap.toFixed(2),'p95',p95.toFixed(2),'m');
 
 // The lower centre of the road must reach the bottom of the frame even
 // when the near plane cuts a tile. Check actual asphalt paths before the car.
