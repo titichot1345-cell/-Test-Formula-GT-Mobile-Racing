@@ -101,7 +101,15 @@ function paint(){
  for(let i=76;i>=-3;i--){
   const t=base+i*step,k=Math.round(t/step),a=(q,h=0)=>project(at(t,q,h)),b=(q,h=0)=>project(at(t+step,q,h));
   const mid=a(0),next=b(0);if(!next||next[2]<.4||mid&&next[2]<mid[2])continue;
-  const strip=(l,r,col,y=0,z=0)=>face(col,[a(l,y),a(r,z),b(r,z),b(l,y)]);
+  const strip=(l,r,col,y=0,z=0)=>{
+    const pts=[a(l,y),a(r,z),b(r,z),b(l,y)];
+    face(col,pts);
+    // Cover subpixel gaps at adjacent asphalt tiles without widening kerbs.
+    if(l===-6&&r===6&&pts.every(Boolean)){
+     g.strokeStyle=col;g.lineWidth=1.25;g.beginPath();
+     g.moveTo(pts[2][0],pts[2][1]);g.lineTo(pts[3][0],pts[3][1]);g.stroke()
+    }
+  };
   strip(-12,12,k%2?'#72974b':'#71954c');strip(-8,8,'#8b9689');strip(-7,7,k%2?'#efc03b':'#cd4433');strip(-6.14,6.14,'#ecebe6');strip(-6,6,k%5===0?'#454b4f':'#43484d');
   // Subtle wheel paths provide visual texture without expensive grain shaders.
   strip(-2.25,-1.92,k%2?'#40464a':'#41474b');strip(1.92,2.25,k%2?'#40464a':'#41474b');
