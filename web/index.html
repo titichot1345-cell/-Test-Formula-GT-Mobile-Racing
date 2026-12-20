@@ -90,6 +90,11 @@ SOFTWARE.
 #bench label{margin:0;padding:0 10px;font-size:13px}
 #bench input{margin:0;cursor:pointer;accent-color:var(--green);width:clamp(62px,10vw,125px);height:38px;touch-action:pan-y}
 #isolate{display:flex;align-items:center;gap:8px}
+#profileTools{position:absolute;top:calc(max(3vh,env(safe-area-inset-top)) + 51px);left:var(--edge);display:flex;gap:7px;align-items:center}
+#profileTools button,#profileTools a{min-height:38px;padding:7px 12px;font-size:13px}
+#bench #profileToggle[aria-pressed=true]{background:#caff49;color:#101923}
+#profileTools a{font-weight:400;color:#d9e5f1}
+@media(orientation:portrait){#profileTools{top:calc(max(3vh,env(safe-area-inset-top)) + 100px)}}
 #testCover{position:absolute;bottom:0;width:100%;padding:12vh var(--edge) max(6vh,env(safe-area-inset-bottom));background:linear-gradient(transparent,#06101bd9 54%,#060e18);display:flex;align-items:center;justify-content:space-between;gap:10px}
 #testCover span{font:700 11px monospace;color:var(--green);letter-spacing:2px}
 #testCover h2{font-size:clamp(21px,3.4vw,38px);line-height:1.22;margin:5px 0}
@@ -156,6 +161,10 @@ body.testing nav button{height:clamp(62px,21vh,120px);pointer-events:auto;font-s
   <button id="labCamera" hidden>กล้อง</button>
   <button id="labPause" hidden>พัก</button>
  </header>
+ <div id="profileTools">
+  <button id="profileToggle" aria-pressed="true" title="เปรียบเทียบเสียงแบบใหม่กับเสียงเดิม">B · เสียงปรับใหม่</button>
+  <a href="https://www.myinstants.com/en/instant/f1-car-engine-62936/" target="_blank" rel="noopener noreferrer">เสียงอ้างอิง</a><a href="https://www.youtube.com/watch?v=qvWxhhi0_yk" target="_blank" rel="noopener noreferrer">วิดีโอ</a>
+ </div>
  <div id="testCover">
   <div class="lead"><span>FORMULA GT　/　V6</span><h2 id="testHeading">ทางตรงไม่จำกัดระยะ</h2>
    <p id="testHint">รถวิ่งตรงอัตโนมัติ · ไม่บันทึกเวลารอบ</p></div>
@@ -531,7 +540,7 @@ go.onclick=()=>{
 };
 // This page has its own controls. Reuse the same transmission, pedals,
 // acceleration and Web Audio graph as Spa, without saving any lap data.
-let testDrive='pedals',soloEngine=false;
+let testDrive='pedals',soloEngine=false,referenceTone=engineTest;
 function selectDrive(next){
  testDrive=next;
  if(!el('bench'))return;
@@ -595,6 +604,11 @@ if(engineTest&&el('bench')){
  el('returnZero').onclick=restartTest;
  el('testGear').onclick=()=>gearMode(!manual.checked);
  for(const key of ['pull','hold'])el(key).onclick=()=>selectDrive(testDrive===key?'pedals':key);
+ el('profileToggle').onclick=()=>{
+  referenceTone=!referenceTone;
+  el('profileToggle').setAttribute('aria-pressed',referenceTone);
+  el('profileToggle').textContent=referenceTone?'B · เสียงปรับใหม่':'A · เสียงเดิม'
+ };
  el('loudness').oninput=e=>vol.value=e.target.value;
  el('isolate').onclick=()=>{soloEngine=!soloEngine;el('isolate').setAttribute('aria-pressed',soloEngine)};
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopTest()});
@@ -608,7 +622,7 @@ function buildMotor(ac,master){
  function layer(source,destination=bus){
   const mix=ac.createGain();mix.gain.value=0;
   source.connect(mix);mix.connect(destination);
-  return {source,level:mix.gain}
+  return {source,level:mix.gain,output:mix}
  }
  // One phase reference spans two crank revolutions: orders 3 and 6
  // represent a bank and all six firings. No second free-running pitch.
@@ -617,6 +631,22 @@ function buildMotor(ac,master){
  for(const [n,gain] of [[1,.04],[2,.14],[3,.45],[4,.12],[5,.06],[6,1],[8,.06],[9,.26],[12,.58],[15,.16],[18,.39],[21,.09],[24,.32],[30,.19],[36,.11],[42,.08],[48,.05]])orders[n]=gain;
  exhaust.source.setPeriodicWave(ac.createPeriodicWave(new Float32Array(orders.length),orders));
  exhaust.source.start();
+ // Alternate acoustic profile. Stronger crank/bank orders and less
+ // exhaust whistle, informed by spectral analysis of the user reference.
+ // These coefficients generate original audio; no reference media is shipped.
+ const bodyShelf=ac.createBiquadFilter();
+ bodyShelf.type='lowshelf';bodyShelf.frequency.value=150;bodyShelf.gain.value=2;bodyShelf.connect(bus);
+ const growl=layer(ac.createOscillator(),bodyShelf);
+ const bodyOrders=new Float32Array(49);
+ for(const [n,amp] of [[1,.42],[2,.87],[3,1],[4,.16],[5,.12],[6,.32],[7,.36],[8,.16],[9,.38],[10,.14],[11,.19],[12,.2],[13,.12],[15,.18],[16,.31],[18,.14],[21,.09],[24,.07],[30,.04]])bodyOrders[n]=amp;
+ const phaseOrders=new Float32Array(bodyOrders.length);
+ // Small phase offsets give the summed exhaust pulses a less regular shape.
+ for(let i=1;i<bodyOrders.length;i++){
+  const amplitude=bodyOrders[i],phase=.32*Math.sin(i*1.73);
+  phaseOrders[i]=amplitude*Math.sin(phase);bodyOrders[i]=amplitude*Math.cos(phase)
+ }
+ growl.source.setPeriodicWave(ac.createPeriodicWave(phaseOrders,bodyOrders));
+ growl.source.start();
  const turbo=layer(ac.createOscillator(),master);
  turbo.source.start();
  const noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),samples=noise.getChannelData(0);
@@ -635,6 +665,7 @@ function buildMotor(ac,master){
  const scale=1/Math.sqrt(energy/drift.length-mean*mean);
  for(let i=0;i<drift.length;i++)drift[i]=(drift[i]-mean)*scale;
  const modulation=layer(ac.createBufferSource(),exhaust.source.frequency);
+ modulation.output.connect(growl.source.frequency);
  modulation.source.buffer=wander;modulation.source.loop=true;modulation.source.start();
  const intake=ac.createBiquadFilter();intake.type='bandpass';intake.Q.value=4;intake.connect(bus);
  const breath=layer(ac.createBufferSource(),intake);
@@ -678,12 +709,12 @@ function buildMotor(ac,master){
   master.gain.cancelScheduledValues(ac.currentTime);
   master.gain.setTargetAtTime(0,ac.currentTime,.008)
  }
- function update(state,brake,offset=0,slide=0,view=0,isolated=false){
+ function update(state,brake,offset=0,slide=0,view=0,isolated=false,alternate=false){
   const now=ac.currentTime;
   const set=(p,value,t=.025)=>p.setTargetAtTime(value,now,t);
   const {rpm,load,vent}=state;
   const speed=v/91,rev=rpm/revLimit,fire=rpm/20;
-  const ambience=isolated?0:1;
+  const ambience=isolated?0:1,alt=alternate?1:0;
   const shift=1-.86*Math.min(1,state.cut/.044);
   const cockpit=view===1;
   const smooth=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)};
@@ -695,23 +726,25 @@ function buildMotor(ac,master){
    starter.source.stop(now+.16);starter=null
   }
   set(master.gain,Number(vol.value)/100,.014);
-  set(bus.frequency,(cockpit ? .74 : 1)*(950+fire*3.5+load*3150),.036);
+  set(bus.frequency,(cockpit ? .74 : 1)*(950+fire*(3.5-.9*alt)+load*(3150-1450*alt)),.036);
   set(modulation.level,(14+38*(1-drive))/120);
   set(exhaust.source.frequency,rpm/120,.009);
-  set(exhaust.level,shift*(.137+load*(recording ? .155 : .21))*(.81+.19*rev),.009);
+  set(exhaust.level,(1-alt)*shift*(.137+load*(recording ? .155 : .21))*(.81+.19*rev),.009);
+  set(growl.source.frequency,rpm/120,.009);
+  set(growl.level,alt*shift*(.138+load*(recording ? .204 : .235))*(.8+.2*rev),.009);
   set(intake.frequency,fire*2.06,.014);
-  set(breath.level,shift*(.06+load*(cockpit ? .13 : .22))*(.55+.45*drive),.014);
+  set(breath.level,(1-.37*alt)*shift*(.06+load*(cockpit ? .13 : .22))*(.55+.45*drive),.014);
   if(recording){
    const power=shift*load*(.67+.33*rev);
    const mix=(i,base,level)=>{
     set(bands[i].source.playbackRate,fire/base,.009);
     set(bands[i].level,level,.011)
    };
-   mix(0,520,power*(.38-.25*high));
-   mix(1,510,shift*(1-load)*(.14+.16*drive));
+   mix(0,520,power*(.38-.25*high)*(1-.57*alt));
+   mix(1,510,shift*(1-load)*(.14+.16*drive)*(1-.48*alt));
    // Doppler-corrected Silverstone recording. Bring in the upper
    // harmonics by RPM in every gear, including on slow corner exits.
-   mix(2,460,power*(.15+.53*high)*(cockpit ? .78 : 1))
+   mix(2,460,power*(.15+.53*high)*(cockpit ? .78 : 1)*(1-.72*alt))
   }
   set(box.source.frequency,120+speed*1720,.025);
   set(box.level,ambience*speed*(cockpit ? .018 : .008)*(.6+.4*load));
@@ -722,7 +755,7 @@ function buildMotor(ac,master){
   set(rumble.source.frequency,Math.max(22,v/.65),.012);
   set(rumble.level,ambience*Math.min(1,v/24)*kerb*.19,.012);
   set(turbo.source.frequency,820+rpm*.15+load*490,.12);
-  set(turbo.level,.009*load*rev,.065);
+  set(turbo.level,(1-.3*alt)*.009*load*rev,.065);
   set(air.frequency,580+speed*830+vent*2250);
   set(rush.level,ambience*(.105*speed*speed+.05*brake*speed)+.14*vent,.023);
  }
@@ -853,7 +886,7 @@ function frame(now){
  d-=L;best=best?Math.min(best,finish):finish;time-=finish;lap++}
  }
  engine.update(dt,gear,v,gas);
- motor?.update(engine,brake,x,slip,window.viewMode||0,soloEngine);
+ motor?.update(engine,brake,x,slip,window.viewMode||0,soloEngine,referenceTone);
  }
  const [X,Y]=pos(d);
  const graphics=el('graphics')?.value||'auto';

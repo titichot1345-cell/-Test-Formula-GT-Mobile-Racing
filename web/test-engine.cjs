@@ -23,7 +23,7 @@ const path=require('node:path');
   const [page]=await Promise.all([ctx.waitForEvent('page'),spa.tap('.soundLink')]);
   await page.waitForFunction(()=>window.active3D);
   const tap=key=>page.tap('#'+key);
-  const state=()=>page.evaluate(()=>({v,x,d,gear:engine.gear,run,lap,time,testDrive,soloEngine,trace:trace.length,
+  const state=()=>page.evaluate(()=>({v,x,d,gear:engine.gear,run,lap,time,testDrive,soloEngine,referenceTone,trace:trace.length,
    shifts:!shifts.hidden,rpm:engine.rpm,vol:vol.value,controls:localStorage.getItem('spa26.manual'),pb:localStorage.getItem('spa26.pb1')}));
   await tap('sweep');
   await page.waitForFunction(()=>v>5&&ctx.state==='running');
@@ -32,6 +32,11 @@ const path=require('node:path');
   assert.equal(held.testDrive,'hold');
   await page.waitForTimeout(170);
   assert(Math.abs((await state()).v-held.v)<.001);
+  assert((await state()).referenceTone);
+  await tap('profileToggle');const old=await state();
+  assert(!old.referenceTone&&old.run&&old.gear===held.gear&&Math.abs(old.v-held.v)<.001);
+  await tap('profileToggle');assert((await state()).referenceTone);
+  assert.equal(await spa.evaluate(()=>referenceTone),false);
   await tap('isolate');assert((await state()).soloEngine);
   await page.locator('#loudness').fill('64');
   assert.equal((await state()).vol,'64');
@@ -64,7 +69,7 @@ const path=require('node:path');
   await tap('testGear');assert((await state()).shifts);
   for(const [width,height] of [[852,393],[390,844],[360,740],[640,320]]){
    await page.setViewportSize({width,height});
-   for(const id of ['up','down','hold','pull','testGear','returnZero','labPause','labCamera','isolate']){
+   for(const id of ['up','down','hold','pull','testGear','returnZero','labPause','labCamera','isolate','profileToggle']){
     assert(await page.evaluate(id=>{
      const a=document.getElementById(id),b=a.getBoundingClientRect();
      return b.left>=0&&b.right<=innerWidth&&a.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))

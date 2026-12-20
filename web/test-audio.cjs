@@ -9,7 +9,8 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
  const wav=fs.readFileSync(__dirname+'/spa-engine.wav').toString('base64');
  // Render the full signal at real frame intervals. Sample one steady
  // speed in each gear, measured independently of the HUD RPM.
- const bins=await page.evaluate(async({code,wav})=>{
+ for(const alternate of [false,true]){
+ const bins=await page.evaluate(async({code,wav,alternate})=>{
   const sr=44100,ac=new OfflineAudioContext(1,sr*11,sr);
   const master=ac.createGain();master.connect(ac.destination);
   let v=0;
@@ -21,7 +22,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   function step(i){
    const j=Math.floor(i/30);
    v=speeds[j];engine.update(1/30,Math.min(8,j+1),v,1);
-   motor.update(engine,0)
+   motor.update(engine,0,0,0,0,true,alternate)
   }
   step(0);
   const events=Array.from({length:329},(_,i)=>ac.suspend((i+1)/30).then(()=>{
@@ -32,7 +33,8 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   return speeds.map((_,j)=>{
    const start=j*sr+Math.round(.37*sr);
    let peak=0,freq=0;
-   for(let hz=250;hz<=690;hz+=2){
+   const target=([8028,9900,10882,11432,11804,11993,11854,11686,11686,11686,11686][j])/(alternate?40:20);
+   for(let hz=alternate?Math.floor(target)-12:250;hz<=(alternate?Math.ceil(target)+12:690);hz+=alternate?1:2){
     const k=2*Math.cos(2*Math.PI*hz/sr);
     let a=0,b=0;
     for(let i=0;i<sr/2;i++){
@@ -44,10 +46,57 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
    }
    return freq
   })
- },{code,wav});
- console.log('Rendered firing frequencies (Hz)',bins);
+ },{code,wav,alternate});
+ console.log(alternate?'B bank frequencies (Hz)':'A firing frequencies (Hz)',bins);
  const expected=[401,495,544,572,590,600,593,584,584,584,584];
- bins.forEach((hz,i)=>assert(Math.abs(hz-expected[i])<=5,'pitch mismatch at second '+i));
+ bins.forEach((hz,i)=>assert(Math.abs(hz-expected[i]/(alternate?2:1))<=5,'pitch mismatch at second '+i));
+ }
+ // Render both timbres at identical RPM, then switch without resetting.
+ // Compare low crank orders (2/3) with the exhaust orders (6/12).
+ for(const enabled of [true,false]){
+ const bands=await page.evaluate(async({code,wav,enabled})=>{
+  const sr=44100,ac=new OfflineAudioContext(1,sr*6,sr);
+  const master=ac.createGain();master.connect(ac.destination);
+  let v=91;
+  const run=true,d=500,vol={value:100};
+  const enginePack=Promise.resolve(enabled?Uint8Array.from(atob(wav),c=>c.charCodeAt(0)).buffer:null);
+  const {motor,engine}=eval(code+';({motor:buildMotor(ac,master),engine})');
+  await motor.ready;
+  engine.update(.4,8,v,1);engine.update(.4,8,v,1);
+  motor.update(engine,0,0,0,0,true,false);
+  const tasks=[2,4].map(t=>ac.suspend(t).then(()=>{
+   motor.update(engine,0,0,0,0,true,t===2);return ac.resume()
+  }));
+  const out=(await ac.startRendering()).getChannelData(0);await Promise.all(tasks);
+  const base=engine.rpm/120;
+  function power(t,order){
+   const pos=Math.round(t*sr),len=sr;
+   let max=0;
+   for(let df=-3;df<=3;df++){
+    const k=2*Math.cos(2*Math.PI*(base*order+df)/sr);
+    let a=0,b=0;
+    for(let i=0;i<len;i++){
+     const w=.5-.5*Math.cos(2*Math.PI*i/len);
+     const y=out[pos+i]*w+k*a-b;b=a;a=y
+    }
+    max=Math.max(max,a*a+b*b-k*a*b)
+   }
+   return max
+  }
+  return [0,2,4].map(t=>{
+   const segment=out.subarray(Math.round((t+.7)*sr),Math.round((t+1.7)*sr));
+   const rms=Math.sqrt(segment.reduce((s,x)=>s+x*x,0)/segment.length);
+   const peak=segment.reduce((m,x)=>Math.max(m,Math.abs(x)),0);
+   const p=[2,3,6,12].map(n=>power(t+.7,n));
+   return {rms,peak,p,ratio:(p[0]+p[1])/(p[2]+p[3])}
+  })
+ },{code,wav,enabled});
+ console.log('A/B/A low-order energy ratios',enabled,bands.map(v=>v.ratio));
+ for(const v of bands)assert(v.rms>.055&&v.rms<.35&&v.peak<1&&v.p.every(Number.isFinite));
+ assert(bands[1].ratio>1.5&&bands[1].ratio>Math.max(bands[0].ratio,bands[2].ratio)*4);
+ assert(bands[1].p[2]>1,'V6 firing component must remain audible');
+ assert(bands[0].ratio<.8&&bands[2].ratio<.8);
+ }
  // The test page can remove road, transmission and wind noise while
  // leaving the engine path live. Stress the kerb channel to hear the cut.
  const [withRoad,solo,restored]=await page.evaluate(async code=>{
