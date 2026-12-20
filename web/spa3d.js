@@ -21,6 +21,11 @@ function adaptiveResolution(scale,frameSeconds,pressure,low=.75,high=1.5){
 const sky=new T.Mesh(new T.SphereGeometry(650,36,20),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
 vertexShader:'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
 fragmentShader:'varying vec3 dir;void main(){vec3 p=normalize(dir);float sunlight=pow(max(dot(p,normalize(vec3(.4,.42,-.6))),0.),32.);gl_FragColor=vec4(mix(vec3(.85,.9,.93),vec3(.13,.42,.73),smoothstep(0.,.8,p.y))+vec3(.41,.32,.2)*sunlight,1.);}' }));
+// A chase camera should retain a little lateral inertia when the rear steps
+// out. Cockpit view stays rigidly attached so steering remains predictable.
+function cameraLateralOffset(view,lateral,lag){
+ return view===1?lateral:lateral-lag
+}
 scene.add(sky);
 scene.background=new T.Color(0x9ecbec);
 scene.fog=new T.FogExp2(0xb2cdd9,.0028);
@@ -370,7 +375,8 @@ window.renderSpa=()=>{
  car.lookAt(carTarget);
  for(const pivot of front)pivot.rotation.y=-turn*.32;
  const view=window.viewMode||0;
- const desiredPosition=sample(d-[6.65,1.32,9][view],x,[1.77,1.25,3.45][view]);
+ const cameraX=cameraLateralOffset(view,x,window.camLag||0);
+ const desiredPosition=sample(d-[6.65,1.32,9][view],cameraX,[1.77,1.25,3.45][view]);
  const desiredTarget=sample(d+[8,14,12][view],x*.84,[.6,.43,.72][view]);
  travel.copy(car.position).sub(lastCar);
  const snap=lastFrame===null||lastView!==view||travel.lengthSq()>100;

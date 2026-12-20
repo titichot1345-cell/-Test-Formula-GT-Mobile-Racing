@@ -248,3 +248,15 @@ const adaptiveResolution=vm.runInContext('('+gl.slice(gl.indexOf('function adapt
  assert.equal(state.scale,1.3);
 }
 console.log('PASS adaptive WebGL resolution degrades and recovers within device bounds');
+
+// Chase views should lag sideways movement while cockpit view remains locked
+// to the car. This keeps slides readable without making first-person steering
+// feel disconnected.
+const cameraMatch=gl.match(/function cameraLateralOffset\([^}]+\}/);
+assert(cameraMatch,'camera lateral offset helper missing');
+const cameraLateralOffset=vm.runInContext('('+cameraMatch[0]+')',world);
+assert.equal(cameraLateralOffset(1,2.4,.35),2.4);
+assert.equal(cameraLateralOffset(0,2.4,.35),2.05);
+assert.equal(cameraLateralOffset(2,-1.8,-.25),-1.55);
+assert(gl.includes('cameraLateralOffset(view,x,window.camLag||0)'),'camera lag is not connected to the WebGL camera');
+console.log('PASS chase cameras retain lateral inertia while cockpit stays attached');
