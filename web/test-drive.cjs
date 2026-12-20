@@ -32,7 +32,7 @@ const canvasContext = new Proxy({
   rotate: noop, lineTo: noop, stroke: noop, fillText: noop,
 }, { set(target, key, value) { target[key] = value; return true; } });
 
-function createGame(gamepads = []) {
+function createGame(gamepads = [], storage = new Map(), storageBlocked = false) {
   const buttons = ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp']
     .map(key => makeElement({ dataset: { k: key } }));
   const c = makeElement({ width: 320, height: 640, getContext: () => canvasContext });
@@ -55,7 +55,10 @@ function createGame(gamepads = []) {
     screen: { orientation: { angle: 0 } },
     document: { querySelectorAll: () => [], getElementById: lookup },
     navigator: { getGamepads: () => gamepads },
-    localStorage: { getItem: () => null, setItem: noop },
+    localStorage: {
+      getItem: key => storage.get(key) ?? null,
+      setItem: (key, value) => { if (storageBlocked) throw new Error('storage blocked'); storage.set(key, value); },
+    },
     window: { addEventListener: noop },
     requestAnimationFrame: noop,
     Math, Date, console,
@@ -218,4 +221,24 @@ test('gamepad steering deadzone suppresses small stick drift', () => {
   const game = createGame([pad]);
   game.start(); game.elements.mode.selectedIndex = 1; game.step(50);
   assert.ok(Math.abs(game.state().turn) < 0.0001, `small stick drift escaped the deadzone: ${game.state().turn}`);
+});
+
+test('full lap saves and reloads a 10 m best-lap reference', () => {
+  const storage = new Map();
+  const game = createGame([], storage); game.start(); game.key('ArrowUp', true);
+  for (let i = 1; i <= 2400 && game.state().lap < 2; i++) game.step(i * 50);
+  let state = game.state();
+  assert.equal(state.lap, 2, `full lap did not finish; distance=${state.d}`);
+  const raw = storage.get('spa26.pb1');
+  assert.ok(raw, 'best lap was not saved');
+  const samples = JSON.parse(raw);
+  assert.equal(samples.length, 702, `expected 701 distance samples plus finish, got ${samples.length}`);
+  assert.equal(samples[0], 0, 'lap reference must begin at zero');
+  assert.ok(samples.every((time, i) => Number.isFinite(time) && (!i || time > samples[i - 1])), 'lap sample times must be finite and increasing');
+  const reloaded = createGame([], storage);
+  assert.ok(Math.abs(reloaded.state().best - samples[701]) < 1e-9, 'best lap did not reload from storage');
+
+  const blocked = createGame([], new Map(), true); blocked.start(); blocked.key('ArrowUp', true);
+  for (let i = 1; i <= 2400 && blocked.state().lap < 2; i++) blocked.step(i * 50);
+  assert.equal(blocked.state().lap, 2, 'blocked storage should not prevent completing a lap');
 });

@@ -25,8 +25,8 @@ SOFTWARE.
 #c{pointer-events:none}#m{background:linear-gradient(90deg,#061320ed,#06132088 60%,#06132022);padding:4vh max(5vw,env(safe-area-inset-left))}h1{font-size:min(8vw,13vh);margin:2vh 0}a{color:#dbf9ff}small{display:block;margin:8px 0;font-size:11px}nav{padding:0 max(3%,env(safe-area-inset-right)) 0 max(3%,env(safe-area-inset-left));bottom:max(5%,env(safe-area-inset-bottom))}#hd{background:#edf5fa;color:#101a23}#go{margin-top:1vh}#m p{margin:7px 0}
 #wheel{position:fixed;bottom:5%;left:4%;border:8px solid #253240;border-top-color:#bfff47;border-radius:50%;width:min(33vw,41vh);aspect-ratio:1;background:#101d2dbb;font-size:22px}#shifts{position:fixed;bottom:32%;right:4%;display:flex;gap:12px}#camera{position:fixed;right:16%;top:4%}#m{background:linear-gradient(95deg,#06111cef 5%,#061320bb 47%,transparent 93%)}#m label{display:inline-flex;align-items:center;gap:6px;margin:5px 15px 5px 0}#m input[type=checkbox]{width:19px;height:19px}#m input[type=range]{width:88px}#m h1{font-size:min(8vw,10vh);line-height:.94;margin:1.5vh 0}#m p{max-width:580px}#m small{max-width:490px}#m summary{cursor:pointer;color:#cfff53;padding:8px 0}#m details{max-width:520px;touch-action:pan-y}#m select{padding:8px}#m button{margin-top:5px}#m details[open]{background:#0a1929da;padding:8px}nav button{border-radius:26px;height:21vh;background:#09162588;border:1px solid #d8eeff80}nav button:last-child{border-bottom:5px solid #c1fa40}nav button:nth-child(3){border-bottom:5px solid #ff6043}
 #controlStatus{position:fixed;z-index:3;top:23%;left:50%;transform:translateX(-50%);max-width:75%;padding:8px 12px;border-radius:8px;background:#071421e8;color:white;text-align:center;pointer-events:none}
-</style><canvas id=c></canvas><nav id=n hidden><button data-k=ArrowLeft>◀</button><button data-k=ArrowRight>▶</button><button style="margin-left:auto" data-k=ArrowDown>เบรก</button><button data-k=ArrowUp>เร่ง</button></nav><button id=pause hidden>Ⅱ</button><div id=controlStatus role=status hidden></div>
-<button id=wheel hidden>GT</button><div id=shifts hidden><button id=down>−</button><button id=up>+</button></div><button id=camera hidden>กล้อง</button><main id=m><b>FORMULA GT　 /　 BELGIUM</b><h1>SPA<br>FRANCORCHAMPS</h1>7.004 KM　 •　 TIME TRIAL · 2026<p style="font-size:12px">S1 / S2 / S3 แสดงเวลาวินาที • อิงจุดจับเวลา 2025 โดยประมาณ · ระดับความสูงจำลอง</p><p><select id=mode><option>ปุ่ม / ลูกศร</option><option>จอยเกม</option><option>เอียงมือถือ</option><option>พวงมาลัยสัมผัส</option><option>ไจโร</option></select> <label>ความไว <input id=s type=range value=55></label><label>ช่วยเลี้ยว <input id=a type=range value=65></label><label>เสียง <input id=vol type=range value=35></label><details><summary>ปรับการขับและเกียร์</summary><label>คันเร่ง<input type=range id=power min=35 value=100></label><label>แรงเบรก<input type=range id=stopping min=35 value=100></label><label>กันล้อฟรี<input id=tc type=range value=40></label><label><input id=manual type=checkbox>เกียร์มือ Q/E</label><label><input id=autoGas type=checkbox>เร่งอัตโนมัติ</label><label><input id=autoBrake type=checkbox>ช่วยเบรกก่อนโค้ง</label><label><input id=slide type=checkbox>ไล่น้ำหนักแป้นด้วยการลากขึ้น</label></details><button id=go>เริ่มขับ　→</button> <button id=reset>เริ่มใหม่</button> <button hidden id="hd">โหลดรถ HD · 26 MB</button><select id="graphics" aria-label="กราฟิก"><option value="auto">3D อัตโนมัติ</option><option value="cpu">3D แบบ CPU</option><option value="lite">2D ประหยัดพลังงาน</option></select><small id="quality">โหมดเบา · กำลังตรวจสอบ 3D</small><small><a href="https://sketchfab.com/3d-models/f1-2026-concept-polygon-model-ea3bde709b1e4dc9b0ec8557d106ed42" target="_blank" rel="noopener">F1 2026 concept · Qvist_designs</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://github.com/filan214/F1---2026-Car-Details/blob/71fafa72b34bfbed07a01d8bc93b969246e7b4e2/dist/models/ATTRIBUTION.md" target="_blank" rel="noopener">APEX adaptation</a> · regrouped, recolored, scaled &amp; rotated</small></main>
+@media(max-width:540px){#camera{right:calc(3% + 48px)}#camera,#pause{padding:9px}#shifts{bottom:29%}}</style><canvas id=c></canvas><nav id=n hidden><button data-k=ArrowLeft>◀</button><button data-k=ArrowRight>▶</button><button style="margin-left:auto" data-k=ArrowDown>เบรก</button><button data-k=ArrowUp>เร่ง</button></nav><button id=pause hidden>Ⅱ</button><div id=controlStatus role=status hidden></div>
+<button id=wheel hidden>GT</button><div id=shifts hidden><button id=down>−</button><button id=up>+</button></div><button id=camera hidden>กล้อง</button><main id=m><b>FORMULA GT　 /　 BELGIUM</b><h1>SPA<br>FRANCORCHAMPS</h1>7.004 KM　 •　 TIME TRIAL · 2026<p style="font-size:12px">Δ BEST เทียบรอบเร็วสุดในเครื่อง • สีเขียวคือเร็วขึ้น • อิงจุดจับเวลา 2025 โดยประมาณ · ระดับความสูงจำลอง</p><p><select id=mode><option>ปุ่ม / ลูกศร</option><option>จอยเกม</option><option>เอียงมือถือ</option><option>พวงมาลัยสัมผัส</option><option>ไจโร</option></select> <label>ความไว <input id=s type=range value=55></label><label>ช่วยเลี้ยว <input id=a type=range value=65></label><label>เสียง <input id=vol type=range value=35></label><details><summary>ปรับการขับและเกียร์</summary><label><input id=coach type=checkbox checked>เตือนจุดเบรก</label><label>คันเร่ง<input type=range id=power min=35 value=100></label><label>แรงเบรก<input type=range id=stopping min=35 value=100></label><label>กันล้อฟรี<input id=tc type=range value=40></label><label><input id=manual type=checkbox>เกียร์มือ Q/E</label><label><input id=autoGas type=checkbox>เร่งอัตโนมัติ</label><label><input id=autoBrake type=checkbox>ช่วยเบรกก่อนโค้ง</label><label><input id=slide type=checkbox>ไล่น้ำหนักแป้นด้วยการลากขึ้น</label></details><button id=go>เริ่มขับ　→</button> <button id=reset>เริ่มใหม่</button> <button hidden id="hd">โหลดรถ HD · 26 MB</button><select id="graphics" aria-label="กราฟิก"><option value="auto">3D อัตโนมัติ</option><option value="cpu">3D แบบ CPU</option><option value="lite">2D ประหยัดพลังงาน</option></select><small id="quality">โหมดเบา · กำลังตรวจสอบ 3D</small><small><a href="https://sketchfab.com/3d-models/f1-2026-concept-polygon-model-ea3bde709b1e4dc9b0ec8557d106ed42" target="_blank" rel="noopener">F1 2026 concept · Qvist_designs</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://github.com/filan214/F1---2026-Car-Details/blob/71fafa72b34bfbed07a01d8bc93b969246e7b4e2/dist/models/ATTRIBUTION.md" target="_blank" rel="noopener">APEX adaptation</a> · regrouped, recolored, scaled &amp; rotated</small></main>
 <script>
 const points=[[0,0],[-114,-198],[-115,-207],[-110,-215],[-99,-219],[-87,-215],[-50,-197],[41,-153],[84,-126],[130,-93],[170,-59],[202,-24],[376,183],[388,194],[409,207],[446,232],[463,248],[477,270],[485,290],[491,312],[496,354],[499,369],[504,382],[514,400],[600,537],[654,624],[669,656],[679,680],[690,719],[759,958],[863,1320],[888,1407],[889,1421],[887,1437],[878,1449],[866,1460],[850,1468],[841,1477],[835,1488],[830,1503],[831,1519],[852,1613],[851,1629],[848,1644],[837,1660],[823,1671],[584,1836],[569,1842],[554,1843],[538,1838],[525,1829],[516,1815],[512,1802],[511,1787],[516,1773],[524,1759],[536,1749],[641,1685],[652,1673],[658,1662],[661,1648],[660,1631],[616,1504],[603,1452],[572,1293],[557,1201],[554,1185],[546,1168],[536,1155],[521,1140],[504,1129],[486,1122],[466,1119],[404,1114],[380,1117],[358,1123],[336,1133],[318,1145],[297,1164],[284,1184],[269,1211],[210,1359],[157,1491],[145,1511],[132,1525],[114,1536],[95,1541],[78,1542],[61,1538],[46,1531],[22,1515],[6,1509],[-14,1505],[-33,1508],[-51,1513],[-66,1524],[-75,1536],[-87,1552],[-184,1704],[-194,1713],[-205,1719],[-220,1722],[-236,1721],[-249,1715],[-315,1667],[-354,1639],[-363,1627],[-373,1611],[-379,1597],[-383,1579],[-384,1561],[-381,1540],[-374,1522],[-366,1498],[-353,1462],[-330,1422],[-305,1387],[-268,1345],[-205,1283],[-168,1254],[-136,1236],[26,1152],[49,1137],[72,1120],[92,1100],[110,1079],[126,1057],[148,1017],[166,978],[206,888],[213,869],[217,848],[218,822],[214,798],[190,737],[164,669],[132,585],[124,554],[117,516],[112,482],[109,452],[100,317],[102,308],[107,301],[116,299],[130,301],[145,301],[155,299],[161,292],[163,284],[159,273],[107,188],[0,0]];
 const g=c.getContext('2d'),L=7004,D=[0],K={},cl=(x,b=1)=>Math.max(-b,Math.min(b,x));
@@ -94,7 +94,22 @@ if(wheel){
   field.onchange=()=>{try{localStorage.setItem(key,JSON.stringify(field[prop]))}catch{}}
  }
 }
-let slip=0;let v=0,d=0,x=0,turn=0,time=0,best=0,lap=1,run=false,last=0,tilt=0,ctx,gain,osc,W,H;
+let slip=0;let v=0,d=0,x=0,turn=0,time=0,best=0,lap=1,run=false,last=0,tilt=0,ctx,gain,osc,engineFilter,W,H;
+let heardGear=1,shiftPulse=0;
+// Sample the lap by distance so the reference survives pauses and frame-rate changes.
+const pbKey='spa26.pb1',endIndex=Math.ceil(L/10);
+let reference=null,trace=[0],brakeCue=false;
+try{
+ const stored=JSON.parse(localStorage.getItem(pbKey));
+ if(Array.isArray(stored)&&stored.length===endIndex+1&&stored[0]===0&&
+ stored.every((t,i)=>Number.isFinite(t)&&(!i||t>stored[i-1]))){
+  reference=stored;best=stored[endIndex]
+ }
+}catch{}
+function paceDelta(m,t){
+ const i=Math.min(endIndex-1,Math.floor(m/10)),u=(m-i*10)/Math.min(10,L-i*10);
+ return t-(reference[i]+(reference[i+1]-reference[i])*u)
+}
 function resize(){W=c.width=innerWidth;H=c.height=innerHeight}resize();onresize=resize;
 function clearKeys(){
  resetWheel();tilt=gyroInput=0;tiltCenter=gyroTime=sensorAngle=null;
@@ -145,9 +160,9 @@ function play(ok){run=ok;
  n.children[0].hidden=n.children[1].hidden=useWheel;
  el('camera').hidden=!ok||!window.active3D;el('shifts').hidden=!ok||!el('manual').checked;
  }
- m.hidden=ok;n.hidden=pause.hidden=!ok;clearKeys();if(gain)gain.gain.value=0}
+ m.hidden=ok;n.hidden=pause.hidden=!ok;clearKeys();if(gain){gain.gain.cancelScheduledValues(ctx.currentTime);gain.gain.value=0}}
 pause.onclick=()=>{play(false);go.textContent='ขับต่อ　→'};onblur=()=>{if(run)pause.click()};
-reset.onclick=()=>{selectedGear=1;splits=[];previous=[];trapSpeed=0;slip=v=d=x=time=turn=0;lap=1;go.textContent='เริ่มขับ　→'};
+reset.onclick=()=>{trace=[0];brakeCue=false;selectedGear=heardGear=1;shiftPulse=0;splits=[];previous=[];trapSpeed=0;slip=v=d=x=time=turn=0;lap=1;go.textContent='เริ่มขับ　→'};
 go.onclick=()=>{
  play(true);
  showControlStatus('');
@@ -168,11 +183,32 @@ go.onclick=()=>{
    }catch{ready('denied')}
   }
  }
- if(!ctx&&window.AudioContext){ctx=new AudioContext();gain=ctx.createGain();gain.connect(ctx.destination);osc=[1,1.51,3.03].map((r,i)=>{let o=ctx.createOscillator();o.type=i?'triangle':'sawtooth';o.connect(gain);o.start();return o})}ctx?.resume()
+ startEngineAudio();
+};
+function startEngineAudio(){
+ const Audio=window.AudioContext||window.webkitAudioContext;
+ if(!Audio)return;
+ try{
+  if(!ctx){
+   ctx=new Audio();
+   gain=ctx.createGain();gain.gain.value=0;gain.connect(ctx.destination);
+   engineFilter=ctx.createBiquadFilter();
+   engineFilter.type='lowpass';engineFilter.frequency.value=1100;engineFilter.Q.value=.85;
+   engineFilter.connect(gain);
+   // A four-stroke V6 fires three times per crankshaft revolution.
+   osc=[['triangle',1,.62],['sawtooth',.5,.23],['sawtooth',2,.15]].map(([type,ratio,level])=>{
+    const voice=ctx.createOscillator(),mix=ctx.createGain();
+    voice.type=type;mix.gain.value=level;voice.connect(mix);mix.connect(engineFilter);
+    voice.start();
+    return {voice,ratio};
+   });
+  }
+  ctx.resume().catch(()=>{});
+ }catch{}
 };
 function poly(color,...p){g.fillStyle=color;g.beginPath();for(let i=0;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fill()}
 function rect(color,...p){g.fillStyle=color;g.fillRect(...p)}
-function clock(t){return Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0')}
+function clock(t){const cs=Math.round(t*100);return Math.floor(cs/6000)+':'+((cs%6000)/100).toFixed(2).padStart(5,'0')}
 function gamepadSteering(value){
  const axis=Number.isFinite(value)?cl(value):0,deadzone=.12;
  return Math.sign(axis)*Math.max(0,Math.abs(axis)-deadzone)/(1-deadzone);
@@ -180,22 +216,32 @@ function gamepadSteering(value){
 function frame(now){
  let dt=Math.min(.05,(now-last)/1000);last=now;
  if(!el('manual')?.checked){while(selectedGear<8&&v>maxSpeed[selectedGear]*.95)selectedGear++;while(selectedGear>1&&v<maxSpeed[selectedGear-1]*.78)selectedGear--}
- let gear=selectedGear,rpm=2400+Math.min(1,v/maxSpeed[gear])*9900;
+ let gear=selectedGear;
  if(run){
  if(sensorDeadline&&Date.now()>sensorDeadline)fallbackControls('ไม่ได้รับข้อมูลจากเซ็นเซอร์');
  let pad=null;try{if(mode.selectedIndex===1)pad=Array.from(navigator.getGamepads?.()||[]).find(Boolean)}catch{}
  const plus=!!pad?.buttons?.[5]?.pressed,minus=!!pad?.buttons?.[4]?.pressed;
  if(plus&&!previousUp)shift(1);if(minus&&!previousDown)shift(-1);previousUp=plus;previousDown=minus;
+ gear=selectedGear;
+ shiftPulse=Math.max(0,shiftPulse-dt);
+ if(gear!==heardGear){
+  shiftPulse=gear>heardGear ? .17 : .12;
+  heardGear=gear;
+ }
  const held=(key)=>Math.max(K[key]||0,pointerInputs[key]||0);
  let gas=Math.max(held('ArrowUp'),pad?.buttons?.[7]?.value||0),brake=Math.max(held('ArrowDown'),pad?.buttons?.[6]?.value||0);
  let input=held('ArrowRight')-held('ArrowLeft')||(mode.selectedIndex===2?tilt:mode.selectedIndex===3?hand:mode.selectedIndex===4?gyroInput:gamepadSteering(pad?.axes?.[0]));
  turn+=(cl(input*(.45+s.value/100))-turn)*Math.min(1,dt*7);
  let curve=Math.sin(angle(d+9)-angle(d-9))/18;
  // Gameplay approximation: recoverable gravel/grass drag, no lateral motion at rest.
- if(el('autoBrake')?.checked){
- for(let u=8;u<175;u+=8){
+ brakeCue=false;
+ const autoStop=el('autoBrake')?.checked;
+ if(v>9&&(autoStop||el('coach')?.checked)){
+ for(let u=8;u<230;u+=8){
   const curvature=Math.abs(Math.sin(angle(d+u+9)-angle(d+u-9))/18);
-  if(v*v>15/Math.max(.0001,curvature)+48*(u-8)){brake=Math.max(brake,.85);break}
+  if(v*v>15/Math.max(.0001,curvature)+48*(u-8)*Number(el('stopping')?.value??100)/100){
+    brakeCue=true;if(autoStop)brake=Math.max(brake,.85);break
+  }
  }}
  if(el('autoGas')?.checked)gas=1;
  gas*=Number(el('power')?.value??100)/100;
@@ -221,13 +267,26 @@ function frame(now){
  d+=v*dt;if(d>0||lap>1||time>0)time+=dt;
  const crossing=mark=>before<mark&&d>=mark;
  const stamp=mark=>time-(d-mark)/v;
+ const nextMark=(Math.floor(before/10)+1)*10;
+ if(nextMark<L&&crossing(nextMark))trace.push(stamp(nextMark));
  if(crossing(trap))trapSpeed=Math.round(v*3.6);
  if(crossing(S1))splits.push(stamp(S1));
  if(crossing(S2))splits.push(stamp(S2)-splits[0]);
  if(d>=L){let finish=stamp(L);
+ if((!best||finish<best)&&trace.length===endIndex){
+   reference=[...trace,finish];
+   try{localStorage.setItem(pbKey,JSON.stringify(reference))}catch{}
+ }
+ trace=[0];
  previous=[...splits,finish-splits[0]-splits[1]];splits=[];
  d-=L;best=best?Math.min(best,finish):finish;time-=finish;lap++}
- if(gain){gain.gain.setTargetAtTime(vol.value*.00065*(.35+gas),ctx.currentTime,.03);osc.forEach((o,i)=>o.frequency.setTargetAtTime(rpm/40*[1,1.51,3.03][i],ctx.currentTime,.025))}
+ if(gain&&osc&&engineFilter){
+  const now=ctx.currentTime,rpm=2400+Math.min(1,v/maxSpeed[gear])*9900;
+  const firingHz=rpm/60*3,load=cl(gas),shiftCut=Math.max(.28,1-shiftPulse*5);
+  gain.gain.setTargetAtTime(vol.value/100*(.025+load*.115)*shiftCut,now,.025);
+  engineFilter.frequency.setTargetAtTime(firingHz*(2.1+load*3.2),now,.045);
+  for(const {voice,ratio} of osc)voice.frequency.setTargetAtTime(firingHz*ratio,now,.036);
+ }
  }
  const [X,Y]=pos(d);
  const graphics=el('graphics')?.value||'auto';
@@ -279,13 +338,24 @@ function frame(now){
  rect('#081725dd',12,72,185,45);
  g.fillStyle='#bcff48';g.fillText('S'+(splits.length+1)+'  •  TRAP '+(trapSpeed||'—')+' km/h',22,89);
  g.fillStyle='white';g.fillText([0,1,2].map(i=>(splits[i]??previous[i])?.toFixed(2)??'—').join(' / '),22,108);
+ if(reference){
+   const delta=paceDelta(d,time);
+   rect('#081725ee',12,119,185,24);
+   g.fillStyle=delta<=0?'#bcff48':'#ff947c';g.font='bold 14px monospace';
+   g.fillText('Δ BEST   '+(delta>0?'+':'')+delta.toFixed(2)+' s',22,136)
+ }
+ if(run&&brakeCue&&el('coach')?.checked&&Math.abs(x)<=6){
+   rect('#c83218ef',W/2-49,H*.66,98,26);
+   g.textAlign='center';g.fillStyle='white';g.font='bold 15px Arial';
+   g.fillText(el('autoBrake')?.checked?'ช่วยเบรก':'เบรก',W/2,H*.66+18);g.textAlign='left';
+ }
  g.save();g.translate(W-79,104);g.scale(.043,.043);g.translate(-250,-810);g.strokeStyle='white';g.lineWidth=48;g.beginPath();points.forEach(p=>g.lineTo(...p));g.stroke();g.fillStyle='#c4ff32';g.beginPath();g.arc(X,Y,110,0,7);g.fill();g.restore();
- rect('#081725e0',W/2-68,H-42,136,38);g.fillStyle='#cfff53';g.font='bold 17px monospace';g.textAlign='center';g.fillText(Math.round(v*3.6)+' km/h  G'+gear,W/2,H-17);g.textAlign='left';requestAnimationFrame(frame)
+ rect('#081725e0',W/2-68,H-42,136,38);g.fillStyle=shiftPulse>0?'#fff1a6':'#cfff53';g.font='bold 17px monospace';g.textAlign='center';g.fillText(Math.round(v*3.6)+' km/h  G'+gear,W/2,H-17);g.textAlign='left';requestAnimationFrame(frame)
 }requestAnimationFrame(frame)
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
-import('./cpu3d.js?v=27b').catch(console.warn);
+import('./cpu3d.js?v=28').catch(console.warn);
 if(document.createElement('canvas').getContext('webgl2')){
  import('./spa3d.js?v=27b').catch(console.warn)
 }

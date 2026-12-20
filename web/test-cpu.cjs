@@ -4,7 +4,7 @@ const file=name=>fs.readFileSync(require('path').join(__dirname,name),'utf8');
 const source=file('index.html').split('<script>')[1].split('</script>')[0];
 let paths=0;
 function check(...coords){assert(coords.every(Number.isFinite));paths++}
-const ctx={moveTo:check,lineTo:check,fillRect:check,beginPath(){},closePath(){},fill(){},createLinearGradient(){return {addColorStop(){}}}};
+const ctx={save(){},restore(){},ellipse:check,arc:check,moveTo:check,lineTo:check,fillRect:check,beginPath(){},closePath(){},fill(){},createLinearGradient(){return {addColorStop(){}}}};
 const world=vm.createContext({window:{},g:ctx,W:852,H:393,d:0,x:0,v:40,turn:.1});
 vm.runInContext(source.slice(source.indexOf('const points='),source.indexOf('const g=c.'))+';const L=7004,D=[0];'+source.slice(source.indexOf('points.slice(1)'),source.indexOf('const el='))+';function rect(col,...p){g.fillRect(...p)}function poly(col,...p){g.lineTo(...p)}',world);
 vm.runInContext(file('cpu3d.js'),world);
