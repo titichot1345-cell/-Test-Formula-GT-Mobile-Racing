@@ -33,10 +33,19 @@ function mat(color){if(!colors.has(color))colors.set(color,new T.MeshStandardMat
 function box(parent,col,w,h,l,X,Y,Z){
  const o=new T.Mesh(new T.BoxGeometry(w,h,l),mat(col));o.position.set(X,Y,Z);parent.add(o);return o
 }
-const xyz=[],rgb=[],plainVerge=new T.Color(0x929d99);
+// Keep all triangles, but partition the static world into small meshes.
+ // Three.js can reject each off-screen chunk before sending vertices to the GPU.
+const sectionLength=160,trackChunks=new Map();
+function trackChunk(t){
+ const key=Math.floor(((t%L+L)%L)/sectionLength);
+ if(!trackChunks.has(key))trackChunks.set(key,{xyz:[],rgb:[]});
+ return trackChunks.get(key)
+}
+const plainVerge=new T.Color(0x929d99);
 function band(l,r,h1,h2,color,alt=color,period=3){
  const a=new T.Color(color),b=new T.Color(alt);
  for(let i=0;i<N;i++){
+ const {xyz,rgb}=trackChunk(i*step);
  const j=(i+1)%N,shade=color===0xe53720&&Math.abs(curvatureAt(i*step+1))<=.0015?plainVerge:Math.floor(i/period)%2?a:b;
  for(let [k,q,h] of [[i,l,h1],[j,l,h1],[i,r,h2],[i,r,h2],[j,l,h1],[j,r,h2]]){
  const p=road[k],s=side[k];xyz.push(p.x+s.x*q,p.y+h,p.z+s.z*q);rgb.push(shade.r,shade.g,shade.b)
@@ -69,6 +78,22 @@ function valley(points){
  return {nx,nz,x0,z0,size,y,ground}
 }
 const floorData=valley(road);
+function* terrainTiles(nx,nz,points,normals,size){
+ for(let z=0;z<nz-1;z+=size)for(let x=0;x<nx-1;x+=size){
+  const w=Math.min(size,nx-1-x)+1,h=Math.min(size,nz-1-z)+1;
+  const xyz=[],ns=[],indices=[];
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+   const k=((z+j)*nx+x+i)*3;
+   xyz.push(points[k],points[k+1],points[k+2]);
+   ns.push(normals[k],normals[k+1],normals[k+2])
+  }
+  for(let j=0;j<h-1;j++)for(let i=0;i<w-1;i++){
+   const a=j*w+i,b=a+w,c=b+1,d=a+1;
+   indices.push(a,b,d,b,c,d)
+  }
+  yield {xyz,normals:ns,indices}
+ }
+}
 {
  const {nx,nz,x0,z0,size,y}=floorData;
  const geo=new T.PlaneGeometry((nx-1)*size,(nz-1)*size,nx-1,nz-1);
@@ -76,12 +101,25 @@ const floorData=valley(road);
  geo.translate(x0+(nx-1)*size/2,0,z0+(nz-1)*size/2);
  for(let i=0;i<y.length;i++)geo.attributes.position.setY(i,y[i]);
  geo.computeVertexNormals();
- scene.add(new T.Mesh(geo,new T.MeshLambertMaterial({color:0x587e40})))
+ // Copy the original shared heights and normals into overlapping tiles.
+ // The border vertices retain identical coordinates/normals across tiles.
+ const material=new T.MeshLambertMaterial({color:0x587e40});
+ const points=geo.attributes.position.array,normals=geo.attributes.normal.array;
+ for(const tile of terrainTiles(nx,nz,points,normals,32)){
+  const mesh=new T.BufferGeometry();
+  mesh.setAttribute('position',new T.Float32BufferAttribute(tile.xyz,3));
+  mesh.setAttribute('normal',new T.Float32BufferAttribute(tile.normals,3));
+  mesh.setIndex(tile.indices);
+  mesh.computeBoundingSphere();
+  scene.add(new T.Mesh(mesh,material))
+ }
+ geo.dispose()
 }
 // Join both verges to the floor with a sloped grassy bank.
 function bank(q){
  const tone=new T.Color(0x628a44);
  for(let i=0;i<N;i++){
+  const {xyz,rgb}=trackChunk(i*step);
   const j=(i+1)%N;
   for(const [k,outer] of [[i,0],[j,0],[i,1],[i,1],[j,0],[j,1]]){
    const p=road[k],s=side[k],offset=q*(barrier+outer*(28-barrier));
@@ -103,12 +141,12 @@ for(let q of [-1,1]){
 }
 // Batch all stands, pit buildings, grid paint and markers with track geometry.
 for(const tiles of trackDetails.values())for(const [color,vertices] of tiles){
+ const {xyz,rgb}=trackChunk(vertices[0][0]);
  const shade=new T.Color(color),quad=vertices.map(p=>sample(...p));
  for(const i of [0,1,2,0,2,3]){
   const p=quad[i];xyz.push(p.x,p.y,p.z);rgb.push(shade.r,shade.g,shade.b)
  }
 }
-const mesh=new T.BufferGeometry();mesh.setAttribute('position',new T.Float32BufferAttribute(xyz,3));mesh.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
 const asphalt=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
 asphalt.onBeforeCompile=shader=>{
  shader.vertexShader='varying vec3 world;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworld=position;');
@@ -118,7 +156,14 @@ asphalt.onBeforeCompile=shader=>{
  float grit=fract(sin(dot(grid,vec2(12.9898,78.233)))*43758.5453);
  diffuseColor.rgb*=1.+(grit-.5)*.43*detail;`);
 };
-scene.add(new T.Mesh(mesh,asphalt));
+for(const {xyz,rgb} of trackChunks.values()){
+ const mesh=new T.BufferGeometry();
+ mesh.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+ mesh.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+ mesh.computeBoundingSphere();
+ scene.add(new T.Mesh(mesh,asphalt))
+}
+trackChunks.clear();
 let seed=43;function rand(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
 // Exclude trees near every part of the circuit, including adjacent hairpins.
 // The grid makes this a small, one-time startup cost rather than a per-frame test.
