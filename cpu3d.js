@@ -10,7 +10,11 @@ const route=Array.from({length:L},(_,i)=>{
 });
 function at(t,off=0,h=0){
  const f=(t%L+L)%L,k=Math.floor(f),p=route[k],q=route[(k+1)%L],u=f-k;
- return [p[0]+(q[0]-p[0])*u+off*p[3],p[1]+(q[1]-p[1])*u+off*p[4],p[2]+(q[2]-p[2])*u+h]
+ // Interpolate the lateral direction too. Holding it for a full metre
+ // made the car and camera jump independently in tight bends.
+ const nx=p[3]+(q[3]-p[3])*u,ny=p[4]+(q[4]-p[4])*u;
+ const scale=u&&off?off/Math.sqrt(nx*nx+ny*ny):off;
+ return [p[0]+(q[0]-p[0])*u+scale*nx,p[1]+(q[1]-p[1])*u+scale*ny,p[2]+(q[2]-p[2])*u+h]
 }
 // Check each candidate against all nearby sections, including across the lap seam.
 const treeCell=32,treeGrid=new Map();
