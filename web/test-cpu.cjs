@@ -83,3 +83,16 @@ for(const [key,tiles] of trackDetails){
 }
 assert.equal(grid,20*3);
 console.log('PASS Spa circuit geometry, 20 grid slots and six sets of distance boards');
+
+// The eye, look target and car must cross metre boundaries smoothly off-centre.
+const worst=vm.runInContext(`(()=>{
+ let jump=0,where=0;
+ for(let i=0;i<L;i++)for(const lateral of [-6,6]){
+  const a=at(i-.0001,lateral),b=at(i+.0001,lateral);
+  const delta=Math.hypot(a[0]-b[0],a[1]-b[1]);
+  if(delta>jump){jump=delta;where=i}
+ }
+ return {jump,where}
+})()`,world);
+console.log('Max offset displacement over 0.2 mm of travel (m)',worst);
+assert(worst.jump<.001,'offset camera jumped at a metre boundary');
