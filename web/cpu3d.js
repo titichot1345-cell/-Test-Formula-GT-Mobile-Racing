@@ -102,6 +102,13 @@ block(0,-2.03,.64,1.51,.32,.065,red,deep);
 block(0,-2.04,.84,1.55,.34,.105,grey,ink);
 block(0,-2.04,.94,1.55,.32,.025,red,deep);
 block(0,-1.96,.23,.14,.08,.14,'#ff8450','#ff2711');
+// Rear wing end stripes and diffuser use the same projection as the chassis.
+for(const sign of [-1,1]){
+ for(const x of [.55,.64,.73])carFaces.push(['#cefa41',[
+  [sign*(x-.03),-2.215,.84],[sign*(x+.03),-2.215,.84],
+  [sign*(x+.03),-2.215,.94],[sign*(x-.03),-2.215,.94]]]);
+ for(const x of [.17,.32,.47])block(sign*x,-1.91,.08,.028,.46,.16,grey,ink)
+}
 // A straight, flat test road with no lap seam. Render a fixed number of
 // roadside objects around the camera, regardless of total distance.
 function runway(project,face,eye,horizon,focal){
@@ -295,6 +302,11 @@ function paint(){
    const vertices=corners.map(point=>project(point,true));
    const pts=vertices.some(p=>p[2]<near)?clipTile(vertices):vertices;
    if(pts.length>=3)face(color,pts)
+  }
+  if(window.showLine&&i>=0&&i<39){
+   const left=guideOffset(t),right=guideOffset(t+2);
+   const p=a(left-.34),r=a(left+.34),s=project(at(t+2,right+.29)),u=project(at(t+2,right-.29));
+   if(p&&r&&s&&u)face(guideColors[guideTone(t,v)],[p,r,s,u])
   }
   if(t%L===0)face('#fff',[a(-6),a(6),project(at(.55,6)),project(at(.55,-6))]);
   for(let q of [-1,1]){

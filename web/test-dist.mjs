@@ -30,6 +30,20 @@ try {
       await page.keyboard.up('ArrowUp');
       if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + (gpu ? '/gpu.png' : '/cpu.png') });
       assert.equal(await page.evaluate(() => window.lastView), gpu ? 'gpu' : 'cpu');
+      assert.equal(await page.evaluate(() => window.showLine), true);
+      await page.evaluate(() => { d=145; v=65; });
+      await page.waitForFunction(() => d>146 && d<210);
+      if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + (gpu ? '/bend-gpu.png' : '/bend-cpu.png') });
+      await page.tap('#pause');
+      await page.tap('#openSetup');
+      await page.uncheck('#coach');
+      await page.tap('#done');
+      await page.tap('#go');
+      await page.waitForFunction(() => run && !window.showLine);
+      await page.reload();
+      await page.waitForFunction(mode => window.lastView === mode, gpu ? 'gpu' : 'cpu');
+      assert.equal(await page.isChecked('#coach'), false);
+      assert.equal(await page.evaluate(() => window.showLine), false);
       assert.deepEqual(errors, []);
       console.log('PASS nested production drive', gpu ? 'WebGL2' : 'CPU');
     } finally {

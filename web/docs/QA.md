@@ -1,3 +1,9 @@
+# Phase 02 • 21 Dec 2026 • Spa visual guidance
+
+Base 8379df71. Run npm run check, npm run test:browser and npm run test:dist with CHROMIUM set. All passed in Chromium 143 with 852×393 touch emulation. Set SHOTS to an existing directory to capture start and first braking zone in CPU and WebGL2. Both showed green on launch and yellow/red approaching La Source at the injected test speed of 65 m/s. Turning off Racing Line persisted after reload. The engine lab stays separate.
+
+The suggested path uses smoothed curvature and a 3.65 m lateral bound. Green, amber and red mean accelerate, lift and brake. The estimated speed envelope uses 15 m/s² lateral and 24 m/s² braking scaled by the brake control. These are gameplay estimates, not surveyed telemetry. Automatic braking stays independent. All 7,004 metre samples passed bounds and wrapping checks. No claim of physical Android frame rate or optimal lap times.
+
 # Phase 01 • 21 Dec 2026 • Foundation / QA
 
 Node 24.24.0, Linux, Chromium 143.0.7499.0, mobile viewport 852×393. All eight source blobs matched the branch base before changes. Local npm ci with registry succeeded after offline ENOTCACHED. System Chromium wrapper lacked its executable, so CHROMIUM selected a temporary Chromium binary.
