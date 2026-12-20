@@ -23,6 +23,43 @@ const treeCell=32,treeGrid=new Map();
 for(let i=0;i<route.length;i+=4){const p=route[i],key=Math.floor(p[0]/treeCell)+','+Math.floor(p[1]/treeCell);if(!treeGrid.has(key))treeGrid.set(key,[]);treeGrid.get(key).push(p)}
 function treeClear(p){const gx=Math.floor(p[0]/treeCell),gy=Math.floor(p[1]/treeCell);for(let x=gx-1;x<=gx+1;x++)for(let y=gy-1;y<=gy+1;y++)for(const q of treeGrid.get(x+','+y)||[])if((p[0]-q[0])**2+(p[1]-q[1])**2<22**2)return false;return true}
 const treeOK=engineTest?[]:Array.from({length:Math.ceil(L/4)},(_,i)=>[-1,1].map(q=>treeClear(at(i*4,q*(24+3*Math.sin(i*7))))));
+// The CPU view used a flat, screen-space horizon. On steep uphill sections
+// the grass was below the trees and barriers, leaving visible strips of sky.
+// Project the actual roadside grades as a continuous ground silhouette.
+const terrainOffsets=[-128,-52,-12,12,52,128];
+const vergeHeight=q=>-Math.min(6.8,Math.max(0,Math.abs(q)-barrier)*.17);
+let terrainRows=null;
+function roadsideOutline(project,clipTile,base,horizon){
+ if(!terrainRows)terrainRows=Array.from({length:L/4},(_,i)=>terrainOffsets.map(q=>at(i*4,q,vergeHeight(q))));
+ const spacing=4,last=Math.ceil(W/spacing),ys=new Float32Array(last+1).fill(horizon);
+ const edge=(a,b)=>{
+  if(a[2]<.22||b[2]<.22){
+   const clipped=clipTile([a,b]);if(clipped.length<2)return;
+   // A two-point polygon clipped at the near plane has one duplicate.
+   [a,b]=[clipped[0],clipped[clipped.length-1]];
+   if(a[0]===b[0]&&a[1]===b[1])b=clipped[1]
+  }
+  if(a[0]>b[0])[a,b]=[b,a];
+  if(b[0]<0||a[0]>W)return;
+  const from=Math.max(0,Math.floor(a[0]/spacing)),to=Math.min(last,Math.ceil(b[0]/spacing));
+  const span=b[0]-a[0];
+  for(let j=from;j<=to;j++){
+   const f=span>1e-6?Math.max(0,Math.min(1,(Math.min(W,j*spacing)-a[0])/span)):0;
+   const y=span>1e-6?a[1]+(b[1]-a[1])*f:Math.min(a[1],b[1]);
+   ys[j]=Math.min(ys[j],y)
+  }
+ };
+ let prev=null;
+ for(let i=-3;i<=77;i++){
+  const k=((base/4+i)%terrainRows.length+terrainRows.length)%terrainRows.length;
+  const row=terrainRows[k].map(p=>project(p,true));
+  for(let j=0;j<row.length;j++){
+   if(j)edge(row[j-1],row[j]);if(prev)edge(prev[j],row[j]);
+  }
+  prev=row
+ }
+ return Array.from(ys,(y,i)=>[Math.min(W,i*spacing),Math.max(-H,y)])
+}
 const scenery=new Map();
 for(const [key,tiles] of trackDetails)scenery.set(key,tiles.map(([col,pts])=>[col,pts.map(p=>at(...p))]));
 const carFaces=[];
@@ -202,9 +239,11 @@ function paint(){
  if(engineTest)runway(project,face,eye,horizon,focal);
  else{
  const step=4,base=Math.floor(d/step)*step;
+ const outline=roadsideOutline(project,clipTile,base,horizon);
+ face('#638346',[[0,H],...outline,[W,H]]);
  // Paint the entire forest behind the drivable surface, including overlapping bends.
  for(let i=76;i>=-3;i--){
-  const t=base+i*step,k=t/step,a=q=>project(at(t,q));
+  const t=base+i*step,k=t/step,a=q=>project(at(t,q,vergeHeight(q)));
   for(const q of [-1,1]){
     const m=(t+L)%L;
     if(pitZone(m))continue;
