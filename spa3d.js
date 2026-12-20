@@ -84,7 +84,7 @@ function bank(q){
  for(let i=0;i<N;i++){
   const j=(i+1)%N;
   for(const [k,outer] of [[i,0],[j,0],[i,1],[i,1],[j,0],[j,1]]){
-   const p=road[k],s=side[k],offset=q*(14+outer*14);
+   const p=road[k],s=side[k],offset=q*(barrier+outer*(28-barrier));
    const X=p.x+s.x*offset,Z=p.z+s.z*offset;
    xyz.push(X,outer?floorData.ground(X,Z)-2.5:p.y,Z);rgb.push(tone.r,tone.g,tone.b)
   }
@@ -93,8 +93,13 @@ function bank(q){
 band(-6,6,0,0,0x45484b,0x484b4d,8);
 for(let q of [-1,1]){
  band(6*q,6.16*q,0,0,0xffffff);band(6.16*q,7*q,0,.065,0xe53720,0xf1ce39);
- band(7*q,9*q,.065,-.04,0x718376);band(9*q,14*q,-.04,0,0x739952,0x759b54,8);
- band(14*q,14*q,0,.88,0x99a2a3,0xaeb5b6,4);bank(q);
+ band(7*q,9*q,.065,-.04,0x718376);band(9*q,barrier*q,-.04,0,0x739952,0x759b54,8);
+ const w=barrier*q;
+ band(w,w,-.28,.15,0x363d42);
+ band(w,w,.15,1.12,0xe6ad32,0xc53030,4);
+ band(w,w+.55*q,1.12,1.12,0xffdc69,0xfb6550,4);
+ band(w+.55*q,w+.55*q,1.12,-1.5,0x5f6365);
+ bank(q);
 }
 const mesh=new T.BufferGeometry();mesh.setAttribute('position',new T.Float32BufferAttribute(xyz,3));mesh.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
 const asphalt=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
@@ -161,7 +166,7 @@ for(let i=-12;i<9;i++){
  box(p,0x6d7479,10,7,11.95,0,3.5,0);box(p,0xdce2de,12,.45,12,0,7.25,0);box(p,0x243b4b,1,2,11.8,5,5,0);
 }
 const gantry=aligned(0,0);box(gantry,0x172031,26,1.2,.7,0,6,0);
-for(let q of [-1,1])box(gantry,0x777777,.4,6,.4,12*q,3,0);
+for(let q of [-1,1])box(gantry,0x777777,.4,6,.4,(barrier+.25)*q,3,0);
 for(let i=0;i<24;i++)for(let j=0;j<2;j++)box(gantry,(i+j)%2?0x151515:0xffffff,.5,.025,.5,i*.5-5.75,.016,j*.5);
 const car=new T.Group(),lite=new T.Group();car.add(lite);scene.add(car);
 const red=0xef2535,black=0x11151b;

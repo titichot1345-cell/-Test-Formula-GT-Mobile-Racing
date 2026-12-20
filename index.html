@@ -127,6 +127,7 @@ SOFTWARE.
 <script>
 const points=[[0,0],[-114,-198],[-115,-207],[-110,-215],[-99,-219],[-87,-215],[-50,-197],[41,-153],[84,-126],[130,-93],[170,-59],[202,-24],[376,183],[388,194],[409,207],[446,232],[463,248],[477,270],[485,290],[491,312],[496,354],[499,369],[504,382],[514,400],[600,537],[654,624],[669,656],[679,680],[690,719],[759,958],[863,1320],[888,1407],[889,1421],[887,1437],[878,1449],[866,1460],[850,1468],[841,1477],[835,1488],[830,1503],[831,1519],[852,1613],[851,1629],[848,1644],[837,1660],[823,1671],[584,1836],[569,1842],[554,1843],[538,1838],[525,1829],[516,1815],[512,1802],[511,1787],[516,1773],[524,1759],[536,1749],[641,1685],[652,1673],[658,1662],[661,1648],[660,1631],[616,1504],[603,1452],[572,1293],[557,1201],[554,1185],[546,1168],[536,1155],[521,1140],[504,1129],[486,1122],[466,1119],[404,1114],[380,1117],[358,1123],[336,1133],[318,1145],[297,1164],[284,1184],[269,1211],[210,1359],[157,1491],[145,1511],[132,1525],[114,1536],[95,1541],[78,1542],[61,1538],[46,1531],[22,1515],[6,1509],[-14,1505],[-33,1508],[-51,1513],[-66,1524],[-75,1536],[-87,1552],[-184,1704],[-194,1713],[-205,1719],[-220,1722],[-236,1721],[-249,1715],[-315,1667],[-354,1639],[-363,1627],[-373,1611],[-379,1597],[-383,1579],[-384,1561],[-381,1540],[-374,1522],[-366,1498],[-353,1462],[-330,1422],[-305,1387],[-268,1345],[-205,1283],[-168,1254],[-136,1236],[26,1152],[49,1137],[72,1120],[92,1100],[110,1079],[126,1057],[148,1017],[166,978],[206,888],[213,869],[217,848],[218,822],[214,798],[190,737],[164,669],[132,585],[124,554],[117,516],[112,482],[109,452],[100,317],[102,308],[107,301],[116,299],[130,301],[145,301],[155,299],[161,292],[163,284],[159,273],[107,188],[0,0]];
 const g=c.getContext('2d'),L=7004,D=[0],K={},cl=(x,b=1)=>Math.max(-b,Math.min(b,x));
+const barrier=12;
 points.slice(1).forEach(([x,y],i)=>D.push(D[i]+Math.hypot(x-points[i][0],y-points[i][1])));
 // FIA Spa 2025, Document 3, 24 July, page 2. Offsets in metres.
 // https://www.fia.com/system/files/decision-document/2025_spa_francorchamps_event_-_circuit_map_-_spa_2025.pdf
@@ -209,7 +210,7 @@ if(wheel){
   field.onchange=()=>{try{localStorage.setItem(key,JSON.stringify(field[prop]))}catch{}}
  }
 }
-let slip=0;let v=0,d=0,x=0,turn=0,time=0,best=0,lap=1,run=false,last=0,tilt=0,ctx,gain,osc,engineFilter,W,H;
+let impact=0,slip=0;let v=0,d=0,x=0,turn=0,time=0,best=0,lap=1,run=false,last=0,tilt=0,ctx,gain,osc,engineFilter,W,H;
 let heardGear=1,shiftPulse=0;
 // Sample the lap by distance so the reference survives pauses and frame-rate changes.
 const pbKey='spa26.pb1',endIndex=Math.ceil(L/10);
@@ -298,7 +299,7 @@ if(el('garage')){
  refreshGarage(false)
 }
 pause.onclick=()=>{play(false);refreshGarage(true)};onblur=()=>{if(run)pause.click()};
-reset.onclick=()=>{window.bodyYaw=window.camLag=0;trace=[0];brakeCue=false;selectedGear=heardGear=1;shiftPulse=0;splits=[];previous=[];trapSpeed=0;slip=v=d=x=time=turn=0;lap=1;refreshGarage(false)};
+reset.onclick=()=>{impact=0;window.bodyYaw=window.camLag=0;trace=[0];brakeCue=false;selectedGear=heardGear=1;shiftPulse=0;splits=[];previous=[];trapSpeed=0;slip=v=d=x=time=turn=0;lap=1;refreshGarage(false)};
 go.onclick=()=>{
  play(true);go.blur?.();
  showControlStatus('');
@@ -397,6 +398,7 @@ function frame(now){
  const grass=edge*edge*(3-2*edge),traction=1-.42*grass;
  const resistance=grass*(4+.18*v);
  const assist=a.value/100;
+ impact=Math.max(0,impact-dt);
  const steps=Math.max(1,Math.ceil(dt*120)),h=dt/steps;
  for(let step=0;step<steps;step++){
    v=Math.max(0,Math.min(91,v+h*(gas*16*traction-brake*37*(1-.33*grass)-1.3-.00175*v*v-resistance)));
@@ -406,13 +408,25 @@ function frame(now){
    const lateral=cl(cl(demand,grip)*assist+steer*grip,grip);
    // Bound sideways motion on very tight bends and cushion the outer barrier.
    const drift=cl(lateral-demand,grip*1.25);
-   const wall=Math.max(0,Math.abs(x)-9);
-   const damping=2.75+wall*6;
+   const damping=2.75;
    const centering=x*assist*(1-Math.abs(turn))*.98;
    slip+=(drift-centering-slip*damping)*h;
    slip=cl(slip,Math.min(9,v*.32));
-   x=cl(x+slip*h*rolling,10);
-   if(Math.abs(x)>=10&&Math.sign(slip)===Math.sign(x))slip=0;
+   // Project the car's half-width and half-length onto the barrier normal.
+   const heading=window.bodyYaw||0;
+   const limit=barrier-.98*Math.cos(heading)-2.62*Math.abs(Math.sin(heading));
+   x+=slip*h*rolling;
+   if(Math.abs(x)>=limit){
+    const side=Math.sign(x),normal=slip*side*rolling;
+    x=side*limit;
+    if(normal>0){
+     // Glancing contact costs less speed than a hard strike.
+     const hit=normal>1;
+     v=Math.max(0,v-(hit ? .075*normal*normal:Math.min(normal,.5)*.22));
+     slip=hit?-side*normal*.26:0;
+     if(hit)impact=.35;
+    }
+   }
    if(v<=.001){slip=0;v=0}
    const yaw=cl(Math.atan2(slip*rolling,Math.max(9,v)),.17);
    window.bodyYaw=(window.bodyYaw||0)+(yaw-(window.bodyYaw||0))*(1-Math.exp(-h*10));
@@ -476,7 +490,9 @@ function frame(now){
  strip(k?'#639344':'#67994b',-30,30);strip('#b0ac99',-8,8);strip(k?'#f2c534':'#db3b31',-6.8,6.8);strip('#fafae9',-6.12,6.12);strip(k?'#474c51':'#484d52',-5.95,5.95);
  if((d+t+L)%L<3)strip('white',-6,6);
  for(let side of [-1,1]){
- strip('#bcc7c8',side*10,side*10.35);
+ const near=u+side*barrier*r,farX=U+side*barrier*R;
+ poly(k?'#d13432':'#edb939',near,y,farX,Y2,farX,Y2-1.12*R,near,y-1.12*r);
+ poly('#fff0c8',near,y-1.12*r,farX,Y2-1.12*R,farX+side*.5*R,Y2-1.12*R,near+side*.5*r,y-1.12*r);
  }
  }
  if(Math.abs(x)>6){g.fillStyle='#ffca42';g.textAlign='center';g.fillText(x>0?'◀ กลับเข้าแทร็ก':'กลับเข้าแทร็ก ▶',W/2,40);g.textAlign='left'}
@@ -493,6 +509,10 @@ function frame(now){
  g.textAlign='center';g.fillStyle='white';g.font='italic bold 17px Arial';g.fillText('GT   /   07',0,-3);g.restore();
  }
  if(window.active3D&&Math.abs(x)>6){g.fillStyle='#ffe545';g.font='bold 16px Arial';g.textAlign='center';g.fillText(x>0?'◀ กลับเข้าแทร็ก':'กลับเข้าแทร็ก ▶',W/2,40);g.textAlign='left'}
+ if(impact>0){
+  const side=x>0?W-7:0;
+  rect('#ff4938',side,0,7,H);
+ }
  g.fillStyle='#081725db';g.fillRect(12,12,185,58);g.fillStyle='white';g.font='bold 17px monospace';g.fillText('LAP '+lap+'  '+clock(time),22,36);g.font='12px monospace';g.fillText('BEST '+(best?clock(best):'--:--')+'   '+Math.floor(d)+' m',22,57);
  rect('#081725dd',12,72,185,45);
  g.fillStyle='#bcff48';g.fillText('S'+(splits.length+1)+'  •  TRAP '+(trapSpeed||'—')+' km/h',22,89);
@@ -514,8 +534,8 @@ function frame(now){
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
-import('./cpu3d.js?v=30').catch(console.warn);
+import('./cpu3d.js?v=31').catch(console.warn);
 if(document.createElement('canvas').getContext('webgl2')){
- import('./spa3d.js?v=30').catch(console.warn)
+ import('./spa3d.js?v=31').catch(console.warn)
 }
 </script></html>

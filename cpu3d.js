@@ -120,19 +120,21 @@ function paint(){
     }
   };
   // Extend the outside terrain downwards at the far visible edge.
-  if(i===visibleEnd){const l=a(-12),r=a(12);if(l&&r)face('#638346',[l,r,[r[0],H],[l[0],H]])}
-  for(const q of [-12,12]){
+  if(i===visibleEnd){const l=a(-barrier),r=a(barrier);if(l&&r)face('#638346',[l,r,[r[0],H],[l[0],H]])}
+  for(const q of [-barrier,barrier]){
    const p=a(q),r=b(q);
    if(p&&r)face('#638346',[p,r,[r[0],H],[p[0],H]])
   }
-  strip(-12,12,k%2?'#72974b':'#71954c');strip(-8,8,'#8b9689');strip(-7,7,k%2?'#efc03b':'#cd4433');strip(-6.14,6.14,'#ecebe6');strip(-6,6,k%5===0?'#454b4f':'#43484d');
+  strip(-barrier,barrier,k%2?'#72974b':'#71954c');strip(-8,8,'#8b9689');strip(-7,7,k%2?'#efc03b':'#cd4433');strip(-6.14,6.14,'#ecebe6');strip(-6,6,k%5===0?'#454b4f':'#43484d');
   // Subtle wheel paths provide visual texture without expensive grain shaders.
   strip(-2.25,-1.92,k%2?'#40464a':'#41474b');strip(1.92,2.25,k%2?'#40464a':'#41474b');
   if(k%3===0)strip(-.05,.05,'#64696b');
   if(t%L===0)face('#fff',[a(-6),a(6),project(at(.55,6)),project(at(.55,-6))]);
   for(let q of [-1,1]){
-   strip(q*12,q*12,k%2?'#7e8588':'#92999d',0,.85);strip(q*12,q*12,'#dbe1de',.8,.94);
-   if(k%3===0){const p=a(q*12,.9);if(p&&p[2]>2){const r=focal/p[2];rect('#596568',p[0]-r*.055,p[1],r*.11,r*.85)}}
+   const wall=q*barrier,red=Math.floor(((t+L)%L)/8)%2;
+   strip(wall,wall,'#363d42',-.28,.17);
+   strip(wall,wall,red?'#c53030':'#e6ad32',.15,1.12);
+   strip(wall,wall+q*.55,red?'#fb6550':'#ffdc69',1.12,1.12);
    if(((t+L)%L>L-180||(t+L)%L<103)&&q===1){
     strip(17,17,'#424f59',0,7);strip(17,17,'#afc3ca',4,5.8);strip(17,17,'#e7e6dd',6.55,7.1);strip(17,17,'#da2634',3.55,3.9)
 
