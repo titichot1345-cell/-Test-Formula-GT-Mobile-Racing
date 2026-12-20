@@ -111,3 +111,47 @@ for(const view of [0,1,2])for(const distance of [0,238,245,250,258,7003.99,7004.
  assert.equal(vm.runInContext('height(d)+Math.abs(curvatureAt(d))',straight),0);
 }
 console.log('PASS straight-road projections for all three cameras to 100 km');
+
+// Culling must only change batching, never terrain topology or edge normals.
+const terrainTiles=vm.runInContext('('+gl.slice(gl.indexOf('function* terrainTiles('),gl.indexOf('\n{\n const {nx,nz'))+')',world);
+{
+ const nx=70,nz=67,points=[],normals=[];
+ for(let z=0;z<nz;z++)for(let x=0;x<nx;x++){
+  points.push(x,Math.sin(x*.1)*Math.cos(z*.1),z);
+  normals.push(x*.01,1,z*.01)
+ }
+ const seen=new Set();
+ for(const tile of terrainTiles(nx,nz,points,normals,32)){
+  assert(tile.xyz.length<=33*33*3&&tile.xyz.length===tile.normals.length);
+  for(let i=0;i<tile.xyz.length;i+=3){
+   const k=(tile.xyz[i+2]*nx+tile.xyz[i])*3;
+   assert.deepEqual(Array.from(tile.xyz.slice(i,i+3)),points.slice(k,k+3));
+   assert.deepEqual(Array.from(tile.normals.slice(i,i+3)),normals.slice(k,k+3))
+  }
+  for(let i=0;i<tile.indices.length;i+=6){
+   const ids=Array.from(tile.indices.slice(i,i+6),v=>v*3);
+   const x=tile.xyz[ids[0]],z=tile.xyz[ids[0]+2],key=z*nx+x;
+   assert(!seen.has(key));seen.add(key);
+   assert.deepEqual(ids.map(k=>[tile.xyz[k],tile.xyz[k+2]]),
+    [[x,z],[x,z+1],[x+1,z],[x,z+1],[x+1,z+1],[x+1,z]])
+  }
+ }
+ assert.equal(seen.size,(nx-1)*(nz-1))
+}
+console.log('PASS terrain tiles preserve every cell, diagonal and shared normal');
+
+// Verify all track sections contain finite positions and matching colors.
+// Every band, bank and detail contributes its original two triangles.
+const chunks=vm.runInContext(`(()=>{
+ const T={Color:class {constructor(){this.r=this.g=this.b=1}}},vec=(x,y,z)=>({x,y,z});
+ ${gl.slice(gl.indexOf('const profile='),gl.indexOf('const colors='))}
+ ${gl.slice(gl.indexOf('const sectionLength='),gl.indexOf('function valley('))}
+ ${gl.slice(gl.indexOf('function valley('),gl.indexOf('function* terrainTiles('))}
+ ${gl.slice(gl.indexOf('function bank('),gl.indexOf('const asphalt='))}
+ return {N,details:[...trackDetails.values()].reduce((n,a)=>n+a.length,0),
+   chunks:[...trackChunks].map(([i,c])=>({i,n:c.xyz.length/9,valid:c.xyz.length===c.rgb.length&&c.xyz.every(Number.isFinite)&&c.rgb.every(Number.isFinite)}))}
+})()`,world);
+assert(chunks.chunks.every(c=>c.valid&&c.n>0&&Number.isInteger(c.n)));
+assert.equal(chunks.chunks.length,Math.ceil(7004/160));
+assert.equal(chunks.chunks.reduce((sum,c)=>sum+c.n,0),38*chunks.N+2*chunks.details);
+console.log('PASS track sections retain all original geometry');
