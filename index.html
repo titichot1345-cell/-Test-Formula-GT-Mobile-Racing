@@ -1,4 +1,4 @@
-<!doctype html><html lang=th><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>Formula GT • Spa</title>
+<!doctype html><html lang=th><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>Formula GT • Spa</title>
 <!-- Track adapted from https://github.com/bacinger/f1-circuits/blob/master/circuits/be-1925.geojson
 Copyright (c) 2019-2025 Tomislav Bacinger
 
@@ -149,7 +149,8 @@ body.testing nav button{height:clamp(62px,21vh,120px);pointer-events:auto;font-s
  #bench label{font-size:0;gap:0}
  #testCover p{font-size:12px}
 }
-</style><canvas id=c></canvas><nav id=n hidden><button data-k=ArrowLeft>◀</button><button data-k=ArrowRight>▶</button><button style="margin-left:auto" data-k=ArrowDown>เบรก</button><button data-k=ArrowUp>เร่ง</button></nav><button id=pause hidden>Ⅱ</button><div id=controlStatus role=status hidden></div>
+</style>  <script type="module" crossorigin src="./assets/index-kbJHSGFi.js"></script>
+</head><body><canvas id=c></canvas><nav id=n hidden><button data-k=ArrowLeft>◀</button><button data-k=ArrowRight>▶</button><button style="margin-left:auto" data-k=ArrowDown>เบรก</button><button data-k=ArrowUp>เร่ง</button></nav><button id=pause hidden>Ⅱ</button><div id=controlStatus role=status hidden></div>
 <button id=wheel hidden>GT</button><div id=shifts hidden><button id=down>−</button><button id=up>+</button></div><button id=camera hidden>กล้อง</button><section id="bench" hidden aria-label="ทดสอบเสียงเครื่อง">
  <header>
   <a href="./" aria-label="กลับไปสนาม Spa">‹ SPA</a>
@@ -963,10 +964,4 @@ function frame(now){
  g.fillStyle=shiftPulse>0?'#fff1a6':'#cfff53';g.font='bold 17px monospace';g.textAlign='center';g.fillText(Math.round(v*3.6)+' km/h  G'+gear,W/2,H-17);g.textAlign='left';requestAnimationFrame(frame)
 }requestAnimationFrame(frame)
 </script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
-<script type="module">
-import('./cpu3d.js?v=42').catch(console.warn);
-if(!engineTest&&document.createElement('canvas').getContext('webgl2')){
- import('./spa3d.js?v=45').catch(console.warn)
-}
-</script></html>
+</body></html>
