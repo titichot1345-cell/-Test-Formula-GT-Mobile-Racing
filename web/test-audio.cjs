@@ -15,7 +15,9 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   const enginePack=Promise.resolve(enabled?bytes:null);
   const master=ac.createGain();master.gain.value=0;master.connect(ac.destination);
   const run=true,d=0,vol={value:100},maxSpeed=[0,24,35,46,57,67,77,85,94];let v=0;
-  const motor=eval(code+';buildMotor(ac,master)');
+  const motor=eval(code.replace('return {update,quiet,ignite','return {engineRPM,update,quiet,ignite')+';buildMotor(ac,master)');
+  const speeds=[20,30,40,50,60,70,80,91];
+  const rpm=speeds.map((v,i)=>Math.round(motor.engineRPM(i+1,v)));
   await new Promise(resolve=>setTimeout(resolve,80));
   motor.update(.01,1,0,0);
   const sequence=[[2.1,21,1,1],[2.8,21,2,1],[2.9,21,2,1],[3.5,21,1,0],[3.7,21,1,0],[4,21,1,0],[4.6,21,1,0],[5.2,21,1,0],[5.8,21,1,0],[6.4,21,1,0],[7,80,7,1],[7.15,80,7,1],[7.9,80,8,1],[8.05,80,8,1],[9,91,8,1],[9.6,91,8,1],[10.2,91,8,0],[10.6,91,8,0]];
@@ -40,10 +42,11 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
    }
    return hz
   }
-  return [buffer.duration,rms(.9),rms(2.6),rms(2.8),rms(3.2),rms(4.5),out.reduce((a,b)=>Math.max(a,Math.abs(b)),0),rms(5),rms(5.6),rms(6.2),rms(6.8),tone(7.3),tone(8.25),tone(9.45),rms(9.8),rms(10.45),rms(10.85)]
+  return [buffer.duration,rms(.9),rms(2.6),rms(2.8),rms(3.2),rms(4.5),out.reduce((a,b)=>Math.max(a,Math.abs(b)),0),rms(5),rms(5.6),rms(6.2),rms(6.8),tone(7.3),tone(8.25),tone(9.45),rms(9.8),rms(10.45),rms(10.85),rpm]
  },{code,wav,enabled});
  console.log(enabled?'sample mix':'fallback',results);
- const [duration,start,gas,cut,recovered,paused,peak,coast,kerb,cockpit,muted,seventh,eighth,fast,full,lift,stop]=results;
+ const [duration,start,gas,cut,recovered,paused,peak,coast,kerb,cockpit,muted,seventh,eighth,fast,full,lift,stop,rpm]=results;
+ assert.deepEqual(rpm,[8028,9900,10882,11432,11804,11993,11854,11686]);
  assert(Math.abs(seventh-593)<=5 && Math.abs(eighth-518)<=5 && Math.abs(fast-584)<=5);
  assert(full>.065 && full<.32 && lift<full && stop<.0001);
  assert(Math.abs(duration-3.9)<.001&&start>0&&gas>.04&&cut<gas*.75&&recovered>cut&&paused<.0001&&peak<1);
