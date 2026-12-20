@@ -182,9 +182,14 @@ function clearOfRoad(p,clearance){
  }
  return true
 }
+// The whole-circuit instances used to keep every crown and trunk in the
+// render list as soon as any part of the forest was visible. Use spatial
+// tiles so Three.js can frustum-cull distant groups without losing trees.
+const forestTileSize=320;
+function forestTileKey(X,Z){return `${Math.floor(X/forestTileSize)},${Math.floor(Z/forestTileSize)}`}
+const treeTiles=new Map();
 const treeCount=2600,temp=new T.Object3D();
-const forest=new T.InstancedMesh(new T.ConeGeometry(1,1,7),mat(0xffffff),treeCount);
-const trunks=new T.InstancedMesh(new T.CylinderGeometry(.12,.18,1,5),mat(0x554638),treeCount);
+const crownGeometry=new T.ConeGeometry(1,1,7),trunkGeometry=new T.CylinderGeometry(.12,.18,1,5);
 const treeColors=[0x214d30,0x315d35,0x416840,0x254c35].map(c=>new T.Color(c));
 let planted=0,attempts=0;
 while(planted<treeCount&&attempts++<treeCount*20){
@@ -205,11 +210,24 @@ while(planted<treeCount&&attempts++<treeCount*20){
  temp.position.copy(base);temp.position.y+=trunk+crown*.5;
  temp.rotation.set(0,spin,lean);
  temp.scale.set(radiusX,crown,radiusZ);temp.updateMatrix();
- forest.setMatrixAt(planted,temp.matrix);forest.setColorAt(planted,treeColors[Math.floor(rand()*treeColors.length)]);
+ const crownMatrix=temp.matrix.clone(),color=treeColors[Math.floor(rand()*treeColors.length)];
  temp.position.copy(base);temp.position.y+=trunk*.5-(base.y-soil+1)*.5;temp.rotation.set(0,0,0);temp.scale.set(h*.13,trunk+base.y-soil+1,h*.13);temp.updateMatrix();
- trunks.setMatrixAt(planted,temp.matrix);planted++
+ const key=forestTileKey(base.x,base.z);
+ if(!treeTiles.has(key))treeTiles.set(key,[]);
+ treeTiles.get(key).push({crownMatrix,trunkMatrix:temp.matrix.clone(),color});planted++
 }
-forest.count=trunks.count=planted;scene.add(forest,trunks);
+for(const [key,trees] of treeTiles){
+ const forest=new T.InstancedMesh(crownGeometry,mat(0xffffff),trees.length);
+ const trunks=new T.InstancedMesh(trunkGeometry,mat(0x554638),trees.length);
+ forest.name=`crowns ${key}`;trunks.name=`trunks ${key}`;
+ trees.forEach(({crownMatrix,trunkMatrix,color},i)=>{
+  forest.setMatrixAt(i,crownMatrix);forest.setColorAt(i,color);trunks.setMatrixAt(i,trunkMatrix)
+ });
+ forest.instanceMatrix.needsUpdate=true;forest.instanceColor.needsUpdate=true;trunks.instanceMatrix.needsUpdate=true;
+ forest.computeBoundingSphere();trunks.computeBoundingSphere();
+ scene.add(forest,trunks)
+}
+treeTiles.clear();
 function aligned(t,offset){
  const o=new T.Group();o.position.copy(sample(t,offset));o.lookAt(sample(t+3,offset));scene.add(o);return o
 }
