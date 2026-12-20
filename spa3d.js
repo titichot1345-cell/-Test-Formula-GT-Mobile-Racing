@@ -33,11 +33,11 @@ function mat(color){if(!colors.has(color))colors.set(color,new T.MeshStandardMat
 function box(parent,col,w,h,l,X,Y,Z){
  const o=new T.Mesh(new T.BoxGeometry(w,h,l),mat(col));o.position.set(X,Y,Z);parent.add(o);return o
 }
-const xyz=[],rgb=[];
+const xyz=[],rgb=[],plainVerge=new T.Color(0x929d99);
 function band(l,r,h1,h2,color,alt=color,period=3){
  const a=new T.Color(color),b=new T.Color(alt);
  for(let i=0;i<N;i++){
- const j=(i+1)%N,shade=Math.floor(i/period)%2?a:b;
+ const j=(i+1)%N,shade=color===0xe53720&&Math.abs(curvatureAt(i*step+1))<=.0015?plainVerge:Math.floor(i/period)%2?a:b;
  for(let [k,q,h] of [[i,l,h1],[j,l,h1],[i,r,h2],[i,r,h2],[j,l,h1],[j,r,h2]]){
  const p=road[k],s=side[k];xyz.push(p.x+s.x*q,p.y+h,p.z+s.z*q);rgb.push(shade.r,shade.g,shade.b)
  }
@@ -92,7 +92,7 @@ function bank(q){
 }
 band(-6,6,0,0,0x45484b,0x484b4d,8);
 for(let q of [-1,1]){
- band(6*q,6.16*q,0,0,0xffffff);band(6.16*q,7*q,0,.065,0xe53720,0xf1ce39);
+ band(6*q,6.16*q,0,0,0xffffff);band(6.16*q,7*q,0,.065,0xe53720,0xf1ce39,2);
  band(7*q,9*q,.065,-.04,0x718376);band(9*q,barrier*q,-.04,0,0x739952,0x759b54,8);
  const w=barrier*q;
  band(w,w,-.28,.15,0x363d42);
@@ -100,6 +100,13 @@ for(let q of [-1,1]){
  band(w,w+.55*q,1.12,1.12,0xffdc69,0xfb6550,4);
  band(w+.55*q,w+.55*q,1.12,-1.5,0x5f6365);
  bank(q);
+}
+// Batch all stands, pit buildings, grid paint and markers with track geometry.
+for(const tiles of trackDetails.values())for(const [color,vertices] of tiles){
+ const shade=new T.Color(color),quad=vertices.map(p=>sample(...p));
+ for(const i of [0,1,2,0,2,3]){
+  const p=quad[i];xyz.push(p.x,p.y,p.z);rgb.push(shade.r,shade.g,shade.b)
+ }
 }
 const mesh=new T.BufferGeometry();mesh.setAttribute('position',new T.Float32BufferAttribute(xyz,3));mesh.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
 const asphalt=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
@@ -139,7 +146,7 @@ while(planted<treeCount&&attempts++<treeCount*20){
  const t=rand()*L,h=7+rand()*14,q=rand()<.5?-1:1;
  const offset=21+rand()*38;
  // Leave the pit-building strip clear on the positive side of the start.
- if(q>0&&(t<120||t>L-165)&&offset<39)continue;
+ if(pitZone(t)&&offset<39)continue;
  const base=sample(t,q*offset);
  // A visible trunk and uneven crowns make the forest less like a wall of cones.
  const crown=h*(.70+rand()*.12),trunk=h-crown;
@@ -160,10 +167,6 @@ while(planted<treeCount&&attempts++<treeCount*20){
 forest.count=trunks.count=planted;scene.add(forest,trunks);
 function aligned(t,offset){
  const o=new T.Group();o.position.copy(sample(t,offset));o.lookAt(sample(t+3,offset));scene.add(o);return o
-}
-for(let i=-12;i<9;i++){
- const p=aligned(i*12,20);
- box(p,0x6d7479,10,7,11.95,0,3.5,0);box(p,0xdce2de,12,.45,12,0,7.25,0);box(p,0x243b4b,1,2,11.8,5,5,0);
 }
 const gantry=aligned(0,0);box(gantry,0x172031,26,1.2,.7,0,6,0);
 for(let q of [-1,1])box(gantry,0x777777,.4,6,.4,(barrier+.25)*q,3,0);
