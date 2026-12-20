@@ -43,8 +43,8 @@ func update(delta: float, track_angle: float) -> void:
 func _finish_sector(index: int) -> void:
 	var value := _sector_elapsed
 	sector_times[index] = value
-	var personal := sector_personal_best[index] <= 0.0 or value < sector_personal_best[index]
-	var session := sector_session_best[index] <= 0.0 or value < sector_session_best[index]
+	var personal: bool = sector_personal_best[index] <= 0.0 or value < sector_personal_best[index]
+	var session: bool = sector_session_best[index] <= 0.0 or value < sector_session_best[index]
 	if personal: sector_personal_best[index] = value
 	if session: sector_session_best[index] = value
 	sector_completed.emit(index, value, personal, session)

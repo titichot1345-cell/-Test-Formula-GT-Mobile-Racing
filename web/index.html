@@ -1,0 +1,1009 @@
+<!doctype html><html lang=th><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>Formula GT • Spa</title>
+<!-- Track adapted from https://github.com/bacinger/f1-circuits/blob/master/circuits/be-1925.geojson
+Copyright (c) 2019-2025 Tomislav Bacinger
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+ -->
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}body{margin:0;background:#102325;color:white;font:bold 15px Arial}canvas,main{position:fixed;inset:0;width:100%;height:100%}main{background:linear-gradient(90deg,#041519ee,transparent);padding:8vh 6vw;overflow:auto;touch-action:pan-y}h1{font:italic 1000 clamp(32px,9vw,115px)/.9 Arial;margin:4vh 0;letter-spacing:-.06em}b{color:#bcff48;letter-spacing:2px}button,select{font:inherit;color:white;background:#0a172bdd;border:1px solid #ffffff55;border-radius:14px;padding:12px}button:active,.on,#go{background:#bcff48;color:#102325}#go{padding:14px 36px;margin-top:3vh}nav{position:fixed;bottom:5%;width:100%;padding:0 3%;display:flex;gap:1vw}nav button{width:14vw;height:24vh;font-size:clamp(15px,3vw,30px);background:#071421a8}#pause{position:fixed;right:3%;top:4%}label{display:inline-block;margin-right:18px}main *:not(input,button,select){touch-action:pan-y}input{accent-color:#bcff48;width:100px} [hidden]{display:none!important}
+#c{pointer-events:none}#m{background:linear-gradient(90deg,#061320ed,#06132088 60%,#06132022);padding:4vh max(5vw,env(safe-area-inset-left))}h1{font-size:min(8vw,13vh);margin:2vh 0}a{color:#dbf9ff}small{display:block;margin:8px 0;font-size:11px}nav{padding:0 max(3%,env(safe-area-inset-right)) 0 max(3%,env(safe-area-inset-left));bottom:max(5%,env(safe-area-inset-bottom))}#hd{background:#edf5fa;color:#101a23}#go{margin-top:1vh}#m p{margin:7px 0}
+#wheel{position:fixed;bottom:5%;left:4%;border:8px solid #253240;border-top-color:#bfff47;border-radius:50%;width:min(33vw,41vh);aspect-ratio:1;background:#101d2dbb;font-size:22px}#shifts{position:fixed;bottom:32%;right:4%;display:flex;gap:12px}#camera{position:fixed;right:16%;top:4%}#m{background:linear-gradient(95deg,#06111cef 5%,#061320bb 47%,transparent 93%)}#m label{display:inline-flex;align-items:center;gap:6px;margin:5px 15px 5px 0}#m input[type=checkbox]{width:19px;height:19px}#m input[type=range]{width:88px}#m h1{font-size:min(8vw,10vh);line-height:.94;margin:1.5vh 0}#m p{max-width:580px}#m small{max-width:490px}#m summary{cursor:pointer;color:#cfff53;padding:8px 0}#m details{max-width:520px;touch-action:pan-y}#m select{padding:8px}#m button{margin-top:5px}#m details[open]{background:#0a1929da;padding:8px}nav button{border-radius:26px;height:21vh;background:#09162588;border:1px solid #d8eeff80}nav button:last-child{border-bottom:5px solid #c1fa40}nav button:nth-child(3){border-bottom:5px solid #ff6043}
+#controlStatus{position:fixed;z-index:3;top:23%;left:50%;transform:translateX(-50%);max-width:75%;padding:8px 12px;border-radius:8px;background:#071421e8;color:white;text-align:center;pointer-events:none}
+@media(max-width:540px){#camera{right:calc(3% + 48px)}#camera,#pause{padding:9px}#shifts{bottom:29%}}#m{padding:0;isolation:isolate;background:radial-gradient(ellipse at 75% 42%,#45515a,#172129 36%,#090f15 69%);--lime:#cbff43;--pad:max(6vw,env(safe-area-inset-left));color:#f7f9fc}
+#garage{position:relative;min-height:100%;display:flex;flex-direction:column;justify-content:space-between;gap:12px;padding:max(4vh,env(safe-area-inset-top)) var(--pad) max(4vh,env(safe-area-inset-bottom));overflow:hidden}
+#garage:before{content:'';position:absolute;inset:0;z-index:-2;background:linear-gradient(90deg,#080e15 5%,transparent 72%),repeating-linear-gradient(117deg,transparent 0 4px,#ffffff07 4px 5px)}
+#showcar{position:absolute;z-index:-1;top:50%;left:74%;height:min(105vh,78vw);aspect-ratio:400/850;transform:translate(-50%,-50%) rotate(27deg);pointer-events:none}
+#showcar:before{content:'';position:absolute;inset:-90% -13%;background:linear-gradient(90deg,#fff3 0 1%,transparent 1% 91%,#cbff43 91% 96%,transparent 96% 98%,#cbff43 98%);opacity:.65}
+#showcar svg{position:relative;height:100%;width:100%;filter:drop-shadow(14px 15px 9px #000a)}
+#garage header,#garage footer,.actions,.timing{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#garage header{font:italic 1000 clamp(17px,2.1vw,28px) Arial;letter-spacing:-1px}
+#garage header:before{content:'';width:28px;height:15px;transform:skew(-26deg);background:repeating-linear-gradient(90deg,var(--lime) 0 7px,transparent 7px 10px)}
+#garage header span,#garage footer,.kicker{font:700 clamp(10px,1.1vw,14px) monospace;letter-spacing:1.5px;color:#b0bfcb}
+#garage header span{border-left:1px solid #ffffff44;padding-left:12px}
+.kicker{color:var(--lime);display:flex;align-items:center;gap:10px}
+.kicker:before{content:'';width:25px;height:16px;background:linear-gradient(90deg,#080808 33%,#ffda22 33% 66%,#fa3541 66%);border:1px solid #ffffff33}
+#m #garage h1{font:italic 1000 min(12vw,20vh)/.86 Arial;letter-spacing:-.07em;margin:2.5vh 0;text-transform:uppercase}
+#garage h1 span{display:block;font-size:.263em;letter-spacing:.025em;margin-top:.45em}
+.timing{width:max-content;padding:1.2vh 0;border-block:1px solid #ffffff26;gap:2vw;margin-bottom:3vh}
+.timing svg{width:clamp(64px,7vw,110px);height:clamp(37px,7vh,69px)}
+.timing div{display:grid;gap:3px;font:700 clamp(14px,1.5vw,21px) monospace}
+.timing em{font:700 10px monospace;color:#aab9c8;letter-spacing:1px}
+#m button,#m select{border-radius:8px}
+#m .actions button{margin:0;min-height:48px;padding:10px 20px;font-size:16px}
+#m #go{background:var(--lime);font-weight:900;min-width:clamp(155px,17vw,230px);display:flex;justify-content:space-between;gap:20px}
+#m #go:after{content:'❯❯';font:italic bold 16px Arial;letter-spacing:-4px;padding-right:4px}
+#garage footer{letter-spacing:.5px;color:#c6d1dc;font:13px Arial}
+#garage footer:before{content:'';background:var(--lime);width:7px;height:7px;border-radius:50%}
+#setup{background:#111c27;color:white;border:1px solid #465361;border-radius:18px;width:min(92vw,570px);padding:0 20px 18px;max-height:90dvh;overflow:auto;touch-action:pan-y}
+#setup::backdrop{background:#020810da}
+#setup header{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#111c27;padding:12px 0;border-bottom:1px solid #ffffff30;z-index:1;font-size:21px}
+#m #setup button{margin:0}#setup #done{color:var(--lime);padding:8px 15px}
+#setup h3{font-size:15px;color:var(--lime);margin:16px 0 6px}
+#setup select{background:#243648}
+#m #setup label{display:flex;justify-content:space-between;margin:6px 0;min-height:34px}
+#m #setup input[type=range]{width:44%;height:26px}
+#setup output{font:14px monospace;color:var(--lime);margin-left:auto}
+#m #setup small{line-height:1.6;color:#b3c1ca}
+#m.paused #showcar{opacity:.32}
+@media(orientation:portrait){
+ #garage{justify-content:flex-end;gap:3vh;background:linear-gradient(transparent 30%,#090f15ee 68%)}
+ #garage header{margin-bottom:auto}
+ #showcar{top:26%;left:64%;height:65vh;transform:translate(-50%,-50%) rotate(37deg);mask-image:linear-gradient(black 65%,transparent 97%)}
+ #m #garage h1{font-size:min(26vw,14vh)}
+ #garage section{position:relative;text-shadow:0 2px 9px #050912}
+ .timing{width:100%;justify-content:space-between}
+ .actions{gap:8px}#m .actions button{flex:1;padding:10px 13px}
+ #reset{flex-basis:100%!important}
+}
+@media(max-height:480px) and (orientation:landscape){
+ #garage{padding-block:3vh;gap:6px}#m #garage h1{font-size:17vh;margin:2vh 0}
+ .timing{margin-bottom:2vh;padding:1vh 0}#m .actions button{padding:7px 14px;min-height:42px}
+ #garage footer{font-size:11px}
+}
+#m .soundLink{display:inline-flex;align-items:center;gap:9px;min-height:48px;border-radius:8px;border:1px solid #adc2cf80;padding:10px 16px;background:#101e29d9;text-decoration:none;font-size:16px;color:white}
+.soundLink svg{color:#cbff43}
+#bench{position:fixed;inset:0;pointer-events:none;--green:#caff49;--edge:max(3vw,env(safe-area-inset-left),env(safe-area-inset-right));--base:max(5vh,env(safe-area-inset-bottom));background:linear-gradient(#0a18296b,transparent 33%,transparent 68%,#09142099)}
+#bench header,#bench .gearControls,#bench .transport,#bench .soundTools,#bench .startActions,#bench .testData,#bench label{display:flex;align-items:center;gap:9px}
+#bench button,#bench a,#bench label{pointer-events:auto;color:white;background:#0a1929df;border:1px solid #ccedff55;border-radius:11px;font:700 14px Arial,sans-serif;line-height:1.3;min-height:42px;padding:9px 14px;cursor:pointer}
+#bench button:active,#bench button[aria-pressed=true],#bench #sweep{background:var(--green);border-color:var(--green);color:#101923}
+#bench button:disabled{opacity:.6}
+#bench header{position:absolute;top:max(3vh,env(safe-area-inset-top));left:var(--edge);right:var(--edge)}
+#bench a{font:bold 17px Arial;text-decoration:none;display:flex;align-items:center}
+#bench .testTitle{margin-right:auto;line-height:1.2;text-shadow:0 1px 6px #091627}
+#bench .testTitle span{font:700 13px monospace;display:block;margin-top:2px}
+#bench label{margin:0;padding:0 10px;font-size:13px}
+#bench input{margin:0;cursor:pointer;accent-color:var(--green);width:clamp(62px,10vw,125px);height:38px;touch-action:pan-y}
+#isolate{display:flex;align-items:center;gap:8px}
+#profileTools{position:absolute;top:calc(max(3vh,env(safe-area-inset-top)) + 51px);left:var(--edge);display:flex;gap:7px;align-items:center}
+#profileTools button,#profileTools a{min-height:38px;padding:7px 12px;font-size:13px}
+#bench #profileToggle[aria-pressed=true]{background:#caff49;color:#101923}
+#profileTools a{font-weight:400;color:#d9e5f1}
+@media(orientation:portrait){#profileTools{top:calc(max(3vh,env(safe-area-inset-top)) + 100px)}}
+#testCover{position:absolute;bottom:0;width:100%;padding:12vh var(--edge) max(6vh,env(safe-area-inset-bottom));background:linear-gradient(transparent,#06101bd9 54%,#060e18);display:flex;align-items:center;justify-content:space-between;gap:10px}
+#testCover span{font:700 11px monospace;color:var(--green);letter-spacing:2px}
+#testCover h2{font-size:clamp(21px,3.4vw,38px);line-height:1.22;margin:5px 0}
+#testCover p{font:14px Arial;margin:0;color:#d5e3ed}
+#bench .startActions button{font-size:17px;min-height:52px;padding-inline:20px}
+#bench .gearControls,#bench .transport{position:absolute;left:var(--edge)}
+#bench .transport{bottom:var(--base)}
+#bench .gearControls{bottom:calc(var(--base) + 56px)}
+#bench .transport button,#bench .gearControls button{width:clamp(95px,12vw,145px);height:48px;padding:5px}
+#bench #pull[aria-pressed=true]{background:#ffdc84;border-color:#ffdc84}
+#bench .instruments{position:absolute;bottom:var(--base);left:50%;transform:translateX(-50%);min-width:170px;background:#081523eb;border:1px solid #a9ccdf52;padding:9px 12px;border-radius:13px}
+.revLine{border-radius:4px;overflow:hidden;background:#344353;height:5px;margin-bottom:6px}
+#testLine{display:block;height:100%;transform-origin:left;background:var(--green)}
+.testData{font:12px monospace;color:#acbaca;justify-content:center}
+.testData #gearNum{font:bold italic 40px/1 Arial;width:42px;text-align:center;color:var(--green);border-right:1px solid #52626b;padding-right:9px}
+.testData strong{font:bold 24px/1 monospace;color:white}
+.testData b{font:bold 15px/1 monospace;letter-spacing:0;color:#d8e9ee}
+body.testing #shifts{bottom:calc(max(5vh,env(safe-area-inset-bottom)) + clamp(62px,21vh,120px) + 8px);right:3%;gap:8px}
+body.testing #shifts button{width:14vw;font-size:24px;padding:5px}
+body.testing nav{pointer-events:none}
+body.testing nav button{height:clamp(62px,21vh,120px);pointer-events:auto;font-size:clamp(16px,2.6vw,30px)}
+@media(orientation:portrait){
+ #m .soundLink{justify-content:center;width:100%}
+ #testCover{flex-direction:column;align-items:flex-start;gap:18px}
+ #bench .startActions{width:100%}
+ #bench .startActions button{flex:auto;padding-inline:8px}
+ #bench .instruments{bottom:calc(var(--base) + 124px)}
+ #bench .soundTools{position:absolute;top:50px;left:0}
+ #bench .gearControls button,#bench .transport button{width:clamp(70px,21vw,105px);font-size:13px}
+ body.testing nav button,body.testing #shifts button{width:20vw}
+ body.testing nav button{height:92px}
+ body.testing #shifts{bottom:calc(max(5vh,env(safe-area-inset-bottom)) + 133px);left:3%;justify-content:space-between;pointer-events:none}
+ body.testing #shifts button{pointer-events:auto;min-height:44px}
+}
+@media(max-height:480px) and (orientation:landscape){
+ #m .soundLink{padding:7px 14px;min-height:42px}
+ #bench .gearControls{bottom:calc(var(--base) + 48px)}
+ #bench .transport button,#bench .gearControls button{height:42px}
+}
+@media(max-width:740px){
+ #bench button,#bench a,#bench label{padding-inline:9px;font-size:13px}
+ #bench header,#bench .transport,#bench .gearControls,#bench .soundTools{gap:5px}
+ #bench .instruments{min-width:138px;padding:7px}
+ .testData #gearNum{font-size:32px;width:32px}
+ .testData strong{font-size:20px}
+ #isolate svg{display:none}
+}
+@media(max-width:650px) and (orientation:landscape){
+ #bench .testTitle strong{display:none}
+ #bench .gearControls button,#bench .transport button{width:14.8vw;font-size:12px}
+ #bench .startActions button{padding:8px;font-size:14px}
+ #bench label{font-size:0;gap:0}
+ #testCover p{font-size:12px}
+}
+</style></head><body><canvas id=c></canvas><nav id=n hidden><button data-k=ArrowLeft>◀</button><button data-k=ArrowRight>▶</button><button style="margin-left:auto" data-k=ArrowDown>เบรก</button><button data-k=ArrowUp>เร่ง</button></nav><button id=pause hidden>Ⅱ</button><div id=controlStatus role=status hidden></div>
+<button id=wheel hidden>GT</button><div id=shifts hidden><button id=down>−</button><button id=up>+</button></div><button id=camera hidden>กล้อง</button><section id="bench" hidden aria-label="ทดสอบเสียงเครื่อง">
+ <header>
+  <a href="./" aria-label="กลับไปสนาม Spa">‹ SPA</a>
+  <div class="testTitle"><strong>ทดสอบเสียง</strong><span id="mileage">0.00 km</span></div>
+  <div class="soundTools">
+   <button id="isolate" aria-pressed="false"><svg width="21" height="20" viewBox="0 0 22 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8v4m4-8v12m5-14v16m5-12v8m4-6v4"/></svg>เฉพาะเครื่อง</button>
+   <label for="loudness">เสียง<input id="loudness" type="range" min="0" max="100" value="35"></label>
+  </div>
+  <button id="labCamera" hidden>กล้อง</button>
+  <button id="labPause" hidden>พัก</button>
+ </header>
+ <div id="profileTools">
+  <button id="profileToggle" aria-pressed="true" title="เปรียบเทียบเสียงแบบใหม่กับเสียงเดิม">B · เสียงปรับใหม่</button>
+  <a href="https://www.myinstants.com/en/instant/f1-car-engine-62936/" target="_blank" rel="noopener noreferrer">เสียงอ้างอิง</a><a href="https://www.youtube.com/watch?v=qvWxhhi0_yk" target="_blank" rel="noopener noreferrer">วิดีโอ</a>
+ </div>
+ <div id="testCover">
+  <div class="lead"><span>FORMULA GT　/　V6</span><h2 id="testHeading">ทางตรงไม่จำกัดระยะ</h2>
+   <p id="testHint">รถวิ่งตรงอัตโนมัติ · ไม่บันทึกเวลารอบ</p></div>
+  <div class="startActions"><button id="sweep">▶　ไล่เกียร์ 1–8</button><button id="idle">เดินเบา</button></div>
+ </div>
+ <div id="testPanel" hidden>
+  <div class="gearControls">
+   <button id="testGear" aria-pressed="false">เกียร์ออโต้</button>
+   <button id="returnZero">เริ่มใหม่</button>
+  </div>
+  <div class="transport">
+   <button id="pull" aria-pressed="false">เร่งยาว</button>
+   <button id="hold" aria-pressed="false">คงความเร็ว</button>
+  </div>
+  <div class="instruments">
+   <div class="revLine"><i id="testLine"></i></div>
+   <div class="testData"><span id="gearNum">1</span><div><strong id="testSpeed">0</strong> km/h<br><b id="testRpm">3900</b> RPM</div></div>
+  </div>
+ </div>
+</section>
+<main id=m>
+<div id="garage">
+ <div id="showcar" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 850" role="img" aria-label="Red open-wheel racing car seen from above">
+<defs>
+ <linearGradient id="red" x1="0" x2="1" y1="0" y2="0"><stop stop-color="#690718"/><stop offset=".22" stop-color="#c8162e"/><stop offset=".48" stop-color="#ff4b50"/><stop offset=".68" stop-color="#d70e29"/><stop offset="1" stop-color="#6d0618"/></linearGradient>
+ <linearGradient id="carbon" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#36424a"/><stop offset=".45" stop-color="#10151b"/><stop offset="1" stop-color="#05080b"/></linearGradient>
+ <linearGradient id="tyre" x1="0" x2="1"><stop stop-color="#090c0e"/><stop offset=".3" stop-color="#292f31"/><stop offset=".7" stop-color="#171c1e"/><stop offset="1" stop-color="#07090a"/></linearGradient>
+ <linearGradient id="glass" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#9cc5c1"/><stop offset=".25" stop-color="#344e51"/><stop offset="1" stop-color="#0a1519"/></linearGradient>
+ <pattern id="weave" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 0h4v4H0zM4 4h4v4H4z" fill="#829299" opacity=".12"/></pattern>
+ <filter id="shadow" x="-40%" y="-20%" width="180%" height="150%"><feGaussianBlur stdDeviation="9"/></filter>
+</defs>
+<path d="M84 111h232v650H84z" fill="#000" opacity=".32" filter="url(#shadow)"/>
+<!-- Slick tyres -->
+<g fill="url(#tyre)" stroke="#3b4143" stroke-width="2"><rect x="25" y="186" width="67" height="144" rx="24"/><rect x="308" y="186" width="67" height="144" rx="24"/><rect x="14" y="568" width="78" height="164" rx="27"/><rect x="308" y="568" width="78" height="164" rx="27"/></g>
+<g fill="none" stroke="#718078" opacity=".3" stroke-width="2"><path d="M38 204v109m17-121v128m307-116v109m-17-121v128M30 589v122m18-135v146m322-133v122m-18-135v146"/></g>
+<!-- Floor and suspension -->
+<path d="M122 277L90 354l-8 216 50 81h136l50-81-8-216-32-77z" fill="url(#carbon)" stroke="#657077" stroke-width="2"/><path d="M122 277L90 354l-8 216 50 81h136l50-81-8-216-32-77z" fill="url(#weave)"/>
+<g stroke="#899597" stroke-width="5" stroke-linecap="round"><path d="M160 244L83 215M157 275L83 301M240 244l77-29M243 275l74 26M150 606l-67-20M150 647l-67 65M250 606l67-20M250 647l67 65"/></g>
+<!-- Front wing -->
+<path d="M23 148l10-30 133 13 34-22 34 22 133-13 10 30-7 43-123-12-47 14-47-14-123 12z" fill="url(#carbon)" stroke="#768087" stroke-width="2"/><path d="M31 140l123 12 46-15 46 15 123-12-2 13-122 12-45-12-45 12-122-12z" fill="url(#red)"/><path d="M32 170l122 3m214-3l-122 3" stroke="#d6ff48" stroke-width="5"/><path d="M25 117l-8 82 18 3 7-81zm350 0l8 82-18 3-7-81z" fill="#151a20"/>
+<!-- Nose and main body -->
+<path d="M200 48C185 48 181 65 178 91l-18 170-40 69 20 106 9 130 20 96 31 31 31-31 20-96 9-130 20-106-40-69-18-170c-3-26-7-43-22-43z" fill="url(#red)" stroke="#ff7b77" stroke-opacity=".45" stroke-width="2"/>
+<path d="M194 65c-8 85-12 164-17 213l-22 52m51-265c8 85 12 164 17 213l22 52" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/>
+<path d="M154 321c-31 5-52 31-58 71l-8 127 42 53 25-23 11-138zm92 0c31 5 52 31 58 71l8 127-42 53-25-23-11-138z" fill="url(#red)" stroke="#eb5862" stroke-width="2"/><path d="M107 381l36-32-10 25-29 30zm186 0l-36-32 10 25 29 30z" fill="#bdff3a"/>
+<path d="M146 398l-25 49 7 95 22 14 15-98zm108 0l25 49-7 95-22 14-15-98z" fill="url(#carbon)"/>
+<!-- Cockpit halo and driver -->
+<path d="M160 317q40-30 80 0l-3 142q-37 34-74 0z" fill="#11171c" stroke="#839093" stroke-width="3"/><path d="M172 350q28-24 56 0l-3 67q-25 17-50 0z" fill="url(#glass)"/><ellipse cx="200" cy="381" rx="22" ry="30" fill="#d9ff4a"/><path d="M180 375q20-17 40 0v14q-20 8-40 0z" fill="#162428"/><path d="M165 324q35-34 70 0l-7 105q-28 24-56 0z" fill="none" stroke="#0a0f12" stroke-width="10"/><path d="M200 322v30" stroke="#0a0f12" stroke-width="8"/>
+<text x="200" y="568" text-anchor="middle" fill="#f7fbf3" font-family="sans-serif" font-size="43" font-style="italic" font-weight="900">07</text><path d="M185 594h30l-5 29h-20z" fill="#c8ff45"/>
+<!-- Rear wing -->
+<path d="M109 703h182l32 25v62H77v-62z" fill="url(#carbon)" stroke="#78868b" stroke-width="2"/><path d="M83 733h234v20H83z" fill="url(#red)"/><path d="M80 774h240v20H80z" fill="#10161b"/><path d="M87 755h226" stroke="#d5ff45" stroke-width="3"/><path d="M75 704h17v100H75zm233 0h17v100h-17z" fill="#171c20"/><path d="M191 681h18v15h-18z" fill="#ff4439"/>
+</svg>
+</div>
+ <header>FORMULA GT <span>2026</span></header>
+ <section>
+ <div class="kicker" id="session">BELGIUM　/　TIME TRIAL</div>
+ <h1>SPA<span>Francorchamps</span></h1>
+ <div class="timing">
+ <svg viewBox="-450 -280 1420 2200" style="transform:rotate(70deg) scale(1.26)" aria-label="แผนผังสนาม Spa"><polyline id="layoutSpa" stroke="#cbff43" stroke-width="75" stroke-linejoin="round" fill="none"/><circle r="95" fill="white"/></svg>
+ <div><em>DISTANCE</em>7.004 km</div><div><em>BEST LAP</em><span id="lapRecord">--:--.--</span></div>
+ </div>
+ <div class="actions"><button id=go>เริ่มขับ</button><a class="soundLink" href="?mode=engine" target="_blank" rel="noopener"><svg width="21" height="20" viewBox="0 0 22 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8v4m4-8v12m5-14v16m5-12v8m4-6v4"/></svg>ทดสอบเสียงเครื่อง</a><button id=openSetup>⚙　ตั้งค่า</button><button id=reset hidden>เริ่มใหม่</button></div>
+ </section>
+ <footer><span id=quality>กำลังตรวจสอบ 3D</span><span id=controlLabel></span></footer>
+</div>
+<dialog id=setup aria-labelledby="setupTitle">
+<header><span id=setupTitle>ตั้งค่าเกม</span><button id=done>เสร็จสิ้น</button></header>
+<h3>เส้นแนะนำบนถนน</h3>
+<label>Racing Line <input type=checkbox id=coach checked></label>
+<small>เขียว · เร่งได้　 เหลือง · ผ่อนคันเร่ง　 แดง · เบรก</small>
+<h3>การควบคุม</h3><select id=mode aria-label="การควบคุม"><option>ปุ่ม / ลูกศร</option><option>จอยเกม</option><option>เอียงมือถือ</option><option>พวงมาลัยสัมผัส</option><option>ไจโร (หมุนมือถือ)</option></select><label>ความไว <input id=s type=range value=55></label><label>ช่วยเลี้ยว <input id=a type=range value=65></label><label>เสียง <input id=vol type=range value=35></label><details><summary>ระบบช่วยขับและเกียร์</summary><label>คันเร่ง<input type=range id=power min=35 value=100></label><label>แรงเบรก<input type=range id=stopping min=35 value=100></label><label>กันล้อฟรี<input id=tc type=range value=40></label><label><input id=manual type=checkbox>เกียร์มือ Q/E</label><label><input id=autoGas type=checkbox>เร่งอัตโนมัติ</label><label><input id=autoBrake type=checkbox>ช่วยเบรกก่อนโค้ง</label><label><input id=slide type=checkbox>ไล่น้ำหนักแป้นด้วยการลากขึ้น</label></details><h3>กราฟิก</h3><button hidden id="hd">โหลดรถ HD · 26 MB</button><select id="graphics" aria-label="กราฟิก"><option value="auto">3D อัตโนมัติ</option><option value="cpu">3D แบบ CPU</option><option value="lite">2D ประหยัดพลังงาน</option></select><details><summary>เครดิตเสียงและข้อมูลสนาม</summary><small>เสียงจำลองทั้ง 8 เกียร์อิง <a href="https://github.com/TracingInsights-Archive/2025/blob/main/Belgian%20Grand%20Prix/Qualifying/ALB/19_tel.json" target="_blank" rel="noopener">Spa 2025 · ALB Q รอบ 19 · TracingInsights</a> และ <a href="https://github.com/TracingInsights-Archive/2025/blob/main/Belgian%20Grand%20Prix/Qualifying/ALB/1_tel.json" target="_blank" rel="noopener">รอบ 1</a> · V6 สังเคราะห์ผสมเสียงจาก Freesound โดย rfhache · <a href="https://freesound.org/people/rfhache/sounds/44770/" target="_blank" rel="noopener">F1 BR 06 Engine Starts 9.wav</a> และ <a href="https://freesound.org/people/rfhache/sounds/44224/" target="_blank" rel="noopener">F1 BR 07 Passing MainStraight.wav</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://freesound.org/people/WebbFilmsUK/sounds/200810/" target="_blank" rel="noopener">F1 Single Car Pass.wav · WebbFilmsUK · Silverstone 2012</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · ตัดต่อ ปรับความถี่ กรองเสียง วนซ้ำ และปรับระดับเสียงตามรอบเครื่อง</small><small>ระดับความสูงจำลอง · จุดจับเวลาอิงปี 2025 โดยประมาณ</small><small><a href="https://sketchfab.com/3d-models/f1-2026-concept-polygon-model-ea3bde709b1e4dc9b0ec8557d106ed42" target="_blank" rel="noopener">F1 2026 concept · Qvist_designs</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="https://github.com/filan214/F1---2026-Car-Details/blob/71fafa72b34bfbed07a01d8bc93b969246e7b4e2/dist/models/ATTRIBUTION.md" target="_blank" rel="noopener">APEX adaptation</a> · regrouped, recolored, scaled &amp; rotated</small></details></dialog></main>
+<script>
+const points=[[0,0],[-114,-198],[-115,-207],[-110,-215],[-99,-219],[-87,-215],[-50,-197],[41,-153],[84,-126],[130,-93],[170,-59],[202,-24],[376,183],[388,194],[409,207],[446,232],[463,248],[477,270],[485,290],[491,312],[496,354],[499,369],[504,382],[514,400],[600,537],[654,624],[669,656],[679,680],[690,719],[759,958],[863,1320],[888,1407],[889,1421],[887,1437],[878,1449],[866,1460],[850,1468],[841,1477],[835,1488],[830,1503],[831,1519],[852,1613],[851,1629],[848,1644],[837,1660],[823,1671],[584,1836],[569,1842],[554,1843],[538,1838],[525,1829],[516,1815],[512,1802],[511,1787],[516,1773],[524,1759],[536,1749],[641,1685],[652,1673],[658,1662],[661,1648],[660,1631],[616,1504],[603,1452],[572,1293],[557,1201],[554,1185],[546,1168],[536,1155],[521,1140],[504,1129],[486,1122],[466,1119],[404,1114],[380,1117],[358,1123],[336,1133],[318,1145],[297,1164],[284,1184],[269,1211],[210,1359],[157,1491],[145,1511],[132,1525],[114,1536],[95,1541],[78,1542],[61,1538],[46,1531],[22,1515],[6,1509],[-14,1505],[-33,1508],[-51,1513],[-66,1524],[-75,1536],[-87,1552],[-184,1704],[-194,1713],[-205,1719],[-220,1722],[-236,1721],[-249,1715],[-315,1667],[-354,1639],[-363,1627],[-373,1611],[-379,1597],[-383,1579],[-384,1561],[-381,1540],[-374,1522],[-366,1498],[-353,1462],[-330,1422],[-305,1387],[-268,1345],[-205,1283],[-168,1254],[-136,1236],[26,1152],[49,1137],[72,1120],[92,1100],[110,1079],[126,1057],[148,1017],[166,978],[206,888],[213,869],[217,848],[218,822],[214,798],[190,737],[164,669],[132,585],[124,554],[117,516],[112,482],[109,452],[100,317],[102,308],[107,301],[116,299],[130,301],[145,301],[155,299],[161,292],[163,284],[159,273],[107,188],[0,0]];
+const g=c.getContext('2d'),L=7004,D=[0],K={},cl=(x,b=1)=>Math.max(-b,Math.min(b,x));
+const barrier=12;
+const engineTest=/(?:^|[?&])mode=engine(?:&|$)/.test(window.location?.search||'');
+points.slice(1).forEach(([x,y],i)=>D.push(D[i]+Math.hypot(x-points[i][0],y-points[i][1])));
+// FIA Spa 2025, Document 3, 24 July, page 2. Offsets in metres.
+// https://www.fia.com/system/files/decision-document/2025_spa_francorchamps_event_-_circuit_map_-_spa_2025.pdf
+// Approximate T4, T5 and T15 anchors on the MIT polyline, not surveyed timing loops.
+const anchor=i=>D[i]*L/D.at(-1),trap=anchor(22)+30,S1=anchor(33)-145,S2=anchor(107)-48;
+let splits=[],previous=[],trapSpeed=0;
+function rawPoint(t){
+ let u=((t%L+L)%L)/L*D.at(-1),i=1;while(D[i]<u)i++;
+ let f=(u-D[i-1])/(D[i]-D[i-1]);return points[i].map((x,j)=>x*f+points[i-1][j]*(1-f))
+}
+// Smooth the closed path at metre intervals, preserving timing distances.
+let racePath=engineTest?[]:Array.from({length:L},(_,i)=>rawPoint(i));
+for(let pass=0;pass<3;pass++){
+ racePath=racePath.map((_,i)=>{
+  let u=0,w=0;
+  for(let j=-5;j<=5;j++){const p=racePath[(i+j+L)%L];u+=p[0];w+=p[1]}
+  return [u/11,w/11]
+ })
+}
+function pos(t){
+ if(engineTest)return [t,0];
+ const m=(t%L+L)%L,i=Math.floor(m),f=m-i,p=racePath[i],q=racePath[(i+1)%L];
+ return [p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f]
+}
+function angle(t){let [x,y]=pos(t-8),[X,Y]=pos(t+8);return Math.atan2(Y-y,X-x)}
+const bends=Float32Array.from(racePath,(_,i)=>Math.sin(angle(i+8)-angle(i-8))/16);
+function curvatureAt(t){
+ if(engineTest)return 0;
+ const m=(t%L+L)%L,i=Math.floor(m);
+ return bends[i]+(bends[(i+1)%L]-bends[i])*(m-i)
+}
+// A suggested line, not a surveyed racing trajectory. Sample every four
+// metres and look to either side of each bend to set up a wide entry/exit.
+const guideCount=L/4, guideX=new Float32Array(guideCount), guideV2=new Float32Array(guideCount);
+const guideColors=['#42ef94','#ffcb39','#ff493d'];
+let guideBrake=-1;
+function guideIndex(t){return (Math.floor(t/4)%guideCount+guideCount)%guideCount}
+function guideOffset(t){
+ const i=guideIndex(t);
+ return guideX[i]+(guideX[(i+1)%guideCount]-guideX[i])*(t/4-Math.floor(t/4))
+}
+function guideTone(t,speed){
+ const limit=guideV2[guideIndex(t)];
+ return speed*speed>limit?2:(speed+4)**2>limit&&limit<91*91?1:0
+}
+function buildGuide(brakePower){
+ if(engineTest||guideBrake===brakePower)return;
+ const first=guideBrake<0;
+ guideBrake=brakePower;
+ for(let i=0;i<guideCount;i++){
+  const t=i*4;
+  if(first){
+   let bend=0;
+   for(let j=-24;j<=24;j+=4)
+    bend+=curvatureAt(t+j)-.5*(curvatureAt(t+j-76)+curvatureAt(t+j+76));
+   guideX[i]=3.65*Math.tanh(bend*6);
+  }
+  guideV2[i]=Math.min(91*91,15/Math.max(.0001,Math.abs(curvatureAt(t+2))));
+ }
+ // Back-propagate the braking distance twice to connect the lap seam.
+ for(let j=guideCount*2-1;j>=0;j--){
+  const i=j%guideCount;
+  guideV2[i]=Math.min(guideV2[i],guideV2[(i+1)%guideCount]+2*24*brakePower*4)
+ }
+}
+// Shared static circuit details. Each vertex is [distance, lateral offset, height] in metres.
+const trackDetails=new Map();
+function patch(color,...corners){
+ const key=Math.floor(((corners[0][0]%L+L)%L)/4);
+ if(!trackDetails.has(key))trackDetails.set(key,[]);
+ trackDetails.get(key).push([color,corners])
+}
+function panel(t,len,l,r,a,b,color){
+ patch(color,[t,l,a],[t,r,b],[t+len,r,b],[t+len,l,a])
+}
+function pitZone(t){const m=(t+L)%L;return m<132||m>=L-164}
+if(!engineTest)for(let t=-164;t<132;t+=4){
+ // Open garages, glass ribbon and overhanging pit roof.
+ panel(t,4,17,17,-5,8,'#374550');
+ panel(t,3.7,16.9,16.9,.1,3.6,'#182431');
+ panel(t,4,16.6,16.6,3.6,4.2,'#bf2940');
+ panel(t,3.85,16.8,16.8,4.4,7.4,t%8?'#658298':'#7894a6');
+ panel(t,4,16.5,16.5,6,6.14,'#293b4a');
+ panel(t,4,17,14.8,7.8,7.8,'#9baab1');
+ panel(t,4,14.8,14.8,7.8,8.4,'#e8edee');
+ // Covered stand with raked seats, aisles and cantilever roof.
+ panel(t,4,-16,-16,-6,2.4,'#43515b');
+ panel(t,4,-16,-28,2.4,9.6,'#344255');
+ for(let row=0;row<6;row++){
+  const z=2.45+row*1.2,w=-16-row*2;
+  panel(t,4,w,w-1.55,z,z+.93,t%24===0?'#bdc5c8':['#255074','#47769b','#a53d40'][Math.abs(t/4+row)%3])
+ }
+ panel(t,4,-28,-14,11,12.5,'#536171');
+ panel(t,4,-14,-14,12.5,13,'#ecf3f4');
+ if(t%12===0)panel(t,.32,-17,-17,2,12.3,'#bac5cd')
+}
+if(!engineTest)for(let i=0;i<20;i++){
+ const t=-12-i*8,q=i%2?2.9:-2.9;
+ panel(t, .14,q-1.2,q+1.2,.024,.024,'#fcfcf5');
+ for(const side of [-1,1])panel(t-1.3,1.3,q+side*1.2,q+side*1.1,.024,.024,'#fcfcf5')
+}
+// Approximate corner entry references, not official braking recommendations.
+const brakeMarkers=[];
+if(!engineTest)for(const entry of [224,2256,2840,4304,4752,6568]){
+ for(const distance of [150,100,50]){
+  const t=entry-distance;
+  brakeMarkers.push({t,distance,entry});
+  const sign=(left,right,low,high,color,depth=0)=>{
+   const m=t-depth;
+   patch(color,[m,left,low],[m,right,low],[m,right,high],[m,left,high])
+  };
+  sign(-12.8,-12.6,0,3.5,'#454b55');
+  sign(-13.9,-11.5,1.68,3.18,'#f8faf6',.03);
+  const digits=String(distance);
+  for(let i=0;i<digits.length;i++){
+   const u=-12.7+(i-(digits.length-1)/2)*.71;
+   const lines=[[-.27,.27,2.87,3], [.14,.27,2.4,3],[.14,.27,1.88,2.45],[-.27,.27,1.88,2.01],[-.27,-.14,1.88,2.45],[-.27,-.14,2.4,3],[-.27,.27,2.37,2.5]];
+   for(const n of ({0:[0,1,2,3,4,5],1:[1,2],5:[0,5,6,2,3]})[digits[i]]){
+    const [l,r,b,h]=lines[n];sign(u+l,u+r,b,h,'#0d1721',.07)
+   }
+  }
+ }
+}
+
+const el=id=>document.getElementById?.(id);
+let hand=0,gyroInput=0,selectedGear=1,previousUp=false,previousDown=false;
+const wheel=el('wheel'),pointerInputs={};
+let wheelPointer=null,wheelBounds;
+let sensorAttempt=0,sensorDeadline=0,tiltCenter=null,sensorAngle=null;
+function showControlStatus(message){
+ const status=el('controlStatus');
+ if(status){status.textContent=message;status.hidden=!message}
+}
+function resetWheel(){
+ const pointer=wheelPointer;
+ wheelPointer=null;hand=0;
+ if(wheel){wheel.style.transform='';if(pointer!==null&&wheel.hasPointerCapture(pointer))wheel.releasePointerCapture?.(pointer)}
+}
+function screenAngle(){
+ const angle=screen.orientation?.angle??window.orientation??0;
+ return (angle%360+360)%360;
+}
+function acceptSensorSample(){
+ sensorDeadline=Date.now()+2000;
+ const angle=screenAngle();
+ if(sensorAngle!==angle){
+  sensorAngle=angle;tiltCenter=null;tilt=gyroInput=0;
+  showControlStatus('');
+ }
+ return angle;
+}
+function fallbackControls(message){
+ sensorDeadline=0;tilt=gyroInput=0;
+ mode.selectedIndex=0;
+ showControlStatus(message+' · ใช้ปุ่มเลี้ยวแทน');
+}
+// Ratios in RPM per m/s from ALB, Spa qualifying 2025 (TracingInsights).
+// The eighth-gear curve uses 5 km/h bins from 295 km/h.
+const ratios=[0,401.4,329.99,272.04,228.63,196.73,171.33,148.17];
+const eighth=[10612,10747,10928,11090,11277,11441,11604,11762,11930,12109];
+const revLimit=12400,shiftAt=11800,idleRPM=3900;
+function engineRPM(gear,speed){
+ if(gear!==8)return speed*ratios[gear];
+ const bin=Math.min(9,(speed*3.6-295)/5);
+ if(bin<=0)return speed*3.6*eighth[0]/295;
+ const i=Math.min(8,Math.floor(bin));
+ return eighth[i]+(bin-i)*(eighth[i+1]-eighth[i])
+}
+function autoGear(gear,speed){
+ while(gear<8&&engineRPM(gear,speed)>=shiftAt)gear++;
+ // Base downshifts on the *next* ratio. Leave room before shifting back.
+ while(gear>1&&engineRPM(gear-1,speed)<10150)gear--;
+ return gear
+}
+function createEngine(){
+ return {
+  gear:1,rpm:idleRPM,cut:0,blip:0,vent:0,gas:0,load:0,
+  update(dt,gear,speed,gas){
+   this.cut=Math.max(0,this.cut-dt);
+   this.blip=Math.max(0,this.blip-dt);
+   this.vent*=Math.exp(-dt*9);
+   const wheel=engineRPM(gear,speed);
+   if(gear!==this.gear){
+    const up=gear>this.gear;
+    this.cut=up ? .075 : 0;
+    this.blip=!up&&wheel>idleRPM ? .095 : 0;
+    this.gear=gear
+   }
+   if(this.gas-gas>.35&&speed>14)this.vent=this.gas;
+   this.gas=gas;
+   const blip=this.blip/.095;
+   this.load=Math.max(gas,blip*.82);
+   // Slip the clutch on launch. Blend into the wheel-driven RPM without
+   // pinning the pitch at a fixed throttle threshold.
+   const free=idleRPM+gas*(1250+Math.min(speed,20)*120);
+   const overlap=Math.max(0,1-Math.abs(free-wheel)/620);
+   const target=Math.max(free,wheel)+155*overlap*overlap+blip*220;
+   const tau=(this.cut||blip) ? .015 : (speed<12 ? .052 : .018);
+   this.rpm+=(Math.min(revLimit,target)-this.rpm)*(1-Math.exp(-dt/tau))
+  }
+ }
+}
+let engine=createEngine();
+function shift(step){if(run&&el('manual')?.checked){
+ let next=Math.min(8,Math.max(1,selectedGear+step));if(next>selectedGear||engineRPM(next,v)<=revLimit)selectedGear=next
+}}
+if(wheel){
+ const steer=e=>{hand=cl((e.clientX-wheelBounds.left)/Math.max(1,wheelBounds.width)*2-1);wheel.style.transform='rotate('+hand*80+'deg)'};
+ wheel.onpointerdown=e=>{
+  if(wheelPointer!==null)return;
+  wheelPointer=e.pointerId;wheelBounds=wheel.getBoundingClientRect();
+  wheel.setPointerCapture(e.pointerId);steer(e);
+ };
+ wheel.onpointermove=e=>{if(e.pointerId===wheelPointer)steer(e)};
+ wheel.onpointerup=wheel.onpointercancel=wheel.onlostpointercapture=e=>{if(e.pointerId===wheelPointer)resetWheel()};
+ el('up').onclick=()=>shift(1);el('down').onclick=()=>shift(-1);
+ el('camera').onclick=()=>window.viewMode=((window.viewMode||0)+1)%3;
+ if(!engineTest)for(const field of document.querySelectorAll('main input,main select')){
+  const key='spa26.'+field.id,prop=field.type==='checkbox'?'checked':'value';
+  try{let val=localStorage.getItem(key);if(val!==null)field[prop]=JSON.parse(val)}catch{}
+  field.onchange=()=>{try{localStorage.setItem(key,JSON.stringify(field[prop]))}catch{}}
+ }
+}
+let impact=0,slip=0;let v=0,d=0,x=0,turn=0,time=0,best=0,lap=1,run=false,last=0,tilt=0,ctx,gain,motor,W,H;
+let heardGear=1,shiftPulse=0;
+// Sample the lap by distance so the reference survives pauses and frame-rate changes.
+const pbKey='spa26.pb1',endIndex=Math.ceil(L/10);
+let reference=null,trace=[0];
+try{
+ const stored=engineTest?null:JSON.parse(localStorage.getItem(pbKey));
+ if(Array.isArray(stored)&&stored.length===endIndex+1&&stored[0]===0&&
+ stored.every((t,i)=>Number.isFinite(t)&&(!i||t>stored[i-1]))){
+  reference=stored;best=stored[endIndex]
+ }
+}catch{}
+function paceDelta(m,t){
+ const i=Math.min(endIndex-1,Math.floor(m/10)),u=(m-i*10)/Math.min(10,L-i*10);
+ return t-(reference[i]+(reference[i+1]-reference[i])*u)
+}
+function resize(){W=c.width=innerWidth;H=c.height=innerHeight}resize();onresize=resize;
+function clearKeys(){
+ resetWheel();tilt=gyroInput=0;tiltCenter=sensorAngle=null;
+ sensorAttempt++;sensorDeadline=0;
+ for(const k in K)K[k]=0;
+ for(const button of n.children)button.clearHold();
+}
+onkeydown=e=>{K[e.key]=1;if(!e.repeat&&['q','e'].includes(e.key.toLowerCase()))shift(e.key.toLowerCase()==='e'?1:-1)};onkeyup=e=>K[e.key]=0;
+for(let b of n.children){
+ let activePointer=null;
+ const pedal=e=>{
+  if(el('slide')?.checked&&['ArrowUp','ArrowDown'].includes(b.dataset.k)){
+   const r=b.getBoundingClientRect();
+   pointerInputs[b.dataset.k]=Math.max(.05,cl((r.bottom-e.clientY)/Math.max(1,r.height)));
+  }else pointerInputs[b.dataset.k]=1;
+ };
+ b.clearHold=()=>{
+  const pointer=activePointer;
+  activePointer=null;pointerInputs[b.dataset.k]=0;b.classList.remove('on');
+  if(pointer!==null&&b.hasPointerCapture(pointer))b.releasePointerCapture?.(pointer);
+ };
+ b.onpointermove=e=>{if(e.pointerId===activePointer)pedal(e)};
+ b.onpointerdown=e=>{
+  if(activePointer!==null)return;
+  activePointer=e.pointerId;b.setPointerCapture(e.pointerId);pedal(e);b.classList.add('on');
+ };
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{if(e.pointerId===activePointer)b.clearHold()};
+}
+ondeviceorientation=e=>{
+ const sensorMode=mode.selectedIndex;
+ if(!run||![2,4].includes(sensorMode)||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
+ const angle=acceptSensorSample()*Math.PI/180;
+ const pitch=e.beta*Math.PI/180,roll=e.gamma*Math.PI/180;
+ const lateral=Math.sin(roll)*Math.cos(pitch)*Math.cos(angle)+Math.sin(pitch)*Math.sin(angle);
+ tiltCenter??=lateral;
+ const steering=cl((lateral-tiltCenter)/(sensorMode===4?.32:.45));
+ if(sensorMode===4)gyroInput=steering;else tilt=steering;
+};
+function play(ok){run=ok;
+ if(el('wheel')){
+ const useWheel=mode.selectedIndex===3;el('wheel').hidden=!ok||!useWheel;
+ n.children[0].hidden=n.children[1].hidden=useWheel;
+ el('camera').hidden=!ok||!window.active3D;el('shifts').hidden=!ok||!el('manual').checked;
+ }
+ m.hidden=ok;n.hidden=pause.hidden=!ok;clearKeys();if(!ok)motor?.quiet()}
+function refreshGarage(paused){
+ if(engineTest||!el('garage'))return;
+ m.classList.toggle('paused',paused);
+ reset.hidden=!paused;
+ go.textContent=paused?'ขับต่อ':'เริ่มขับ';
+ el('session').textContent=paused?'พักเกม　/　LAP '+lap+'　'+clock(time):'BELGIUM　/　TIME TRIAL';
+ el('lapRecord').textContent=best?clock(best):'--:--.--';
+ el('controlLabel').textContent=' · '+mode.selectedOptions[0].textContent;
+}
+if(!engineTest&&el('garage')){
+ el('layoutSpa').setAttribute('points',points.join(' '));
+ const dialog=el('setup');
+ el('openSetup').onclick=()=>dialog.showModal();
+ el('done').onclick=()=>dialog.close();
+ dialog.onclose=()=>refreshGarage(!reset.hidden);
+ for(const field of dialog.querySelectorAll('input[type=range]')){
+  const value=document.createElement('output');
+  field.before(value);field.oninput=()=>value.value=field.value;field.oninput()
+ }
+ refreshGarage(false)
+}
+pause.onclick=()=>{play(false);refreshGarage(true)};onblur=()=>{if(run)pause.click()};
+reset.onclick=()=>{motor?.reset();engine=createEngine();impact=0;window.bodyYaw=window.camLag=0;trace=[0];selectedGear=heardGear=1;shiftPulse=0;splits=[];previous=[];trapSpeed=0;slip=v=d=x=time=turn=0;lap=1;refreshGarage(false)};
+go.onclick=()=>{
+ play(true);go.blur?.();
+ showControlStatus('');
+ if([2,4].includes(mode.selectedIndex)){
+  const requestedMode=mode.selectedIndex,attempt=sensorAttempt;
+  const provider=window.DeviceOrientationEvent;
+  const ready=result=>{
+   if(attempt!==sensorAttempt||mode.selectedIndex!==requestedMode)return;
+   if(result==='granted')sensorDeadline=Date.now()+2000;
+   else fallbackControls('ไม่ได้รับอนุญาตให้ใช้เซ็นเซอร์');
+  };
+  if(!provider)fallbackControls('เบราว์เซอร์นี้ไม่รองรับเซ็นเซอร์');
+  else {
+   showControlStatus('ถือมือถือในตำแหน่งตรงเพื่อปรับพวงมาลัย');
+   try{
+    if(typeof provider.requestPermission==='function')Promise.resolve(provider.requestPermission()).then(ready,()=>ready('denied'));
+    else ready('granted');
+   }catch{ready('denied')}
+  }
+ }
+ startEngineAudio();
+};
+// This page has its own controls. Reuse the same transmission, pedals,
+// acceleration and Web Audio graph as Spa, without saving any lap data.
+let testDrive='pedals',soloEngine=false,referenceTone=engineTest;
+function selectDrive(next){
+ testDrive=next;
+ if(!el('bench'))return;
+ el('pull').setAttribute('aria-pressed',next==='pull');
+ el('pull').textContent=next==='pull'?'ถอนคันเร่ง':'เร่งยาว';
+ el('hold').setAttribute('aria-pressed',next==='hold');
+ el('hold').textContent=next==='hold'?'ปลดล็อก':'คงความเร็ว'
+}
+function testPedal(gas,brake){
+ if((brake>.04||gas>0)&&testDrive!=='pedals')selectDrive('pedals');
+ if(testDrive==='pull')return 1;
+ // Match rolling and aerodynamic resistance on the straight.
+ if(testDrive==='hold')return roadLoad(v)/16;
+ return gas
+}
+function roadLoad(speed){return 1.3+.00175*speed*speed}
+function testDisplay(gear){
+ if(!el('bench'))return;
+ const set=(id,value)=>{const node=el(id);if(node.textContent!==String(value))node.textContent=value};
+ set('mileage',(d/1000).toFixed(2)+' km');
+ set('gearNum',gear);set('testSpeed',Math.round(v*3.6));set('testRpm',Math.round(engine.rpm));
+ el('testLine').style.transform='scaleX('+engine.rpm/revLimit+')';
+ el('testLine').style.background=engine.rpm>shiftAt-450?'#ff7161':'';
+ el('hold').disabled=v<.5;
+ el('labCamera').hidden=!window.active3D
+}
+if(engineTest&&el('bench')){
+ document.title='Formula GT · ทดสอบเสียงเครื่อง';
+ document.body.classList.add('testing');
+ m.hidden=true;el('bench').hidden=false;
+ const manual=el('manual'),panel=el('testPanel'),cover=el('testCover');
+ function gearMode(manualOn){
+  manual.checked=manualOn;
+  el('testGear').setAttribute('aria-pressed',manualOn);
+  el('testGear').textContent=manualOn?'เกียร์มือ':'เกียร์ออโต้';
+  el('shifts').hidden=!run||!manualOn
+ }
+ function startTest(drive){
+  play(true);pause.hidden=true;el('camera').hidden=true;
+  n.children[0].hidden=n.children[1].hidden=true;
+  cover.hidden=true;panel.hidden=el('labPause').hidden=false;
+  selectDrive(drive);startEngineAudio();
+  if(!motor)showControlStatus('เปิดเสียงไม่ได้ในเบราว์เซอร์นี้')
+ }
+ function restartTest(){
+  reset.onclick();startTest('pedals')
+ }
+ function stopTest(){
+  if(!run)return;
+  play(false);m.hidden=true;cover.hidden=false;panel.hidden=el('labPause').hidden=true;
+  el('testHeading').textContent='พักการทดสอบ';
+  el('testHint').textContent=Math.round(v*3.6)+' km/h　·　'+Math.round(engine.rpm)+' RPM　·　G'+selectedGear;
+  el('sweep').textContent='▶　ทดสอบต่อ';el('idle').textContent='เริ่มใหม่';
+  el('sweep').onclick=()=>startTest(testDrive);el('idle').onclick=restartTest
+ }
+ gearMode(false);
+ el('sweep').onclick=()=>startTest('pull');
+ el('idle').onclick=()=>startTest('pedals');
+ el('labPause').onclick=pause.onclick=stopTest;
+ el('labCamera').onclick=el('camera').onclick;
+ el('returnZero').onclick=restartTest;
+ el('testGear').onclick=()=>gearMode(!manual.checked);
+ for(const key of ['pull','hold'])el(key).onclick=()=>selectDrive(testDrive===key?'pedals':key);
+ el('profileToggle').onclick=()=>{
+  referenceTone=!referenceTone;
+  el('profileToggle').setAttribute('aria-pressed',referenceTone);
+  el('profileToggle').textContent=referenceTone?'B · เสียงปรับใหม่':'A · เสียงเดิม'
+ };
+ el('loudness').oninput=e=>vol.value=e.target.value;
+ el('isolate').onclick=()=>{soloEngine=!soloEngine;el('isolate').setAttribute('aria-pressed',soloEngine)};
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopTest()});
+ window.addEventListener('pagehide',stopTest)
+}
+// spa-engine.wav contains ignition, power, coast and Silverstone upper harmonics.
+const enginePack=typeof fetch==='function'?fetch('./spa-engine.wav?v=4').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null):null;
+function buildMotor(ac,master){
+ const bus=ac.createBiquadFilter();
+ bus.type='lowpass';bus.Q.value=.6;bus.connect(master);
+ function layer(source,destination=bus){
+  const mix=ac.createGain();mix.gain.value=0;
+  source.connect(mix);mix.connect(destination);
+  return {source,level:mix.gain,output:mix}
+ }
+ // One phase reference spans two crank revolutions: orders 3 and 6
+ // represent a bank and all six firings. No second free-running pitch.
+ const exhaust=layer(ac.createOscillator());
+ const orders=new Float32Array(49);
+ for(const [n,gain] of [[1,.04],[2,.14],[3,.45],[4,.12],[5,.06],[6,1],[8,.06],[9,.26],[12,.58],[15,.16],[18,.39],[21,.09],[24,.32],[30,.19],[36,.11],[42,.08],[48,.05]])orders[n]=gain;
+ exhaust.source.setPeriodicWave(ac.createPeriodicWave(new Float32Array(orders.length),orders));
+ exhaust.source.start();
+ // Alternate acoustic profile. Stronger crank/bank orders and less
+ // exhaust whistle, informed by spectral analysis of the user reference.
+ // These coefficients generate original audio; no reference media is shipped.
+ const bodyShelf=ac.createBiquadFilter();
+ bodyShelf.type='lowshelf';bodyShelf.frequency.value=150;bodyShelf.gain.value=2;bodyShelf.connect(bus);
+ const growl=layer(ac.createOscillator(),bodyShelf);
+ const bodyOrders=new Float32Array(49);
+ for(const [n,amp] of [[1,.42],[2,.87],[3,1],[4,.16],[5,.12],[6,.32],[7,.36],[8,.16],[9,.38],[10,.14],[11,.19],[12,.2],[13,.12],[15,.18],[16,.31],[18,.14],[21,.09],[24,.07],[30,.04]])bodyOrders[n]=amp;
+ const phaseOrders=new Float32Array(bodyOrders.length);
+ // Small phase offsets give the summed exhaust pulses a less regular shape.
+ for(let i=1;i<bodyOrders.length;i++){
+  const amplitude=bodyOrders[i],phase=.32*Math.sin(i*1.73);
+  phaseOrders[i]=amplitude*Math.sin(phase);bodyOrders[i]=amplitude*Math.cos(phase)
+ }
+ growl.source.setPeriodicWave(ac.createPeriodicWave(phaseOrders,bodyOrders));
+ growl.source.start();
+ const turbo=layer(ac.createOscillator(),master);
+ turbo.source.start();
+ const noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),samples=noise.getChannelData(0);
+ for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;
+ // Gentle aperiodic pitch variation. Spa full-load residuals are
+ // about 14 RPM RMS at 320–335 km/h. Run modulation at audio rate.
+ const wander=ac.createBuffer(1,8000*7,8000);
+ const drift=wander.getChannelData(0),knots=Float32Array.from({length:52},()=>Math.random()*2-1);
+ let energy=0,mean=0;
+ for(let i=0;i<drift.length;i++){
+  const t=i*knots.length/drift.length,j=Math.floor(t);
+  drift[i]=knots[j]+(knots[(j+1)%knots.length]-knots[j])*(.5-.5*Math.cos(Math.PI*(t-j)));
+  mean+=drift[i];energy+=drift[i]*drift[i]
+ }
+ mean/=drift.length;
+ const scale=1/Math.sqrt(energy/drift.length-mean*mean);
+ for(let i=0;i<drift.length;i++)drift[i]=(drift[i]-mean)*scale;
+ const modulation=layer(ac.createBufferSource(),exhaust.source.frequency);
+ modulation.output.connect(growl.source.frequency);
+ modulation.source.buffer=wander;modulation.source.loop=true;modulation.source.start();
+ const intake=ac.createBiquadFilter();intake.type='bandpass';intake.Q.value=4;intake.connect(bus);
+ const breath=layer(ac.createBufferSource(),intake);
+ breath.source.buffer=noise;breath.source.loop=true;breath.source.playbackRate.value=.927;breath.source.start();
+ const air=ac.createBiquadFilter();air.type='bandpass';air.Q.value=.75;air.connect(master);
+ const rush=layer(ac.createBufferSource(),air);rush.source.buffer=noise;rush.source.loop=true;rush.source.start();
+ // Transmission whine follows road speed, independent of engine pitch.
+ const box=layer(ac.createOscillator(),master);
+ box.source.start();
+ const surface=ac.createBiquadFilter();surface.type='lowpass';surface.frequency.value=420;surface.connect(master);
+ const tyres=layer(ac.createBufferSource(),surface);
+ tyres.source.buffer=noise;tyres.source.loop=true;tyres.source.start();
+ const rumble=layer(ac.createOscillator(),surface);
+ rumble.source.type='triangle';rumble.source.start();
+ let bands=[],recording,starter,first=true;
+ function ignite(){
+  if(!recording||!first||!run)return;
+  first=false;
+  if(v>4||d>2||!Number(vol.value))return;
+  starter=layer(ac.createBufferSource(),master);
+  starter.source.buffer=recording;
+  starter.level.value=.44;
+  starter.source.start(0,0,2)
+ }
+ const ready=enginePack?.then(bytes=>bytes&&ac.decodeAudioData(bytes.slice(0))).then(buffer=>{
+  if(!buffer||Math.abs(buffer.duration-6.2)>.002)return;
+  // Isolate each loop to keep the ignition transient out of the resampler.
+  const marks=[2,2.64,3.4,6.2];
+  bands=marks.slice(1).map((end,i)=>{
+   const start=Math.round(marks[i]*buffer.sampleRate),stop=Math.round(end*buffer.sampleRate);
+   const clip=ac.createBuffer(1,stop-start,buffer.sampleRate);
+   clip.copyToChannel(buffer.getChannelData(0).subarray(start,stop),0);
+   const voice=layer(ac.createBufferSource());
+   voice.source.buffer=clip;voice.source.loop=true;voice.source.start();
+   return voice
+  });
+  recording=buffer;ignite()
+ }).catch(()=>{recording=null});
+ function quiet(){
+  if(starter){starter.source.stop();starter=null}
+  master.gain.cancelScheduledValues(ac.currentTime);
+  master.gain.setTargetAtTime(0,ac.currentTime,.008)
+ }
+ function update(state,brake,offset=0,slide=0,view=0,isolated=false,alternate=false){
+  const now=ac.currentTime;
+  const set=(p,value,t=.025)=>p.setTargetAtTime(value,now,t);
+  const {rpm,load,vent}=state;
+  const speed=v/91,rev=rpm/revLimit,fire=rpm/20;
+  const ambience=isolated?0:1,alt=alternate?1:0;
+  const shift=1-.86*Math.min(1,state.cut/.044);
+  const cockpit=view===1;
+  const smooth=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)};
+  const drive=smooth((rpm-idleRPM)/3300),high=smooth((rpm-6900)/4050);
+  // A short torque interruption keeps the falling pitch audible at shifts.
+  // Pitch and sample rates use the same time constant to stay together.
+  if(starter&&(load>.1||v>2)){
+   set(starter.level,0,.028);
+   starter.source.stop(now+.16);starter=null
+  }
+  set(master.gain,Number(vol.value)/100,.014);
+  set(bus.frequency,(cockpit ? .74 : 1)*(950+fire*(3.5-.9*alt)+load*(3150-1450*alt)),.036);
+  set(modulation.level,(14+38*(1-drive))/120);
+  set(exhaust.source.frequency,rpm/120,.009);
+  set(exhaust.level,(1-alt)*shift*(.137+load*(recording ? .155 : .21))*(.81+.19*rev),.009);
+  set(growl.source.frequency,rpm/120,.009);
+  set(growl.level,alt*shift*(.138+load*(recording ? .204 : .235))*(.8+.2*rev),.009);
+  set(intake.frequency,fire*2.06,.014);
+  set(breath.level,(1-.37*alt)*shift*(.06+load*(cockpit ? .13 : .22))*(.55+.45*drive),.014);
+  if(recording){
+   const power=shift*load*(.67+.33*rev);
+   const mix=(i,base,level)=>{
+    set(bands[i].source.playbackRate,fire/base,.009);
+    set(bands[i].level,level,.011)
+   };
+   mix(0,520,power*(.38-.25*high)*(1-.57*alt));
+   mix(1,510,shift*(1-load)*(.14+.16*drive)*(1-.48*alt));
+   // Doppler-corrected Silverstone recording. Bring in the upper
+   // harmonics by RPM in every gear, including on slow corner exits.
+   mix(2,460,power*(.15+.53*high)*(cockpit ? .78 : 1)*(1-.72*alt))
+  }
+  set(box.source.frequency,120+speed*1720,.025);
+  set(box.level,ambience*speed*(cockpit ? .018 : .008)*(.6+.4*load));
+  const shoulder=Math.abs(offset),kerb=smooth((shoulder-5.15)/.75)*(1-smooth((shoulder-7.15)/.8));
+  const dirt=smooth((shoulder-6.6)/1.4);
+  set(surface.frequency,370+650*dirt+Math.min(1,Math.abs(slide)/6)*800);
+  set(tyres.level,ambience*speed*(.02+.38*dirt+.22*kerb+.025*Math.abs(slide)),.025);
+  set(rumble.source.frequency,Math.max(22,v/.65),.012);
+  set(rumble.level,ambience*Math.min(1,v/24)*kerb*.19,.012);
+  set(turbo.source.frequency,820+rpm*.15+load*490,.12);
+  set(turbo.level,(1-.3*alt)*.009*load*rev,.065);
+  set(air.frequency,580+speed*830+vent*2250);
+  set(rush.level,ambience*(.105*speed*speed+.05*brake*speed)+.14*vent,.023);
+ }
+ return {update,quiet,ignite,ready,reset(){quiet();first=true}}
+}
+function startEngineAudio(){
+ const Audio=window.AudioContext||window.webkitAudioContext;
+ if(!Audio)return;
+ try{
+  if(!ctx){
+   ctx=new Audio();
+   gain=ctx.createGain();gain.gain.value=0;
+   const limiter=ctx.createDynamicsCompressor();
+   limiter.threshold.value=-10;limiter.ratio.value=6;limiter.attack.value=.003;limiter.release.value=.11;
+   gain.connect(limiter);limiter.connect(ctx.destination);
+   motor=buildMotor(ctx,gain)
+  }
+  ctx.resume().catch(()=>{});motor?.ignite()
+ }catch(error){console.warn('Audio unavailable',error)}
+}
+function poly(color,...p){g.fillStyle=color;g.beginPath();for(let i=0;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath();g.fill()}
+function rect(color,...p){g.fillStyle=color;g.fillRect(...p)}
+function clock(t){const cs=Math.round(t*100);return Math.floor(cs/6000)+':'+((cs%6000)/100).toFixed(2).padStart(5,'0')}
+function gamepadSteering(value){
+ const axis=Number.isFinite(value)?cl(value):0,deadzone=.12;
+ return Math.sign(axis)*Math.max(0,Math.abs(axis)-deadzone)/(1-deadzone);
+}
+function frame(now){
+ let dt=Math.min(.05,(now-last)/1000);last=now;
+ if(!run&&el('garage')&&window.wasRunning===false&&now-(window.menuCheck||0)<400){
+   requestAnimationFrame(frame);return
+ }
+ if(!run)window.menuCheck=now;
+ if(run&&!el('manual')?.checked)selectedGear=autoGear(selectedGear,v);
+ let gear=selectedGear;
+ if(run){
+ if(sensorDeadline&&Date.now()>sensorDeadline)fallbackControls('ไม่ได้รับข้อมูลจากเซ็นเซอร์');
+ let pad=null;try{if(mode.selectedIndex===1)pad=Array.from(navigator.getGamepads?.()||[]).find(Boolean)}catch{}
+ const plus=!!pad?.buttons?.[5]?.pressed,minus=!!pad?.buttons?.[4]?.pressed;
+ if(plus&&!previousUp)shift(1);if(minus&&!previousDown)shift(-1);previousUp=plus;previousDown=minus;
+ gear=selectedGear;
+ shiftPulse=Math.max(0,shiftPulse-dt);
+ if(gear!==heardGear){
+  shiftPulse=gear>heardGear ? .17 : .12;
+  heardGear=gear;
+ }
+ const held=(key)=>Math.max(K[key]||0,pointerInputs[key]||0);
+ let gas=Math.max(held('ArrowUp'),pad?.buttons?.[7]?.value||0),brake=Math.max(held('ArrowDown'),pad?.buttons?.[6]?.value||0);
+ let input=held('ArrowRight')-held('ArrowLeft')||(mode.selectedIndex===2?tilt:mode.selectedIndex===3?hand:mode.selectedIndex===4?gyroInput:gamepadSteering(pad?.axes?.[0]));
+ const steerTarget=engineTest?0:cl(input*(.45+s.value/100));
+ const rate=Math.abs(steerTarget)<Math.abs(turn)?10:8.5-.035*v;
+ turn+=(steerTarget-turn)*(1-Math.exp(-rate*dt));
+ let curve=curvatureAt(d);
+ // Gameplay approximation: recoverable gravel/grass drag, no lateral motion at rest.
+ const autoStop=el('autoBrake')?.checked;
+ if(!engineTest&&v>9&&autoStop){
+ for(let u=8;u<230;u+=8){
+  const curvature=Math.abs(curvatureAt(d+u));
+  if(v*v>15/Math.max(.0001,curvature)+48*(u-8)*Number(el('stopping')?.value??100)/100){
+    brake=Math.max(brake,.85);break
+  }
+ }}
+ if(engineTest)gas=testPedal(gas,brake);
+ else if(el('autoGas')?.checked)gas=1;
+ gas*=Number(el('power')?.value??100)/100;
+ brake*=Number(el('stopping')?.value??100)/100;
+ if(brake>.04)gas=0;
+ gas*=1-Math.abs(turn)*Number(el('tc')?.value??0)*.005;
+ if(el('manual')?.checked&&testDrive!=='hold'){const revs=engineRPM(gear,v);if(revs>=revLimit)gas=0;else gas*=Math.max(.25,Math.min(1,revs/revLimit+1.1/gear))}
+ // Blend kerb and grass contact across the width of the tyres.
+ const edge=Math.min(1,Math.max(0,(Math.abs(x)-5.65)/1.65));
+ const grass=edge*edge*(3-2*edge),traction=1-.42*grass;
+ const resistance=grass*(4+.18*v);
+ const assist=a.value/100;
+ impact=Math.max(0,impact-dt);
+ const steps=Math.max(1,Math.ceil(dt*120)),h=dt/steps;
+ for(let step=0;step<steps;step++){
+   v=Math.max(0,Math.min(91,v+h*(gas*16*traction-brake*37*(1-.33*grass)-roadLoad(v)-resistance)));
+   const rolling=Math.min(1,v/7),grip=(17+.002*v*v)*traction;
+   const demand=curve*v*v;
+   const steer=turn*rolling*(1-.32*v/91);
+   const lateral=cl(cl(demand,grip)*assist+steer*grip,grip);
+   // Bound sideways motion on very tight bends and cushion the outer barrier.
+   const drift=cl(lateral-demand,grip*1.25);
+   const damping=2.75;
+   const centering=x*assist*(1-Math.abs(turn))*.98;
+   slip+=(drift-centering-slip*damping)*h;
+   slip=cl(slip,Math.min(9,v*.32));
+   // Project the car's half-width and half-length onto the barrier normal.
+   const heading=window.bodyYaw||0;
+   const limit=barrier-.98*Math.cos(heading)-2.62*Math.abs(Math.sin(heading));
+   x+=slip*h*rolling;
+   if(Math.abs(x)>=limit){
+    const side=Math.sign(x),normal=slip*side*rolling;
+    x=side*limit;
+    if(normal>0){
+     // Glancing contact costs less speed than a hard strike.
+     const hit=normal>1;
+     v=Math.max(0,v-(hit ? .075*normal*normal:Math.min(normal,.5)*.22));
+     slip=hit?-side*normal*.26:0;
+     if(hit)impact=.35;
+    }
+   }
+   if(v<=.001){slip=0;v=0}
+   const yaw=cl(Math.atan2(slip*rolling,Math.max(9,v)),.17);
+   window.bodyYaw=(window.bodyYaw||0)+(yaw-(window.bodyYaw||0))*(1-Math.exp(-h*10));
+   window.camLag=(window.camLag||0)+(cl(slip*.085,.48)-(window.camLag||0))*(1-Math.exp(-h*7));
+ }
+ if(engineTest){d+=v*dt}else{
+ const before=d;
+ d+=v*dt;if(d>0||lap>1||time>0)time+=dt;
+ const crossing=mark=>before<mark&&d>=mark;
+ const stamp=mark=>time-(d-mark)/v;
+ const nextMark=(Math.floor(before/10)+1)*10;
+ if(nextMark<L&&crossing(nextMark))trace.push(stamp(nextMark));
+ if(crossing(trap))trapSpeed=Math.round(v*3.6);
+ if(crossing(S1))splits.push(stamp(S1));
+ if(crossing(S2))splits.push(stamp(S2)-splits[0]);
+ if(d>=L){let finish=stamp(L);
+ if((!best||finish<best)&&trace.length===endIndex){
+   reference=[...trace,finish];
+   try{localStorage.setItem(pbKey,JSON.stringify(reference))}catch{}
+ }
+ trace=[0];
+ previous=[...splits,finish-splits[0]-splits[1]];splits=[];
+ d-=L;best=best?Math.min(best,finish):finish;time-=finish;lap++}
+ }
+ engine.update(dt,gear,v,gas);
+ motor?.update(engine,brake,x,slip,window.viewMode||0,soloEngine,referenceTone);
+ }
+ const [X,Y]=pos(d);
+ window.showLine=!engineTest&&!!el('coach')?.checked;
+ if(window.showLine)buildGuide(Number(el('stopping')?.value??100)/100);
+ const graphics=el('graphics')?.value||'auto';
+ let used='2d';
+ if(graphics==='auto'&&window.renderSpa){
+   try{window.renderSpa();g.clearRect(0,0,W,H);used='gpu'}catch(error){window.renderSpa=null;console.warn(error)}
+ }
+ if(used==='2d'&&graphics!=='lite'&&window.softwareSpa){
+   try{window.softwareSpa();used='cpu'}catch(error){window.softwareSpa=null;console.warn(error)}
+ }
+ if(window.lastView!==used||window.wasRunning!==run){
+   window.active3D=used!=='2d';window.wasRunning=run;window.lastView=used;
+   if(el('camera'))el('camera').hidden=engineTest||!run||!window.active3D;
+   if(el('quality'))el('quality').textContent=used==='gpu'?'WebGL 3D · รองรับรถ HD':used==='cpu'?'3D แบบ CPU · รถน้ำหนักเบา':'2D · โหมดประหยัดพลังงาน';
+ }
+ if(el('hd'))el('hd').hidden=used!=='gpu';
+ if(used==='2d'){
+ let sky=g.createLinearGradient(0,0,0,H*.45);sky.addColorStop(0,'#62aae1');sky.addColorStop(1,'#e7f5f4');rect(sky,0,0,W,H);let h=H*.39,F=Math.min(W*.72,H*1.15);
+ for(let j=0;j<3;j++)for(let i=0;i<W;i+=3){let y=h-H*(.14-j*.044+.04*Math.sin(i/70+j*7)+.015*Math.cos(i/19+j)+.014*Math.sin(i*22));rect(['#82a8ac','#507f78','#214d42'][j],i,y,3,H)}
+ rect('#639344',0,h,W,H);
+ let ang=angle(d),cs=Math.cos(ang),sn=Math.sin(ang);
+ function project(t){let [u,w]=pos(d+t),z=(u-X)*cs+(w-Y)*sn+6,scale=F/Math.max(.1,z);return [W/2+((w-Y)*cs-(u-X)*sn-x)*scale,h+3.25*scale,scale,z]}
+ let far=0;
+ for(;far<100;far++){
+  const t=far*3-d%3;
+  if(project(t+3)[3]<=project(t)[3])break
+ }
+ for(let i=far-1;i>=-1;i--){
+ let t=i*3-d%3,[u,y,r,z]=project(t),[U,Y2,R,Z]=project(t+3);if(z<1||Z<=z)continue;
+ let k=Math.floor((d+t)/6)%2;
+ function strip(col,l,b){poly(col,u+l*r,y,u+b*r,y,U+b*R,Y2,U+l*R,Y2)}
+ strip(k?'#639344':'#67994b',-30,30);strip('#b0ac99',-8,8);strip(k?'#f2c534':'#db3b31',-6.8,6.8);strip('#fafae9',-6.12,6.12);strip(k?'#474c51':'#484d52',-5.95,5.95);
+ if(!engineTest&&(d+t+L)%L<3)strip('white',-6,6);
+ if(window.showLine&&t>=0&&t<156&&Math.floor((d+t)/3)%2===0){
+  const p=u+guideOffset(d+t)*r,q=U+guideOffset(d+t+3)*R;
+  poly(guideColors[guideTone(d+t,v)],p-.34*r,y,p+.34*r,y,q+.29*R,Y2,q-.29*R,Y2)
+ }
+ for(let side of [-1,1]){
+ const near=u+side*barrier*r,farX=U+side*barrier*R;
+ poly(k?'#d13432':'#edb939',near,y,farX,Y2,farX,Y2-1.12*R,near,y-1.12*r);
+ poly('#fff0c8',near,y-1.12*r,farX,Y2-1.12*R,farX+side*.5*R,Y2-1.12*R,near+side*.5*r,y-1.12*r);
+ }
+ }
+ if(Math.abs(x)>6){g.fillStyle='#ffca42';g.textAlign='center';g.fillText(x>0?'◀ กลับเข้าแทร็ก':'กลับเข้าแทร็ก ▶',W/2,40);g.textAlign='left'}
+ g.save();g.translate(W/2,H*.83);g.scale(F/660,F/660);g.rotate(window.bodyYaw||0);
+ for(let j of [-1,1]){
+ rect('#101217',j*66-16,-87,32,51);rect('#0d1015',j*79-24,-40,48,69);
+ rect('#333840',j*79-19,-36,38,5);rect('#e5b837',j*79-22,-26,44,3);
+ poly('#191d22',0,-55,j*68,-78,j*68,-72,0,-35);
+ }
+ poly('#cf192b',-52,12,-43,-53,-15,-68,0,-117,15,-68,43,-53,52,12);
+ poly('#ff5542',-39,-48,0,-67,39,-48,23,1,-23,1);
+ rect('#121f2b',-17,-76,34,33);g.fillStyle='#dfff51';g.beginPath();g.arc(0,-62,12,0,7);g.fill();
+ rect('#131720',-65,-25,130,31);rect('#f03b35',-66,-28,132,5);rect('#171922',-50,8,100,14);rect('#ff3131',-7,10,14,8);
+ g.textAlign='center';g.fillStyle='white';g.font='italic bold 17px Arial';g.fillText('GT   /   07',0,-3);g.restore();
+ }
+ if(window.active3D&&Math.abs(x)>6){g.fillStyle='#ffe545';g.font='bold 16px Arial';g.textAlign='center';g.fillText(x>0?'◀ กลับเข้าแทร็ก':'กลับเข้าแทร็ก ▶',W/2,40);g.textAlign='left'}
+ if(impact>0){
+  const side=x>0?W-7:0;
+  rect('#ff4938',side,0,7,H);
+ }
+ if(engineTest){testDisplay(gear);requestAnimationFrame(frame);return}
+ g.fillStyle='#081725db';g.fillRect(12,12,185,58);g.fillStyle='white';g.font='bold 17px monospace';g.fillText('LAP '+lap+'  '+clock(time),22,36);g.font='12px monospace';g.fillText('BEST '+(best?clock(best):'--:--')+'   '+Math.floor(d)+' m',22,57);
+ rect('#081725dd',12,72,185,45);
+ g.fillStyle='#bcff48';g.fillText('S'+(splits.length+1)+'  •  TRAP '+(trapSpeed||'—')+' km/h',22,89);
+ g.fillStyle='white';g.fillText([0,1,2].map(i=>(splits[i]??previous[i])?.toFixed(2)??'—').join(' / '),22,108);
+ if(reference){
+   const delta=paceDelta(d,time);
+   rect('#081725ee',12,119,185,24);
+   g.fillStyle=delta<=0?'#bcff48':'#ff947c';g.font='bold 14px monospace';
+   g.fillText('Δ BEST   '+(delta>0?'+':'')+delta.toFixed(2)+' s',22,136)
+ }
+ g.save();g.translate(W-79,104);g.scale(.043,.043);g.translate(-250,-810);g.strokeStyle='white';g.lineWidth=48;g.beginPath();points.forEach(p=>g.lineTo(...p));g.stroke();g.fillStyle='#c4ff32';g.beginPath();g.arc(X,Y,110,0,7);g.fill();g.restore();
+ rect('#081725e0',W/2-68,H-56,136,52);
+ g.textAlign='center';g.font='bold 12px monospace';
+ g.fillStyle=engine.rpm>=shiftAt-450?'#ff856f':'#e7eef2';
+ g.fillText(Math.round(engine.rpm)+' RPM',W/2,H-36);
+ rect('#354651',W/2-60,H-53,120,3);
+ rect(engine.rpm>=shiftAt-450?'#ff6351':'#baf534',W/2-60,H-53,120*engine.rpm/revLimit,3);
+ g.fillStyle=shiftPulse>0?'#fff1a6':'#cfff53';g.font='bold 17px monospace';g.textAlign='center';g.fillText(Math.round(v*3.6)+' km/h  G'+gear,W/2,H-17);g.textAlign='left';requestAnimationFrame(frame)
+}requestAnimationFrame(frame)
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import('./cpu3d.js?v=42').catch(console.warn);
+if(!engineTest&&document.createElement('canvas').getContext('webgl2')){
+ import('./spa3d.js?v=45').catch(console.warn)
+}
+</script></body></html>
