@@ -13,6 +13,8 @@ var team_name: String="GT RACING"
 var skill: String="AMATEUR"
 var target_speed:=30.0
 var lane_offset := 0.0
+var target_lane := 0.0
+var lane_change_cooldown := 0.0
 var speed:=0.0
 var progress:=0.0
 var throttle:=0.0
@@ -29,6 +31,7 @@ func setup(id: String,name: String,team: String,level: String,start_progress: fl
 	target_speed=float(LEVELS[skill].speed)
 	progress=start_progress
 	lane_offset=clampf(lane,-3.5,3.5)
+	target_lane=lane_offset
 	tyre_manager=tyres
 	weather_manager=weather
 	_build_visual()
@@ -43,8 +46,8 @@ func _build_visual()->void:
 	mat.albedo_color=Color(0.08,0.32,0.88)
 	body.material_override=mat
 	add_child(body)
-func update_ai(delta: float,race_state: String,player_progress: float,total_laps: int=5)->void:
-	if race_state not in ["RACING", "SAFETY CAR", "VIRTUAL SAFETY CAR"]: return
+func update_ai(delta: float,race_state: String,player_progress: float,total_laps: int=5, traffic: Array=[])->void:
+	if race_state not in ["RACING", "SAFETY CAR", "VIRTUAL SAFETY CAR"] or not is_finite(delta) or delta<=0.0: return
 	if pit_manager.is_servicing():
 		speed=0.0
 		pit_manager.advance(delta, tyre_manager)
@@ -60,15 +63,57 @@ func update_ai(delta: float,race_state: String,player_progress: float,total_laps
 	var lap_fraction:=fposmod(progress,1.0)
 	if lap_fraction>0.87 and strategy.should_pit(tyre_manager,weather_manager,remaining):
 		desired=minf(desired, 8.0 if lap_fraction<0.97 else 1.0)
-	var gap:=fposmod(player_progress-progress,1.0)
-	if gap>0.5: gap=1.0-gap
-	if gap<0.035 and gap>0.002: desired*=0.88
+	if not traffic.is_empty():
+		desired = _avoid_traffic(delta,desired,traffic,race_state=="RACING" and not strategy.should_pit(tyre_manager,weather_manager,remaining))
+	else:
+		var gap:=fposmod(player_progress-progress,1.0)
+		if gap>0.5: gap=1.0-gap
+		if gap<0.035 and gap>0.002: desired*=0.88
 	throttle=clampf((desired-speed)/7.0,0.0,1.0)
 	brake=clampf((speed-desired)/9.0,0.0,1.0)
 	var grip:=tyre_manager.update(delta,speed,-0.2,throttle,brake,false,weather_manager)
 	speed=clampf(speed+(throttle*32.0-brake*32.0-0.012*speed*speed)*grip*delta,0.0,target_speed*1.08)
 	progress+=speed*delta/(TAU*(TRACK_RADIUS+lane_offset))
 	_update_position()
+# Simplified lane planner on the oval. No teleporting or passing through a reserved adjacent lane.
+func _avoid_traffic(delta: float, desired: float, traffic: Array, allow_change: bool) -> float:
+	lane_change_cooldown=maxf(0.0,lane_change_cooldown-delta)
+	var nearest:=_lane_clearance(lane_offset,traffic)
+	if allow_change and lane_change_cooldown<=0.0 and nearest<24.0:
+		var best_clearance:=_lane_clearance(target_lane,traffic)
+		var best_lane:=target_lane
+		for candidate in [-3.5,0.0,3.5]:
+			var lane:=float(candidate)
+			if absf(lane-lane_offset)>4.0: continue
+			var clearance:=_lane_clearance(lane,traffic)
+			if clearance>best_clearance+7.0:
+				best_clearance=clearance
+				best_lane=lane
+		if best_lane!=target_lane:
+			target_lane=best_lane
+			lane_change_cooldown=1.0
+	if allow_change and _lane_clearance(target_lane,traffic)>8.0:
+		lane_offset=move_toward(lane_offset,target_lane,2.0*delta)
+	# Brake for a car ahead until the actual lateral separation is safe.
+	var result:=desired
+	for other in traffic:
+		if String(other.id)==driver_id: continue
+		if absf(float(other.lane)-lane_offset)>2.1: continue
+		var gap:=fposmod(float(other.progress)-progress+0.5,1.0)-0.5
+		var meters:=gap*TAU*TRACK_RADIUS
+		if meters>=0.0 and meters<20.0:
+			result=minf(result,maxf(0.0,float(other.speed)+(meters-7.0)*0.8))
+	return result
+
+func _lane_clearance(lane: float, traffic: Array)->float:
+	var clearance:=40.0
+	for other in traffic:
+		if String(other.id)==driver_id or absf(float(other.lane)-lane)>2.4: continue
+		var gap:=fposmod(float(other.progress)-progress+0.5,1.0)-0.5
+		var meters:=gap*TAU*TRACK_RADIUS
+		if meters>=-8.0 and meters<clearance: clearance=maxf(0.0,meters)
+	return clearance
+
 func _update_position()->void:
 	var angle: float=-PI/2.0+fposmod(progress,1.0)*TAU
 	position=Vector3(cos(angle)*(TRACK_RADIUS+lane_offset),0.48,sin(angle)*(TRACK_RADIUS+lane_offset))

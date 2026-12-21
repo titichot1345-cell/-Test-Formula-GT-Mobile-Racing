@@ -12,5 +12,5 @@ run() {
 }
 run "$GODOT" --headless --editor --import --quit
 for script in tests/*_test.gd; do run "$GODOT" --headless --path . --script "$script"; done
-run "$GODOT" --headless --path . --quit-after 120
+run "$GODOT" --headless --path . --fixed-fps 60 --quit-after 360
 python3 tests/validate_sqlite.py

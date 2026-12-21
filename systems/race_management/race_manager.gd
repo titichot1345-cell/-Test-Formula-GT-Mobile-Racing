@@ -7,17 +7,23 @@ const STATES := ["GRID","FORMATION LAP","RACE START","RACING","SAFETY CAR","VIRT
 var total_laps := 5
 var state := "GRID"
 var elapsed := 0.0
+var start_countdown := 0.0
 var entries: Dictionary = {}
 var standings: Array[String] = []
 var finish_order: Array[String] = []
 func configure(laps: int) -> void: total_laps = maxi(1,laps)
 func register_driver(id: String, driver_name: String, team: String, grid_position: int, is_player: bool = false) -> void:
 	if entries.has(id): return
-	entries[id]={"id":id,"name":driver_name,"team":team,"grid":maxi(1,grid_position),"position":maxi(1,grid_position),"is_player":is_player,"progress":0.0,"lap":0,"speed":0.0,"last_lap":0.0,"best_lap":0.0,"lap_started_at":0.0,"pit":false,"retired":false,"finished":false,"compound":"C3","tyre_age":0.0}
+	entries[id]={"id":id,"name":driver_name,"team":team,"grid":maxi(1,grid_position),"position":maxi(1,grid_position),"is_player":is_player,"progress":0.0,"lap":0,"speed":0.0,"last_lap":0.0,"best_lap":0.0,"lap_started_at":0.0,"pit":false,"retired":false,"finished":false,"finished_at":-1.0,"compound":"C3","tyre_age":0.0}
 	standings.append(id)
 	standings.sort_custom(func(a: String,b: String)->bool:return int(entries[a].grid)<int(entries[b].grid))
 func start_race() -> void:
-	if state=="GRID": _set_state("RACING")
+	if state in ["GRID","RACE START"]: _set_state("RACING")
+
+func begin_start_sequence(seconds: float=3.0) -> void:
+	if state!="GRID" or not is_finite(seconds) or seconds<=0.0: return
+	start_countdown=seconds
+	_set_state("RACE START")
 func set_state(value: String) -> void:
 	if STATES.has(value): _set_state(value)
 func _set_state(value: String) -> void:
@@ -38,8 +44,8 @@ func update_driver(id: String, progress: float, speed_mps: float, compound: Stri
 		e.lap=new_lap
 		if new_lap>=total_laps:
 			e.finished=true
+			e.finished_at=elapsed
 			finish_order.append(id)
-			driver_finished.emit(id,finish_order.size())
 	e.progress=progress
 	e.speed=maxf(0.0,speed_mps)
 	e.compound=compound
@@ -47,8 +53,15 @@ func update_driver(id: String, progress: float, speed_mps: float, compound: Stri
 	e.pit=in_pit
 	entries[id]=e
 	_recalculate_positions()
+	if e.finished: driver_finished.emit(id,finish_order.find(id)+1)
 func advance_time(delta: float) -> void:
 	if not is_finite(delta) or delta < 0.0: return
+	if state=="RACE START":
+		start_countdown=maxf(0.0,start_countdown-delta)
+		if start_countdown<=0.000001:
+			start_countdown=0.0
+			start_race()
+		return
 	if state in ["RACING","SAFETY CAR","VIRTUAL SAFETY CAR"]: elapsed+=delta
 	if state != "FINISHED" and not entries.is_empty() and finish_order.size() + _retired_count() >= entries.size(): _set_state("FINISHED")
 func _retired_count() -> int:
@@ -82,6 +95,7 @@ func get_gap_seconds(id: String) -> float:
 	if not entries.has(id) or standings.is_empty() or id==standings[0]: return 0.0
 	var leader: Dictionary=entries[standings[0]]
 	var e: Dictionary=entries[id]
+	if bool(e.finished) and bool(leader.finished): return maxf(0.0,float(e.finished_at)-float(leader.finished_at))
 	var distance:=maxf(0.0,float(leader.progress)-float(e.progress))*TAU*42.0
 	return distance/maxf(5.0,float(leader.speed))
 func get_interval_seconds(id: String) -> float:
@@ -89,6 +103,7 @@ func get_interval_seconds(id: String) -> float:
 	if index<=0: return 0.0
 	var ahead: Dictionary=entries[standings[index-1]]
 	var e: Dictionary=entries[id]
+	if bool(e.finished) and bool(ahead.finished): return maxf(0.0,float(e.finished_at)-float(ahead.finished_at))
 	var distance:=maxf(0.0,float(ahead.progress)-float(e.progress))*TAU*42.0
 	return distance/maxf(5.0,float(ahead.speed))
 func get_standings() -> Array:

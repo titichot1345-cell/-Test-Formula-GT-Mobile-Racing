@@ -132,8 +132,8 @@ func _refresh() -> void:
 				if value > 0.0 and sb > 0.0 and value <= sb: color = "#bf72ff"
 				elif value > 0.0 and pb > 0.0 and value <= pb: color = "#48e38a"
 				elif value > pb and pb > 0.0: color = "#ffd34d"
-				lines += "[color=%s]S%d  %s   PB %s   SB %s[/color]\n" % [color, i + 1, timing.format_time(value), timing.format_time(pb), timing.format_time(sb)]
-			lines += "Sector delta is compared with your personal best."
+				lines += "[color=%s]S%d  %s   PB %s   RUN BEST %s[/color]\n" % [color, i + 1, timing.format_time(value), timing.format_time(pb), timing.format_time(sb)]
+			lines += "Sector records are saved only after a valid lap."
 		"TELEMETRY":
 			lines = "[b]LIVE VEHICLE TELEMETRY[/b]\n"
 			lines += "SPEED  %03d km/h     RPM  %05d     GEAR  %d\n" % [roundi(speed), roundi(game.engine_rpm), game.gear]
@@ -149,7 +149,13 @@ func _refresh() -> void:
 			if timing.best_lap > 0.0 and timing.last_lap > 0.0:
 				var delta_time := timing.last_lap - timing.best_lap
 				lines += "LAST LAP DELTA TO BEST: [color=%s]%+.3f s[/color]\n" % ["#48e38a" if delta_time <= 0.0 else "#ffd34d", delta_time]
-			lines += "Track-position delta trace unlocks when a reference lap trace is recorded."
+			if timing.has_reference_delta():
+				var live_delta := timing.get_reference_delta()
+				lines += "LIVE POSITION DELTA: [color=%s]%+.3f s[/color]" % ["#48e38a" if live_delta <= 0.0 else "#ffd34d", live_delta]
+			elif not timing.lap_valid:
+				lines += "LAP INVALID — NO LIVE DELTA"
+			else:
+				lines += "Complete a clean reference lap to enable live position delta."
 		"PIT":
 			var strategy: Dictionary = TyreStrategy.recommend(tyres, game.weather_manager, maxi(0, game.race_manager.total_laps - timing.lap_number + 1))
 			lines = "[b]PIT WALL / TYRE STRATEGY[/b]\n"

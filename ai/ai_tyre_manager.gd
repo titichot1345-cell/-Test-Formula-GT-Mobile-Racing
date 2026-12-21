@@ -23,6 +23,10 @@ func recommend_compound(weather: WeatherManager) -> String:
 	return preferred_compound
 func should_pit(tyres: TyreManager, weather: WeatherManager, laps_remaining: int) -> bool:
 	if laps_remaining <= 0: return false
-	return tyres.get_average_wear() >= pit_threshold_wear or (weather.get_wetness() > 0.5 and tyres.selected_compound.begins_with("C")) or (weather.get_wetness() > 0.8 and tyres.selected_compound == "INTERMEDIATE")
+	var wet:=weather.get_wetness()
+	var compound:=String(tyres.selected_compound)
+	# Different thresholds when switching in/out avoid rain-boundary pit oscillation.
+	var mismatch: bool = (wet>0.5 and compound.begins_with("C")) or (wet>0.8 and compound=="INTERMEDIATE") or (wet<0.12 and not compound.begins_with("C")) or (wet<0.45 and compound=="FULL WET")
+	return tyres.get_average_wear() >= pit_threshold_wear or mismatch
 func driving_saving_factor(tyres: TyreManager) -> float:
 	return lerpf(1.0, 0.86, clampf((tyres.get_average_wear()-45.0)/55.0,0.0,1.0)) * (0.75+skill*0.25)

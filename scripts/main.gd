@@ -105,19 +105,21 @@ func _ready() -> void:
 	_build_car()
 	_build_ai_grid()
 	_build_camera()
-	race_manager.start_race()
 	timing_manager.initialize_at_start()
 	_build_hud()
+	race_manager.begin_start_sequence()
 	_load_circuit_names()
 
 func _on_race_state_changed(value: String) -> void:
 	match value:
+		"RACE START": race_control.set_flag("GREEN", "START COUNTDOWN")
 		"RACING": race_control.set_flag("GREEN")
 		"SAFETY CAR": race_control.set_flag("SAFETY CAR")
 		"VIRTUAL SAFETY CAR": race_control.set_flag("VIRTUAL SAFETY CAR")
 		"RED FLAG": race_control.set_flag("RED")
 		"FINISHED": race_control.set_flag("CHEQUERED")
-	race_control.pit_closed = value == "RED FLAG" or value == "FINISHED"
+	race_control.pit_closed = value in ["RED FLAG","FINISHED","RACE START"]
+	if is_instance_valid(status_label) and value == "RED FLAG": status_label.text = "RED FLAG — RACE PAUSED"
 
 func _load_default_circuit_profile() -> void:
 	var path := "res://data/circuits/circuit_tyre_profiles.json"
@@ -514,6 +516,10 @@ func _format_time(value: float) -> String:
 	return "%02d:%06.3f" % [minutes, seconds]
 
 func _physics_process(delta: float) -> void:
+	if race_manager.state=="RACE START":
+		race_manager.advance_time(delta)
+		status_label.text = "START IN %d" % ceili(race_manager.start_countdown) if race_manager.state=="RACE START" else "GO!"
+		return
 	if race_manager.state not in ["RACING", "SAFETY CAR", "VIRTUAL SAFETY CAR"]: return
 	physics_clock.advance(delta, _step_race)
 	var target_camera := car.global_position + car.global_transform.basis * Vector3(0.0, 6.0, 10.0)
@@ -601,11 +607,17 @@ func _step_race(delta: float) -> void:
 	race_manager.update_driver("PLAYER", timing_manager.get_race_progress(), speed, String(tyre_manager.selected_compound), float(tyre_manager.wheels["FL"].age_seconds), pit_manager.is_servicing())
 	race_manager.entries["PLAYER"].last_lap = timing_manager.last_lap
 	race_manager.entries["PLAYER"].best_lap = timing_manager.best_lap
+	var traffic: Array = []
+	if not player_finished and not pit_manager.is_servicing():
+		traffic.append({"id":"PLAYER", "progress":player_progress, "lane":Vector2(car.global_position.x,car.global_position.z).length()-TRACK_RADIUS, "speed":speed})
+	for ai in ai_cars:
+		if not race_manager.entries[ai.driver_id].finished and not race_manager.entries[ai.driver_id].retired and not ai.pit_manager.is_servicing():
+			traffic.append({"id":ai.driver_id,"progress":ai.progress,"lane":ai.lane_offset,"speed":ai.speed})
 	for ai in ai_cars:
 		if race_manager.entries[ai.driver_id].finished or race_manager.entries[ai.driver_id].retired:
 			ai.speed = 0.0
 			continue
-		ai.update_ai(delta, race_manager.state, player_progress, race_manager.total_laps)
+		ai.update_ai(delta, race_manager.state, player_progress, race_manager.total_laps, traffic)
 		race_manager.update_driver(ai.driver_id, ai.progress, ai.speed, String(ai.tyre_manager.selected_compound), float(ai.tyre_manager.wheels["FL"].age_seconds), ai.pit_manager.is_servicing())
 	lap = mini(timing_manager.lap_number, race_manager.total_laps)
 	lap_time = timing_manager.lap_time

@@ -88,3 +88,12 @@ Updated: 2026-12-11
 - Python local SQLite validation independently applies modules 01–16 (not 00), compares schema definitions, exercises query/provenance/index assertions, foreign keys and integrity checks, and rejects three invalid FK fixtures. Command: python3 tests/validate_sqlite.py — PASS.
 - No paid API, paid tool, CI activation or Android export invoked. The existing SQLite workflow was not modified: it can include the master schema in its modular build and needs a separate quota-safe correction.
 - Android hardware, full-length manual races, rendering performance, physical pit lane, full 6-DoF live integration, full collision simulation and real F1 data ingestion are not validated or complete. PR remains draft for review; do not merge automatically.
+
+## Follow-up: reference timing, traffic and race starts (2026-12-21)
+- Owner explicitly changed the merge policy to merge verified changes into main automatically. PR #15 was merged, merge commit 4fc383334493db5156b6c704b13c1d9e371bbca4.
+- Added interpolated timing splits, a 101-point valid-best-lap reference trace and live position delta; invalid laps cannot update sector personal bests. Lap-boundary residual time carries into the next lap.
+- Added traffic-aware AI following and bounded lateral lane changes with adjacent-lane clearance checks; wet tyre decisions use hysteresis including drying conditions.
+- Added a three-second start countdown that does not advance recorded race time, and measured gaps between finished drivers. Existing planar vehicle remains the active driving model.
+- Test environment: Godot 4.8 stable, Python SQLite 3.55.0. New timing_trace_regression_test.gd and ai_traffic_regression_test.gd cover delta, invalid sectors and traffic avoidance. Full suite results recorded below.
+- Final validation: all seven Godot scripts returned exit 0 with no SCRIPT ERROR; headless main scene ran 360 frames at fixed 60 FPS with exit 0; independent SQLite schema, query, index, provenance and FK checks passed. Commands: godot --headless --path . --script tests/<name>.gd; godot --headless --path . --fixed-fps 60 --quit-after 360; python3 tests/validate_sqlite.py.
+- No CI workflow activation, paid tool, Android export or device test. Full 6-DoF live physics and physical pit lane remain outstanding.

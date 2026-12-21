@@ -57,6 +57,11 @@ func _run() -> void:
 	assert(game.ai_cars.size() == 3)
 	game.set_physics_process(false)
 	game.throttle_input = 1.0
+	assert(game.race_manager.state == "RACE START")
+	game._physics_process(1.0)
+	assert(game.speed == 0.0 and game.race_manager.elapsed == 0.0)
+	game._physics_process(2.0)
+	assert(game.race_manager.state == "RACING")
 	for i in range(20):
 		game._physics_process(1.0 / 60.0)
 	assert(game.speed > 0.0)
