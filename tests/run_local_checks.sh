@@ -10,6 +10,9 @@ run() {
   cat "$log"
   if grep -Eq 'SCRIPT ERROR|(^|[[:space:]])ERROR:' "$log"; then return 1; fi
 }
+if [[ -f assets/tracks/spa_parts/manifest.json ]]; then
+  python3 tools/install_spa_asset.py
+fi
 run "$GODOT" --headless --editor --import --quit
 for script in tests/*_test.gd; do run "$GODOT" --headless --path . --script "$script"; done
 run "$GODOT" --headless --path . --fixed-fps 60 --quit-after 360

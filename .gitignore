@@ -15,3 +15,5 @@ __pycache__/
 /assets/tracks/spa_2022.glb.import
 /assets/tracks/spa_2022_*.png
 /assets/tracks/spa_2022_*.png.import
+/assets/tracks/.spa-install.tmp
+/assets/tracks/.spa-*.tmp
