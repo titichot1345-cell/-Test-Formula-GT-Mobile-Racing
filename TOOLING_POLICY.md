@@ -1,6 +1,6 @@
 # Formula GT Mobile Racing — Tooling Policy
 
-Updated: 2026-12-11
+Updated: 2026-12-21
 
 ## Non-negotiable cost controls
 1. Use free tiers and locally available tools only.
@@ -33,3 +33,8 @@ Updated: 2026-12-11
 - Run relevant smoke tests after code changes; record exact command, environment, result and error text.
 - Do not claim a game build or Android runtime test passed unless it was actually run on the target engine/device.
 - Keep known limitations visible in the README and test log.
+
+## Merge policy (owner update 2026-12-21)
+- The owner superseded the previous no-auto-merge instruction. During authorized development work, create a PR against main, run relevant free local validation, confirm the current head and base, and merge automatically when tests pass and no merge conflict or failing required check exists.
+- If validation fails or a change could incur charges, do not merge it. Preserve other contributors' commits and do not force-push main.
+- This is a development workflow instruction, not a scheduled or continuously running automation. Repository-native auto-merge may require enabling a setting; direct tested PR merges are acceptable. Do not enable billable infrastructure.
