@@ -9,7 +9,7 @@ The historical SQL schema, tyre presets, AI difficulty levels and test drivers a
 
 | Grid ID / key | Driver / team | Baseline | New body / dynamics | Open per-entry work |
 |---|---|---|---|---|
-| PLAYER / gt | YOU / FORMULA GT | boxes and wheels | crimson, medium nose / sprung 6-DoF | driven wheel torque, clutch, damage beyond tyre events |
+| PLAYER / gt | YOU / FORMULA GT | boxes and wheels | crimson, medium nose / sprung 6-DoF | clutch, differential, damage beyond tyre events |
 | AI_1 / arrow | A. NOVA / BLUE ARROW | blue box | blue, narrow pods / low drag trim | validate braking and grip on entry, migrate kinematic solver |
 | AI_2 / comet | M. VEGA / RED COMET | blue box | orange-red, wide pods / higher drag and acceleration | validate heat, traction and braking, migrate kinematic solver |
 | AI_3 / silver | L. KAI / SILVERLINE | blue box | silver, intermediate pods / baseline trim | high-speed contact and stability, migrate kinematic solver |
@@ -58,10 +58,10 @@ flowchart TD
 - FleetVisual builds a single static body surface, four instances of a shared wheel mesh
   and a separate flap. Width, nose and rake vary on a common spec layout with 2.84 m
   wheelbase and 1.72 m track matching the existing player contact offsets. Metres, +Y up, -Z forward.
-- Fleet pose estimates rolling angle by subtracting forward speed times simulated elapsed
+- For AI, fleet pose estimates rolling angle by subtracting forward speed times simulated elapsed
   seconds divided by 0.36 m. Front yaw follows player steer or AI heading change using
   atan(wheelbase times heading change / distance) with sign conversion. Player DRS drives
-  flap angle. No-slip visual only, no measured shaft speed or tyre force feedback.
+  flap angle. AI uses no-slip visuals. Player angles now follow the [wheel solver](WHEEL_REACTION.md).
 - AI trim (a,b,k) sets acceleration (throttle a − brake b − k v²) times existing grip.
   Units are m/s², m/s² and 1/m. Blue trades acceleration for lower resistance,
   red trades efficiency for stronger acceleration and braking, silver retains baseline.
@@ -74,7 +74,7 @@ flowchart TD
 
 ## Next dependencies
 
-1. Resolve wheel angular momentum, brake lock and combined slip against the existing
+1. Validate wheel angular momentum, brake lock and combined slip against the existing
    spring contacts and gyroscopic integrator. Test torque sign, energy and timestep sensitivity
    before enabling per-vehicle driveline maps. Add load-sensitive tyre and aero balance tests.
 2. Verify track normals, wall contacts and pit ramps. PR #22 corrects running intervals that assumed

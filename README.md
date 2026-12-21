@@ -28,7 +28,7 @@ Keyboard: W/up for throttle, S/down for brake, A/left and D/right for steering. 
 
 ## Known limitations / next development
 
-- The 240 Hz clock drives the live sprung 6-DoF vehicle. This is a flat-plane compliant-contact model; separate unsprung wheel masses, wheel rotation/slip ratio, real suspension geometry, differential and measured engine/aero/tyre maps remain future work. Brake/engine temperatures are estimated, not measured.
+- The 240 Hz clock drives the live sprung 6-DoF vehicle. This compliant-contact model now integrates four player wheel angular speeds and reaction torques. Separate unsprung wheel masses, real suspension geometry, differential and measured engine/aero/tyre maps remain future work. Brake/engine temperatures are estimated, not measured.
 - AI lane changes and pit path are kinematic; contact against AI uses an impulse on the player plus an AI speed loss rather than a reciprocal two-rigid-body solver. Advanced overtaking, fully reciprocal rigid-body physics, formal multi-stage qualifying and complete racing regulations remain unimplemented. The one-lap qualifying mode times simulated solo AI runs and the player, then sorts the next race grid.
 - TRACK changes between GT OVAL, GT DOUBLE BEND and GT TECHNICAL (original geometry); TYRE PROFILE changes stress/weather profiles, not real venue geometry. Rain particles and surface tint are stylized.
 - Position-matched reference trace uses angular progress on the selected closed track; session sector bests include simulated AI. Running gaps/intervals are estimates; classified finish gaps are measured by the simulation clock. DRS/ERS are gameplay approximations, not FIA-compliant zone/energy rules.
@@ -42,4 +42,4 @@ See QA_LOG.md for dated test results and TOOLING_POLICY.md for mandatory free-on
 The original user-supplied model is bundled in 27 verified binary parts and reconstructed on first Godot editor open (or via `python3 tools/install_spa_asset.py`). See [asset setup, attribution and validation limits](assets/tracks/README.md). When the reconstructed GLB is imported, Spa is the default layout; the original test layouts remain available. The road-marking-derived route supports elevation, AI/grid placement and normalized lap progress, with provisional pit mapping.
 
 ### Vehicle engineering
-See [fleet inventory, simulation assumptions and validation backlog](docs/FLEET_AUDIT.md). The four Godot entries use original procedural models. Only the player uses sprung dynamics. Wheel animation estimates rolling distance. The separate web garage is unchanged.
+See [fleet inventory, simulation assumptions and validation backlog](docs/FLEET_AUDIT.md). The four Godot entries use original procedural models. Only the player uses sprung dynamics. Player wheels display integrated angles. AI wheels estimate rolling distance. See [wheel assumptions](docs/WHEEL_REACTION.md). The separate web garage is unchanged.

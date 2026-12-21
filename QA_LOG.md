@@ -140,3 +140,11 @@ Updated: 2026-12-11
 - fix/track-aware-fleet-timing faa51db0585ad00a53fc97c5953b5e481f91652c against b4579912. Local Linux Godot 4.8 stable. Independent static review found no blocking issues.
 - godot --headless --script tests/fleet_timing_test.gd reproduced "SCRIPT ERROR: Assertion failed." on original Spa 1% gap at 40 m/s (0.065973 s). After the fix the same test passed with 1.753360 s. Verified four drivers, four layouts, low speed, separate reference speeds and layout snapshot.
 - bash tests/run_local_checks.sh returned 0 with all 17 scripts including Spa integration, fixed-60 launch for 360 frames, SQLite and offline importer checks. git diff --cached --check clean. Estimates remain approximate. Hardware and browser NOT TESTED.
+
+## 2026-12-22 — Player wheel reaction • PR #23
+
+- feature/wheel-reaction 6265066a7b53b4627ac34e296c2bd44f713bd73d against cc4c8e7b. Linux Godot 4.8 stable headless. Independent review identified mixed-time slip and missing finite state checks, fixed and re-reviewed. No remaining critical findings in this scope.
+- godot --headless --script tests/wheel_reaction_test.gd passed 81 passive single-patch energy/torque combinations over 120, 240 and 500 Hz, plus rolling, saturation, braking, airborne, split grip and reset checks. No whole-vehicle conservation claim.
+- Supplemental fixed start (layout 0, position 0/0.494/−42, yaw 0, forward 15 m/s, initialized rolling speed 15/0.36 rad/s where supported, full brake to below 0.2 m/s at 240 Hz). Baseline 222 ticks and 6.885 m displacement, new 223 ticks and 6.935 m. The split-grip regression uses different initial conditions.
+- bash tests/run_local_checks.sh exited 0. All 18 Godot scripts, including Spa (12.7 m/s), AI pit and driven laps on three original tracks, 360-frame fixed-60 launch and two Python checks passed. New 10 s full-throttle result 51.332 m/s in eighth, down from 52.105 with no wheel inertia. Simulated data only. git diff --cached --check clean.
+- See docs/WHEEL_REACTION.md for model limits. AI torque integration, clutch, differential, thermal slip input and hardware validation remain open. Android and web NOT TESTED.
