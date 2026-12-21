@@ -101,7 +101,8 @@ func _run_tests() -> void:
 	result = model.step(wheels, kinematics, states, chassis, 1.0 / 240.0)
 	var airborne: Dictionary = result["wheel_results"]["FL"]
 	assert(not bool(airborne["grounded"]), "Airborne wheel must be marked ungrounded.")
-	assert(Vector3(airborne["force_world_n"]).length() < 0.001, "Airborne wheel must produce zero road force.")
+	var airborne_force: Vector3 = airborne["force_world_n"]
+	assert(airborne_force.length() < 0.001, "Airborne wheel must produce zero road force.")
 
 	# Tyre forces on a banked contact must remain tangent to the road plane.
 	wheels[0].is_grounded = true

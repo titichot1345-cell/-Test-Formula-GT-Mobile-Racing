@@ -40,6 +40,9 @@ func step(
 	if config == null or chassis == null:
 		push_error("FormulaGTFourWheelTyreModel requires configuration and chassis state.")
 		return {}
+	if not _configuration_is_valid():
+		push_error("FormulaGTFourWheelTyreModel configuration contains invalid values.")
+		return {}
 	if suspension_wheels.size() != 4 or wheel_kinematics.size() != 4 or runtime_states.size() != 4:
 		push_error("FormulaGTFourWheelTyreModel requires four suspension, kinematics and runtime states.")
 		return {}
@@ -85,7 +88,7 @@ func step(
 		if not _is_finite(kinematics_input.effective_rolling_radius_m):
 			push_error("Tyre model received non-finite rolling radius.")
 			return {}
-		if kinematics_input.effective_rolling_radius_m <= 0.05:
+		if kinematics_input.effective_rolling_radius_m <= 0.05 or kinematics_input.effective_rolling_radius_m > 1.0:
 			push_error("Tyre model requires a positive rolling radius.")
 			return {}
 		if not _is_finite(kinematics_input.tyre_grip_multiplier):
@@ -93,6 +96,12 @@ func step(
 			return {}
 		if not _is_finite(kinematics_input.surface_mu_multiplier):
 			push_error("Tyre model received non-finite surface grip.")
+			return {}
+		if not _is_finite(wheel_input.surface_grip_multiplier):
+			push_error("Tyre model received non-finite contact surface grip.")
+			return {}
+		if not _is_finite(state_input.effective_slip_ratio) or not _is_finite(state_input.effective_slip_angle_rad):
+			push_error("Tyre model received a non-finite relaxation state.")
 			return {}
 		if not _is_finite_vector3(wheel_input.contact_normal_world):
 			push_error("Tyre model received a non-finite contact normal.")
@@ -104,6 +113,19 @@ func step(
 			push_error("A grounded tyre requires a valid contact normal.")
 			return {}
 
+	if not _is_finite_vector3(chassis.position_world_m):
+		push_error("Tyre model received a non-finite chassis position.")
+		return {}
+	var source_orientation: Quaternion = chassis.orientation_world_from_body
+	if not _is_finite(source_orientation.x) or not _is_finite(source_orientation.y):
+		push_error("Tyre model received a non-finite chassis orientation.")
+		return {}
+	if not _is_finite(source_orientation.z) or not _is_finite(source_orientation.w):
+		push_error("Tyre model received a non-finite chassis orientation.")
+		return {}
+	if source_orientation.length_squared() < MIN_VECTOR_LENGTH_SQUARED:
+		push_error("Tyre model received a zero chassis orientation.")
+		return {}
 	var body_orientation: Quaternion = chassis.orientation_world_from_body.normalized()
 	var total_force_world := Vector3.ZERO
 	var total_torque_body := Vector3.ZERO
@@ -269,6 +291,32 @@ func step(
 		"total_friction_capacity_n": total_friction_capacity,
 		"maximum_friction_utilization": maximum_utilization
 	}
+
+func _configuration_is_valid() -> bool:
+	return (
+		_is_finite(config.base_friction_coefficient)
+		and config.base_friction_coefficient >= 0.0
+		and _is_finite(config.reference_normal_load_n)
+		and config.reference_normal_load_n > 0.0
+		and _is_finite(config.load_sensitivity_exponent)
+		and config.load_sensitivity_exponent > 0.0
+		and _is_finite(config.longitudinal_stiffness_n_per_slip)
+		and config.longitudinal_stiffness_n_per_slip >= 0.0
+		and _is_finite(config.lateral_stiffness_n_per_rad)
+		and config.lateral_stiffness_n_per_rad >= 0.0
+		and _is_finite(config.longitudinal_relaxation_length_m)
+		and config.longitudinal_relaxation_length_m > 0.0
+		and _is_finite(config.lateral_relaxation_length_m)
+		and config.lateral_relaxation_length_m > 0.0
+		and _is_finite(config.minimum_slip_speed_mps)
+		and config.minimum_slip_speed_mps > 0.0
+		and _is_finite(config.minimum_relaxation_speed_mps)
+		and config.minimum_relaxation_speed_mps > 0.0
+		and _is_finite(config.maximum_slip_ratio)
+		and config.maximum_slip_ratio > 0.0
+		and _is_finite(config.maximum_slip_angle_rad)
+		and config.maximum_slip_angle_rad > 0.0
+	)
 
 func _project_unit_vector(vector: Vector3, normal: Vector3) -> Vector3:
 	var projected: Vector3 = vector - normal * vector.dot(normal)
