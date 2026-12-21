@@ -22,3 +22,10 @@
 - In a simulated first-part failure with delayed siblings the previous loader issued 17 requests, the new loader issued 3. This is a request count, not a device speed benchmark.
 - Node garage tests and PAGES_PARTS=1 npm run build passed. Chromium 143 with software WebGL2 at 640×320 recovered from simulated HTTP 503 and accelerated the lightweight car. Physical Android performance and successful HD driving still need validation.
 - Reference [MDN AbortController.abort](https://developer.mozilla.org/en-US/docs/Web/API/AbortController/abort), accessed 2026-12-21.
+
+## 2026-12-21 • World circuit prototypes
+
+- 24 selectable venues including the existing Spa. Preview uses estimated layouts, separate best-lap keys, wrapped guides for non-multiple-of-four lengths and a raised Suzuka crossing. Madrid remains provisional.
+- Source URLs, provenance, versions, reference widths and limits are in world/data/dossiers.json. Map data attribution is in the HTML and world/data/LICENSE.md.
+- Node tests passed for 24 cyclic guides, 15 driving checks and 14 CPU/terrain checks. Chromium 143 simulated touch at 812×375 passed Madrid CPU and Suzuka WebGL2 launch/acceleration. PAGES_PARTS=1 build passed with a JS chunk size warning. No physical device benchmark.
+- Separate Godot and Blender project under world/. Smoke test loaded 24 generated GLBs and passed 288 surface queries. Prioritize surveyed control validation and pit alignment next.

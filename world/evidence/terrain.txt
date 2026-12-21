@@ -1,0 +1,17 @@
+PASS Spa guide bounds, seam, brake calibration and three speed cues
+PASS 30 software 3D views across the circuit with finite projected coordinates
+PASS CPU 2532 trees, min clearance 18.11 m
+PASS WebGL 2600 trees, min clearance 16.05 m
+PASS road corridor terrain clearance at 105060 points: min 2.16 max 5.84 p95 3.52 m
+Road gaps at bottom of viewport: 0 / 288
+Visible CPU tree roots above the terrain: 0 / 8845
+PASS Spa circuit geometry, 20 grid slots and six sets of distance boards
+Max offset displacement over 0.2 mm of travel (m) { jump: 0.00026218723711295, where: 242 }
+PASS straight-road projections for all three cameras to 100 km
+PASS terrain tiles preserve every cell, diagonal and shared normal
+PASS track sections retain all original geometry
+PASS uppermost bank height across triangle seams and overlaps
+PASS all 2600 trees retain positions and ground contact in 24 bounded tiles
+PASS 108 trees grounded on raised banks with unstretched trunks
+PASS adaptive WebGL resolution degrades and recovers within device bounds
+PASS chase cameras retain lateral inertia while cockpit stays attached

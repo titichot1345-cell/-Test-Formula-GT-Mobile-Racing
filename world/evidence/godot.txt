@@ -1,0 +1,27 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS MEL bodies=9
+PASS SHA bodies=9
+PASS SUZ bodies=9
+PASS BHR bodies=9
+PASS JED bodies=9
+PASS MIA bodies=9
+PASS MTL bodies=9
+PASS MON bodies=9
+PASS CAT bodies=9
+PASS RBR bodies=9
+PASS SIL bodies=9
+PASS SPA bodies=9
+PASS HUN bodies=9
+PASS ZAN bodies=9
+PASS MNZ bodies=9
+PASS MAD bodies=9
+PASS BAK bodies=9
+PASS SIN bodies=9
+PASS AUS bodies=9
+PASS MEX bodies=9
+PASS INT bodies=9
+PASS LAS bodies=9
+PASS LUS bodies=9
+PASS YAS bodies=9
+COMPLETE 24 circuits 288 road probes

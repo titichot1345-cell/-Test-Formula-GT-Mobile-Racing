@@ -36,6 +36,10 @@ const vec=(...a)=>new T.Vector3(...a);
 // Height shape is illustrative. Span 102.2 m, high near T7, low near T15.
 const profile=[[0,48],[240,53],[900,12],[1170,49],[2100,98],[2460,102.2],[3100,66],[3800,37],[4440,28],[5000,0],[5500,9],[6200,35],[6700,46],[7004,48]];
 function elev(t){
+ if(typeof window!=='undefined'&&window.selectedCircuit){
+  const m=(t%L+L)%L;
+  return window.selectedCircuit.id==='SUZ'?9*Math.cos(Math.min(1,Math.abs(m-4660)/160)*Math.PI/2)**2:0
+ }
  t=(t%L+L)%L;let i=1;while(profile[i][0]<t)i++;
  const [u,y]=profile[i-1],[w,z]=profile[i],f=(t-u)/(w-u);
  return y+(z-y)*(.5-.5*Math.cos(Math.PI*f))
@@ -75,7 +79,7 @@ function band(l,r,h1,h2,color,alt=color,period=3){
 // its centreline. A shallow global slope limit left elevated sections more
 // than 20 m above the valley, making the hillside look like a viaduct.
 function valley(points,normals){
- const size=12,nx=261,nz=321,x0=-1320,z0=-1104,rise=5,diagonal=rise*Math.SQRT2;
+ const size=12,nx=261,nz=321,x0=-1320,z0=typeof window!=='undefined'&&window.selectedCircuit?-1872:-1104,rise=5,diagonal=rise*Math.SQRT2;
  const y=new Float32Array(nx*nz).fill(112),broad=y.slice();
  for(let j=0;j<points.length;j++){
   const p=points[j],n=normals[j];
@@ -152,7 +156,7 @@ function* terrainTiles(nx,nz,points,normals,size){
  geo.computeVertexNormals();
  // Copy the original shared heights and normals into overlapping tiles.
  // The border vertices retain identical coordinates/normals across tiles.
- const material=new T.MeshLambertMaterial({color:0x587e40});
+ const material=new T.MeshLambertMaterial({color:window.selectedCircuit?.theme.includes("desert")?0xc8ab7b:0x587e40});
  const points=geo.attributes.position.array,normals=geo.attributes.normal.array;
  for(const tile of terrainTiles(nx,nz,points,normals,32)){
   const mesh=new T.BufferGeometry();
@@ -299,7 +303,8 @@ function clearOfRoad(p,clearance){
 const forestTileSize=320;
 function forestTileKey(X,Z){return `${Math.floor(X/forestTileSize)},${Math.floor(Z/forestTileSize)}`}
 const treeTiles=new Map();
-const treeCount=2600,temp=new T.Object3D();
+const biome=typeof window!=='undefined'?window.selectedCircuit?.theme:'';
+const treeCount=biome?.includes('desert')?0:['city','old-town','skyline-night','neon-night','harbour'].includes(biome)?120:2600,temp=new T.Object3D();
 const crownGeometry=new T.ConeGeometry(1,1,7),trunkGeometry=new T.CylinderGeometry(.12,.18,1,5);
 const treeColors=[0x214d30,0x315d35,0x416840,0x254c35].map(c=>new T.Color(c));
 let planted=0,attempts=0;

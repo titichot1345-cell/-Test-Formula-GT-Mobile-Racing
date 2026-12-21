@@ -1,0 +1,2 @@
+PASS drive http://127.0.0.1:43683/race/?track=MAD cpu
+PASS drive http://127.0.0.1:43683/race/?track=SUZ gpu

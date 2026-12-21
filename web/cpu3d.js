@@ -2,6 +2,10 @@
 // Approximate elevation profile shared in shape with the WebGL circuit.
 const heights=[[0,48],[240,53],[900,12],[1170,49],[2100,98],[2460,102.2],[3100,66],[3800,37],[4440,28],[5000,0],[5500,9],[6200,35],[6700,46],[7004,48]];
 function height(t){
+ if(typeof window!=='undefined'&&window.selectedCircuit){
+  const m=(t%L+L)%L;
+  return window.selectedCircuit.id==='SUZ'?9*Math.cos(Math.min(1,Math.abs(m-4660)/160)*Math.PI/2)**2:0
+ }
  if(engineTest)return 0;
  t=(t%L+L)%L;let i=1;while(heights[i][0]<t)i++;
  const [a,b]=heights[i-1],[q,r]=heights[i];return b+(r-b)*(.5-.5*Math.cos(Math.PI*(t-a)/(q-a)))

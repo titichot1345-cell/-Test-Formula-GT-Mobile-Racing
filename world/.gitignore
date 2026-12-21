@@ -1,0 +1,5 @@
+.godot/
+blends/
+models/
+__pycache__/
+*.blend1
