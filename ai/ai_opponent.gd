@@ -1,5 +1,10 @@
 extends Node3D
 class_name AIOpponent
+const Fleet = preload("res://vehicles/fleet.gd")
+const Pose = preload("res://vehicles/fleet_pose.gd")
+var pose: Pose
+var trim := Vector3(32,32,0.012)
+var steer_rad := 0.0
 const TRACK_RADIUS:=42.0
 const LEVELS: Dictionary={
 	"BEGINNER":{"speed":25.0,"smooth":0.65},
@@ -38,19 +43,15 @@ func setup(id: String,name: String,team: String,level: String,start_progress: fl
 	target_lane=lane_offset
 	tyre_manager=tyres
 	weather_manager=weather
-	_build_visual()
+	var entry: Dictionary = Fleet.ENTRIES.get(id, Fleet.ENTRIES.AI_3)
+	trim = entry.get("trim", trim)
+	pose = Pose.new(self, entry)
 	strategy.configure_difficulty(level)
 	pit_manager.pit_lane_time_seconds=0.0
 	_update_position()
-func _build_visual()->void:
-	var body:=MeshInstance3D.new()
-	var mesh:=BoxMesh.new()
-	mesh.size=Vector3(1.7,0.35,4.1)
-	body.mesh=mesh
-	var mat:=StandardMaterial3D.new()
-	mat.albedo_color=Color(0.08,0.32,0.88)
-	body.material_override=mat
-	add_child(body)
+func present_wheels(seconds: float) -> void:
+	pose.present(speed*seconds, steer_rad, false)
+
 func update_ai(delta: float,race_state: String,player_progress: float,total_laps: int=5, traffic: Array=[],solo: bool=false)->void:
 	if race_state not in ["RACING", "SAFETY CAR", "VIRTUAL SAFETY CAR"] or not is_finite(delta) or delta<=0.0: return
 	if pit_manager.is_servicing():
@@ -92,7 +93,8 @@ func update_ai(delta: float,race_state: String,player_progress: float,total_laps
 	throttle=clampf((desired-speed)/7.0,0.0,1.0)
 	brake=clampf((speed-desired)/9.0,0.0,1.0)
 	var grip:=tyre_manager.update(delta,speed,-0.2,throttle,brake,false,weather_manager)
-	speed=clampf(speed+(throttle*32.0-brake*32.0-0.012*speed*speed)*grip*delta,0.0,target_speed*1.08)
+	speed=clampf(speed+(throttle*trim.x-brake*trim.y-trim.z*speed*speed)*grip*delta,0.0,target_speed*1.08)
+	var old_yaw := rotation.y
 	progress+=speed*delta/FormulaGTTrack.distance_scale(progress,lane_offset)
 	if pit_phase=="ENTRY" and progress>=pit_stop_progress:
 		progress=pit_stop_progress
@@ -103,6 +105,9 @@ func update_ai(delta: float,race_state: String,player_progress: float,total_laps
 		else:
 			pit_phase="EXIT"
 	_update_position()
+	# Bicycle approximation from actual heading change, cosmetic only.
+	var yaw_delta := angle_difference(old_yaw, rotation.y)
+	steer_rad = clampf(atan(-2.84*yaw_delta/(speed*delta)), -0.42, 0.42) if speed>0.5 else 0.0
 	timing.update(delta,-PI/2.0+TAU*fposmod(progress,1.0))
 # Simplified lane planner on the oval. No teleporting or passing through a reserved adjacent lane.
 func _avoid_traffic(delta: float, desired: float, traffic: Array, allow_change: bool) -> float:
@@ -144,6 +149,6 @@ func _lane_clearance(lane: float, traffic: Array)->float:
 	return clearance
 
 func _update_position()->void:
-	position=FormulaGTTrack.line_point(progress,lane_offset,0.48)
+	position=FormulaGTTrack.line_point(progress,lane_offset,0.494)
 	var tangent:=FormulaGTTrack.tangent_at(progress,lane_offset)
 	rotation.y=atan2(-tangent.x,-tangent.z)
