@@ -88,9 +88,12 @@ var left_pressed := false
 var right_pressed := false
 var off_track := false
 
+func _has_spa() -> bool:
+	return OS.has_feature("full_spa_web") or ResourceLoader.exists(FormulaGTSpaRoute.MODEL_PATH)
+
 func _ready() -> void:
-	FormulaGTTrack.set_layout(int(get_tree().root.get_meta("gt_track",FormulaGTTrack.SPA if ResourceLoader.exists(FormulaGTSpaRoute.MODEL_PATH) else 0)))
-	if FormulaGTTrack.is_spa() and not ResourceLoader.exists(FormulaGTSpaRoute.MODEL_PATH): FormulaGTTrack.set_layout(0)
+	FormulaGTTrack.set_layout(int(get_tree().root.get_meta("gt_track",FormulaGTTrack.SPA if _has_spa() else 0)))
+	if FormulaGTTrack.is_spa() and not _has_spa(): FormulaGTTrack.set_layout(0)
 	session_mode=String(get_tree().root.get_meta("gt_session","RACE"))
 	grid_order = Fleet.grid(get_tree().root.get_meta("gt_grid", []))
 	tyre_manager = TyreManager.new()
@@ -245,6 +248,16 @@ func _make_ring_mesh(inner_radius: float, outer_radius: float, segments: int) ->
 
 func _build_track() -> void:
 	if FormulaGTTrack.is_spa():
+		if OS.has_feature("full_spa_web"):
+			var loader := preload("res://systems/track/spa_glb.gd")
+			var full := loader.load_full(loader.WEB_PATH)
+			if full == null:
+				push_error("Cannot start without full Spa 2022")
+				JavaScriptBridge.get_interface("window").spaLoadFailed()
+				get_tree().paused = true
+				return
+			add_child(full)
+			return
 		var model := load(FormulaGTSpaRoute.MODEL_PATH) as PackedScene
 		if model != null:
 			var instance := model.instantiate()
@@ -390,11 +403,17 @@ func _build_ai_grid() -> void:
 		ai.tyre_manager.set_circuit_profile(tyre_manager.circuit_profile)
 		ai_cars.append(ai)
 
+func _chase_position() -> Vector3:
+	var follow := car.global_position + car.global_transform.basis * Vector3(0.0, 6.0, 10.0)
+	if FormulaGTTrack.is_spa():
+		follow.y = maxf(follow.y, FormulaGTTrack.ground_height(follow) + 3.0)
+	return follow
+
 func _build_camera() -> void:
 	camera = Camera3D.new()
 	camera.current = true
 	camera.fov = 72.0
-	camera.position = car.global_position + car.global_transform.basis * Vector3(0.0, 6.0, 10.0)
+	camera.position = _chase_position()
 	add_child(camera)
 	camera.look_at(car.global_position + car.global_transform.basis * Vector3(0.0, 0.4, -5.0), Vector3.UP)
 
@@ -543,7 +562,7 @@ func _set_control(action: String, pressed: bool) -> void:
 				get_tree().call_deferred("reload_current_scene")
 		"track":
 			if pressed:
-				get_tree().root.set_meta("gt_track",posmod(FormulaGTTrack.layout_index+1,(FormulaGTTrack.LAYOUT_NAMES.size() if ResourceLoader.exists(FormulaGTSpaRoute.MODEL_PATH) else FormulaGTTrack.SPA)))
+				get_tree().root.set_meta("gt_track",posmod(FormulaGTTrack.layout_index+1,(FormulaGTTrack.LAYOUT_NAMES.size() if _has_spa() else FormulaGTTrack.SPA)))
 				if get_tree().root.has_meta("gt_grid"): get_tree().root.remove_meta("gt_grid")
 				get_tree().call_deferred("reload_current_scene")
 		"restart":
@@ -651,7 +670,7 @@ func _physics_process(delta: float) -> void:
 	player_pose.present(0.0, steering, live_drs, vehicle.wheels)
 	for ai in ai_cars:
 		ai.present_wheels(elapsed)
-	var target_camera := car.global_position + car.global_transform.basis * Vector3(0.0, 6.0, 10.0)
+	var target_camera := _chase_position()
 	camera.global_position = camera.global_position.lerp(target_camera, minf(delta * 4.5, 1.0))
 	camera.look_at(car.global_position + car.global_transform.basis * Vector3(0.0, 0.45, -5.5), Vector3.UP)
 
