@@ -26,7 +26,6 @@ func reset_wear_for_pit():
  for id in IDS:
   var w=_fresh(); w["compound"]=selected_compound; w["pressure_psi"]=float(compounds[selected_compound]["pressure_target_psi"]); wheels[id]=w
 func update(dt: float,speed: float,steer: float,throttle: float,brake: float,off_track: bool,weather: WeatherManager)->float:
- weather.update_weather(dt)
  var wet=weather.get_wetness(); var total=0.0; last_warning=""
  for id in IDS:
   var w: Dictionary=wheels[id]; var d: Dictionary=compounds[w["compound"]]
