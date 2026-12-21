@@ -134,3 +134,9 @@ Updated: 2026-12-11
 - bash tests/run_local_checks.sh exited 0 on the complete checkout. 16 Godot scripts, including Spa model (13.1 m/s), route (102.2 m elevation range), driven oval lap and AI pit. 360-frame fixed-60 headless launch and both SQLite/Python checks passed. No skipped scripts. git diff --cached --check clean.
 - tests/fleet_test.gd exercised PLAYER, AI_1, AI_2 and AI_3 in the main scene. All four reported 1308 triangles each, vertex paint enabled and moving pivots. Player steering and flap checked. tests/powertrain_test.gd covers all ratios, cuts, downshifts, sideways speed, manual retention and reset. See docs/FLEET_AUDIT.md for inventory and next work.
 - NOT TESTED on Android, browser, GPU, sustained performance or real vehicle data. No all-vehicle physics certification. Web garage assets unchanged.
+
+## 2026-12-22 — Track-aware timing • PR #22
+
+- fix/track-aware-fleet-timing faa51db0585ad00a53fc97c5953b5e481f91652c against b4579912. Local Linux Godot 4.8 stable. Independent static review found no blocking issues.
+- godot --headless --script tests/fleet_timing_test.gd reproduced "SCRIPT ERROR: Assertion failed." on original Spa 1% gap at 40 m/s (0.065973 s). After the fix the same test passed with 1.753360 s. Verified four drivers, four layouts, low speed, separate reference speeds and layout snapshot.
+- bash tests/run_local_checks.sh returned 0 with all 17 scripts including Spa integration, fixed-60 launch for 360 frames, SQLite and offline importer checks. git diff --cached --check clean. Estimates remain approximate. Hardware and browser NOT TESTED.

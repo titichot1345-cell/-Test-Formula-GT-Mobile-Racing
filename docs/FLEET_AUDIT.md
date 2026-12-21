@@ -77,7 +77,7 @@ flowchart TD
 1. Resolve wheel angular momentum, brake lock and combined slip against the existing
    spring contacts and gyroscopic integrator. Test torque sign, energy and timestep sensitivity
    before enabling per-vehicle driveline maps. Add load-sensitive tyre and aero balance tests.
-2. Verify track normals, wall contacts and pit ramps. Running intervals currently assume
+2. Verify track normals, wall contacts and pit ramps. PR #22 corrects running intervals that assumed
    a 42 m circle even on Spa. AI may apply lane motion twice. Preserve measured finish gaps.
 3. Extend one-lap qualifying and races with practice and restarts. Connect flags to events,
    improve strategy, weather and damage. Add a garage backed by validated profiles.
@@ -89,3 +89,20 @@ flowchart TD
 Run bash tests/run_local_checks.sh. On a slow cold import run godot --headless --editor --import --quit
 first after python3 tools/install_spa_asset.py. See tests/fleet_test.gd and
 tests/powertrain_test.gd for the new checks and QA_LOG.md for actual results.
+
+## Track-aware timing • PR #22
+
+FormulaGTTrack → RaceManager.configure → _split_seconds → RaceDashboard standings.
+Select the layout before configuring the session. Live gap uses the leader and interval
+uses the immediately preceding car. Both use max(0, progress difference in laps) times
+the captured lap distance in metres divided by max(5 m/s, reference speed). This
+low-speed floor is the inherited simulation estimate. The two noncircular test layouts
+still use nominal oval length. Finished pairs use finish seconds plus penalties.
+tests/fleet_timing_test.gd covers all four IDs on all four layouts across the lap boundary,
+low speed and isolation from later layout changes. The race control and race manager
+checks cover penalties and measured finishes.
+
+Integration constraints for the wheel phase: #14 targets #13's branch, #13 was not
+reported mergeable against main during this audit, and #3 targets the older Phase 1
+architecture. Compare state and units before adopting their parts. Never add a second
+set of spring forces on top of the live compliant contacts. #8 targets fix/web-spa-trial.
