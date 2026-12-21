@@ -462,7 +462,9 @@ func _format_time(value: float) -> String:
 	var seconds := fmod(value, 60.0)
 	return "%02d:%06.3f" % [minutes, seconds]
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	if race_manager.state == "FINISHED": return
+	weather_manager.update_weather(delta)
 	session_time += delta
 
 	var gas_input: float = maxf(throttle_input, 1.0 if (Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W)) else 0.0)
