@@ -648,7 +648,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if race_manager.state not in ["RACING", "SAFETY CAR", "VIRTUAL SAFETY CAR"]: return
 	var elapsed := physics_clock.advance(delta, _step_race) * physics_clock.fixed_step_seconds
-	player_pose.present(vehicle.forward_speed()*elapsed, steering, live_drs)
+	player_pose.present(0.0, steering, live_drs, vehicle.wheels)
 	for ai in ai_cars:
 		ai.present_wheels(elapsed)
 	var target_camera := car.global_position + car.global_transform.basis * Vector3(0.0, 6.0, 10.0)

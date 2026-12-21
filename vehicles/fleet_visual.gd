@@ -3,7 +3,7 @@ class_name FleetVisual
 
 # Original procedural geometry in metres, -Z forward. Shared contact layout
 # for the current spec chassis. Only the four wheels and wing flap move.
-const RADIUS := 0.36
+const RADIUS := FormulaGTVehicle.Wheel.RADIUS_M
 const CARBON := Color(0.055, 0.065, 0.085)
 const METAL := Color(0.51, 0.56, 0.61)
 
