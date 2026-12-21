@@ -69,7 +69,7 @@ func step(delta: float, throttle: float, brake: float, steer: float, wheel_grips
 		var arm:=q*offset
 		var point:=state.position_world_m+arm
 		var patch_velocity:=v+omega_world.cross(arm)
-		var compression:=maxf(0.0,-point.y)
+		var compression:=maxf(0.0,FormulaGTTrack.ground_height(point)-point.y)
 		var normal:=0.0
 		var lateral_slip:=0.0
 		if compression>0.0:
@@ -108,9 +108,10 @@ func step(delta: float, throttle: float, brake: float, steer: float, wheel_grips
 	for corner in [Vector3(-0.65,-0.22,-1.8),Vector3(0.65,-0.22,-1.8),Vector3(-0.65,-0.22,1.8),Vector3(0.65,-0.22,1.8)]:
 		var arm: Vector3=q*corner
 		var point: Vector3=state.position_world_m+arm
-		if point.y<0.0:
+		var depth:=FormulaGTTrack.ground_height(point)-point.y
+		if depth>0.0:
 			var up_speed: float=(v+omega_world.cross(arm)).y
-			var bump:=clampf(-point.y*90000.0-up_speed*5000.0,0.0,30000.0)
+			var bump:=clampf(depth*90000.0-up_speed*5000.0,0.0,30000.0)
 			integrator.apply_force_at_body_offset(state,q.inverse()*(Vector3.UP*bump),corner)
 	return integrator.step(state,MASS,INERTIA,delta)
 

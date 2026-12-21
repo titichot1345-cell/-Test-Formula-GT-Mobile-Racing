@@ -60,14 +60,17 @@ func update_ai(delta: float,race_state: String,player_progress: float,total_laps
 		return
 	var remaining := total_laps - maxi(0, floori(progress))
 	var lap_fraction:=fposmod(progress,1.0)
-	if not solo and pit_phase=="TRACK" and lap_fraction>=0.88 and lap_fraction<0.94 and strategy.should_pit(tyre_manager,weather_manager,remaining):
+	if not solo and pit_phase=="TRACK" and lap_fraction>=FormulaGTTrack.pit_entry_start() and lap_fraction<FormulaGTTrack.pit_entry_end() and strategy.should_pit(tyre_manager,weather_manager,remaining):
 		pit_phase="ENTRY"
 		pit_stop_progress=floorf(progress)+1.0
-	if pit_phase=="EXIT" and lap_fraction>0.12 and lap_fraction<0.5:
+	if pit_phase=="EXIT" and lap_fraction>FormulaGTTrack.pit_exit_end() and lap_fraction<0.5:
 		pit_phase="TRACK"
 		target_lane=3.5
 	var angle: float=-PI/2.0+fposmod(progress,1.0)*TAU
 	var corner_factor:=0.76+0.24*absf(cos(angle*2.0))
+	if FormulaGTTrack.is_spa():
+		var ahead:=FormulaGTTrack.tangent_at(progress+15.0/FormulaGTTrack.lap_length())
+		corner_factor=clampf(1.0-FormulaGTTrack.tangent_at(progress).angle_to(ahead),0.32,1.0)
 	var desired:=target_speed*corner_factor*strategy.driving_saving_factor(tyre_manager)
 	if race_state!="RACING": desired=minf(desired,22.22)
 	if pit_phase!="TRACK":
@@ -75,7 +78,7 @@ func update_ai(delta: float,race_state: String,player_progress: float,total_laps
 		if radius>0.0: lane_offset=move_toward(lane_offset,radius-TRACK_RADIUS,12.0*delta)
 		desired=minf(desired,12.0)
 		if pit_phase=="ENTRY":
-			var distance:=maxf(0.0,(pit_stop_progress-progress)*TAU*(TRACK_RADIUS+lane_offset))
+			var distance:=maxf(0.0,(pit_stop_progress-progress)*FormulaGTTrack.lap_length())
 			desired=minf(desired,maxf(1.0,sqrt(12.0*distance)))
 	else:
 		# Rejoin smoothly after the pit exit ramp.
@@ -93,7 +96,7 @@ func update_ai(delta: float,race_state: String,player_progress: float,total_laps
 	progress+=speed*delta/FormulaGTTrack.distance_scale(progress,lane_offset)
 	if pit_phase=="ENTRY" and progress>=pit_stop_progress:
 		progress=pit_stop_progress
-		lane_offset=FormulaGTTrack.PIT_RADIUS-TRACK_RADIUS
+		lane_offset=FormulaGTTrack.pit_service_offset()
 		speed=0.0
 		if pit_manager.begin_service(tyre_manager,strategy.recommend_compound(weather_manager)):
 			pit_phase="SERVICE"
@@ -126,7 +129,7 @@ func _avoid_traffic(delta: float, desired: float, traffic: Array, allow_change: 
 		if String(other.id)==driver_id: continue
 		if absf(float(other.lane)-lane_offset)>2.1: continue
 		var gap:=fposmod(float(other.progress)-progress+0.5,1.0)-0.5
-		var meters:=gap*TAU*TRACK_RADIUS
+		var meters:=gap*FormulaGTTrack.lap_length()
 		if meters>=0.0 and meters<20.0:
 			result=minf(result,maxf(0.0,float(other.speed)+(meters-7.0)*0.8))
 	return result
@@ -136,7 +139,7 @@ func _lane_clearance(lane: float, traffic: Array)->float:
 	for other in traffic:
 		if String(other.id)==driver_id or absf(float(other.lane)-lane)>2.4: continue
 		var gap:=fposmod(float(other.progress)-progress+0.5,1.0)-0.5
-		var meters:=gap*TAU*TRACK_RADIUS
+		var meters:=gap*FormulaGTTrack.lap_length()
 		if meters>=-8.0 and meters<clearance: clearance=maxf(0.0,meters)
 	return clearance
 
