@@ -43,3 +43,15 @@ assert.equal(shown,'w11');
 await choose('lite');
 assert.equal(shown,'lite');
 console.log('PASS stale model disposal, failed switch rollback, return to lightweight car');
+
+let active=0,peak=0;
+const parallel=await readCar('w11',undefined,false,async path=>{
+  const index=Number(path.slice(-2));
+  peak=Math.max(peak,++active);
+  await new Promise(resolve=>setTimeout(resolve,index===0?25:1));
+  active--;
+  return new Response(data.subarray(index*1000000,(index+1)*1000000));
+});
+assert.equal(peak,3);
+assert.deepEqual(Buffer.from(parallel),data);
+console.log('PASS three concurrent downloads, byte order preserved');

@@ -5,6 +5,7 @@ import { defineConfig } from 'vite';
 // Only Vite replaces its Three.js CDN import map with npm module resolution.
 export default defineConfig({
   base: './',
+  define: { 'import.meta.env.VITE_SPLIT_MODEL': JSON.stringify(process.env.PAGES_PARTS === '1') },
   plugins: [{
     name: 'formula-gt-static-compatibility',
     transformIndexHtml: {
@@ -18,7 +19,12 @@ export default defineConfig({
         readFileSync(new URL('./cars/w11-' + String(i).padStart(2, '0'), import.meta.url))));
       if (model.length !== 16356436 || model.readUInt32LE(8) !== model.length)
         throw new Error('Incomplete Mercedes GLB');
-      this.emitFile({ type: 'asset', fileName: 'cars/w11.glb', source: model });
+      if (process.env.PAGES_PARTS === '1') {
+        for (let i = 0; i < 17; i++) {
+          this.emitFile({ type: 'asset', fileName: 'cars/w11-' + String(i).padStart(2, '0'),
+            source: model.subarray(i * 1000000, (i + 1) * 1000000) });
+        }
+      } else this.emitFile({ type: 'asset', fileName: 'cars/w11.glb', source: model });
       // The classic engine script fetches this file relative to the page.
       this.emitFile({
         type: 'asset',

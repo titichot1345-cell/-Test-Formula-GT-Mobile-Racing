@@ -439,7 +439,7 @@ function disposeCar(root){
 }
 async function loadCar(id,signal){
  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
- const data=await readCar(id,signal,Boolean(import.meta.env?.PROD));
+ const data=await readCar(id,signal,Boolean(import.meta.env?.PROD && !import.meta.env?.VITE_SPLIT_MODEL));
  if(signal.aborted)throw Error('Cancelled');
  const model=(await new GLTFLoader().parseAsync(data,'')).scene;
  try{

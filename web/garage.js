@@ -31,10 +31,16 @@ export async function readCar(id, signal, production, fetchFile = fetch) {
   if (id !== 'w11') throw Error('Unknown vehicle');
   if (production) return read('./cars/w11.glb');
   const data = new Uint8Array(16356436);
-  for (let i=0; i<17; i++) {
+  // Limit concurrent buffers on phones and preserve byte offsets on out-of-order completion.
+  let cursor = 0;
+  async function worker() {
+   while (cursor < 17) {
+    const i = cursor++;
     const chunk = await read('./cars/w11-' + String(i).padStart(2,'0'));
     if (chunk.byteLength !== Math.min(1000000, data.length-i*1000000)) throw Error('Incomplete GLB');
     data.set(new Uint8Array(chunk),i*1000000);
+   }
   }
+  await Promise.all([worker(),worker(),worker()]);
   return data.buffer;
 }
