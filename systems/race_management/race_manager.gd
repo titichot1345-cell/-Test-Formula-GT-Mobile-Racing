@@ -47,7 +47,7 @@ func update_driver(id: String, progress: float, speed_mps: float, compound: Stri
 	_recalculate_positions()
 func advance_time(delta: float) -> void:
 	if state in ["RACING","SAFETY CAR","VIRTUAL SAFETY CAR"]: elapsed+=delta
-	if not entries.is_empty() and finish_order.size() + _retired_count() >= entries.size(): _set_state("FINISHED")
+	if state != "FINISHED" and not entries.is_empty() and finish_order.size() + _retired_count() >= entries.size(): _set_state("FINISHED")
 func _retired_count() -> int:
 	var count:=0
 	for id in entries:
@@ -64,6 +64,7 @@ func _recalculate_positions() -> void:
 		var x: Dictionary=entries[a]
 		var y: Dictionary=entries[b]
 		if bool(x.finished)!=bool(y.finished): return bool(x.finished)
+		if bool(x.finished) and bool(y.finished): return finish_order.find(a)<finish_order.find(b)
 		if bool(x.retired)!=bool(y.retired): return not bool(x.retired)
 		if int(x.lap)!=int(y.lap): return int(x.lap)>int(y.lap)
 		return float(x.progress)>float(y.progress))
