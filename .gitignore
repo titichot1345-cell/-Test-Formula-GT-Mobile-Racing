@@ -1,0 +1,11 @@
+.godot/
+build/
+*.apk
+*.aab
+*.keystore
+*.jks
+*.sqlite
+*.sqlite3
+*.db
+__pycache__/
+*.pyc

@@ -10,6 +10,11 @@ const MAX_STEER_ANGLE := 0.42
 
 var car: Node3D
 var vehicle := FormulaGTVehicle.new()
+var session_mode := "RACE"
+var grid_order: Array = []
+var qualifying_saved := false
+var start_light_panel: HBoxContainer
+var start_lights: Array[ColorRect]=[]
 var road_material: StandardMaterial3D
 var rain_particles: CPUParticles3D
 var camera: Camera3D
@@ -80,6 +85,11 @@ var right_pressed := false
 var off_track := false
 
 func _ready() -> void:
+	FormulaGTTrack.set_layout(int(get_tree().root.get_meta("gt_track",0)))
+	session_mode=String(get_tree().root.get_meta("gt_session","RACE"))
+	grid_order=get_tree().root.get_meta("gt_grid",["PLAYER","AI_1","AI_2","AI_3"])
+	if grid_order.size()!=4 or not grid_order.has("PLAYER") or not grid_order.has("AI_1") or not grid_order.has("AI_2") or not grid_order.has("AI_3"):
+		grid_order=["PLAYER","AI_1","AI_2","AI_3"]
 	tyre_manager = TyreManager.new()
 	weather_manager = WeatherManager.new()
 	pit_manager = PitStopManager.new()
@@ -87,12 +97,12 @@ func _ready() -> void:
 	timing_manager = RaceTimingManager.new()
 	race_control = RaceControlManager.new()
 	race_manager = RaceManager.new()
-	race_manager.configure(5)
+	race_manager.configure(1 if session_mode=="QUALIFY" else 5)
 	race_manager.race_state_changed.connect(_on_race_state_changed)
-	race_manager.register_driver("PLAYER", "YOU", "FORMULA GT", 1, true)
-	race_manager.register_driver("AI_1", "A. NOVA", "BLUE ARROW", 2)
-	race_manager.register_driver("AI_2", "M. VEGA", "RED COMET", 3)
-	race_manager.register_driver("AI_3", "L. KAI", "SILVERLINE", 4)
+	race_manager.register_driver("PLAYER", "YOU", "FORMULA GT", grid_order.find("PLAYER")+1, true)
+	race_manager.register_driver("AI_1", "A. NOVA", "BLUE ARROW", grid_order.find("AI_1")+1)
+	race_manager.register_driver("AI_2", "M. VEGA", "RED COMET", grid_order.find("AI_2")+1)
+	race_manager.register_driver("AI_3", "L. KAI", "SILVERLINE", grid_order.find("AI_3")+1)
 	dashboard = RaceDashboard.new()
 	dashboard.setup(self, timing_manager)
 	add_child(dashboard)
@@ -104,7 +114,7 @@ func _ready() -> void:
 	_build_ai_grid()
 	_build_camera()
 	_build_rain()
-	timing_manager.initialize_at_start()
+	timing_manager.initialize_at_progress(FormulaGTTrack.progress_at(car.position))
 	_build_hud()
 	race_manager.begin_start_sequence()
 	_load_circuit_names()
@@ -118,7 +128,22 @@ func _on_race_state_changed(value: String) -> void:
 		"RED FLAG": race_control.set_flag("RED")
 		"FINISHED": race_control.set_flag("CHEQUERED")
 	race_control.pit_closed = value in ["RED FLAG","FINISHED","RACE START"]
+	if is_instance_valid(start_light_panel): start_light_panel.visible=value=="RACE START"
 	if is_instance_valid(status_label) and value == "RED FLAG": status_label.text = "RED FLAG — RACE PAUSED"
+	if value=="FINISHED" and session_mode=="QUALIFY" and not qualifying_saved:
+		_save_qualifying_grid()
+
+func _save_qualifying_grid() -> void:
+	var qualifying: Array = race_manager.entries.keys()
+	qualifying.sort_custom(func(a,b)->bool:
+		var x:float=race_manager.entries[a].best_lap
+		var y:float=race_manager.entries[b].best_lap
+		if x<=0.0: x=INF
+		if y<=0.0: y=INF
+		if x==y: return int(race_manager.entries[a].grid)<int(race_manager.entries[b].grid)
+		return x<y)
+	get_tree().root.set_meta("gt_grid",qualifying)
+	qualifying_saved=true
 
 func _load_default_circuit_profile() -> void:
 	var path := "res://data/circuits/circuit_tyre_profiles.json"
@@ -196,10 +221,12 @@ func _make_ring_mesh(inner_radius: float, outer_radius: float, segments: int) ->
 		var a0 := TAU * float(i) / float(segments)
 		var a1 := TAU * float(i + 1) / float(segments)
 		var base := vertices.size()
-		vertices.append(Vector3(cos(a0) * inner_radius, 0.0, sin(a0) * inner_radius))
-		vertices.append(Vector3(cos(a0) * outer_radius, 0.0, sin(a0) * outer_radius))
-		vertices.append(Vector3(cos(a1) * inner_radius, 0.0, sin(a1) * inner_radius))
-		vertices.append(Vector3(cos(a1) * outer_radius, 0.0, sin(a1) * outer_radius))
+		var p0:=(a0+PI/2.0)/TAU
+		var p1:=(a1+PI/2.0)/TAU
+		vertices.append(FormulaGTTrack.line_point(p0,inner_radius-TRACK_RADIUS))
+		vertices.append(FormulaGTTrack.line_point(p0,outer_radius-TRACK_RADIUS))
+		vertices.append(FormulaGTTrack.line_point(p1,inner_radius-TRACK_RADIUS))
+		vertices.append(FormulaGTTrack.line_point(p1,outer_radius-TRACK_RADIUS))
 		for j in range(4):
 			normals.append(Vector3.UP)
 		indices.append_array(PackedInt32Array([base, base + 2, base + 1, base + 1, base + 2, base + 3]))
@@ -294,7 +321,9 @@ func _add_curbs(radius: float) -> void:
 		instances.instance_count = 48
 		for i in range(48):
 			var angle := TAU * float(i * 2 + parity) / 96.0
-			instances.set_instance_transform(i, Transform3D(Basis(Vector3.UP, -angle + PI / 2.0), Vector3(cos(angle) * radius, 0.12, sin(angle) * radius)))
+			var p:=(angle+PI/2.0)/TAU
+			var tangent:=FormulaGTTrack.tangent_at(p,radius-TRACK_RADIUS)
+			instances.set_instance_transform(i,Transform3D(Basis(Vector3.UP,atan2(-tangent.z,tangent.x)),FormulaGTTrack.line_point(p,radius-TRACK_RADIUS,0.12)))
 		var curb := MultiMeshInstance3D.new()
 		curb.multimesh = instances
 		add_child(curb)
@@ -327,8 +356,10 @@ func _add_box(parent: Node3D, size: Vector3, color: Color, pos: Vector3) -> void
 
 func _build_car() -> void:
 	car = Node3D.new()
-	car.position = Vector3(0.0, 0.48, -TRACK_RADIUS)
-	car.rotation.y = -PI / 2.0
+	var start_progress:=0.0 if session_mode=="QUALIFY" else -float(grid_order.find("PLAYER"))*5.5/(TAU*TRACK_RADIUS)
+	car.position=FormulaGTTrack.line_point(start_progress,0.0,0.48)
+	var tangent:=FormulaGTTrack.tangent_at(start_progress)
+	car.rotation.y=atan2(-tangent.x,-tangent.z)
 	add_child(car)
 	vehicle.reset_at(car.position,car.rotation.y)
 
@@ -361,7 +392,8 @@ func _build_ai_grid() -> void:
 	for i in range(definitions.size()):
 		var d: Array = definitions[i]
 		var ai := AIOpponent.new()
-		ai.setup(String(d[0]), String(d[1]), String(d[2]), String(d[3]), -float(i + 1) * 5.5 / (TAU * TRACK_RADIUS), TyreManager.new(), weather_manager, float(i-1)*3.5)
+		var start_progress:=0.0 if session_mode=="QUALIFY" else -float(grid_order.find(String(d[0])))*5.5/(TAU*TRACK_RADIUS)
+		ai.setup(String(d[0]),String(d[1]),String(d[2]),String(d[3]),start_progress,TyreManager.new(),weather_manager,0.0 if session_mode=="QUALIFY" else float(i-1)*3.5)
 		add_child(ai)
 		ai.tyre_manager.set_circuit_profile(tyre_manager.circuit_profile)
 		ai_cars.append(ai)
@@ -434,8 +466,25 @@ func _build_hud() -> void:
 	_add_top_button(hud, "TYRE", Vector2(-112.0, 18.0), Vector2(96.0, 42.0), "tyre")
 	_add_top_button(hud, "PIT STOP", Vector2(-218.0, 18.0), Vector2(96.0, 42.0), "pit")
 	_add_top_button(hud, "WEATHER", Vector2(-324.0, 18.0), Vector2(96.0, 42.0), "weather")
-	_add_top_button(hud, "CIRCUIT", Vector2(-430.0, 18.0), Vector2(96.0, 42.0), "circuit")
-	_add_top_button(hud, "RESTART", Vector2(-536.0, 18.0), Vector2(96.0, 42.0), "restart")
+	_add_top_button(hud, "TYRE PROFILE", Vector2(-430.0, 18.0), Vector2(96.0, 42.0), "circuit")
+	_add_top_button(hud, "RESTART", Vector2(-536.0,18.0),Vector2(96.0,42.0),"restart")
+	_add_top_button(hud,"TRACK",Vector2(-642.0,18.0),Vector2(96.0,42.0),"track")
+	_add_top_button(hud,"RACE" if session_mode=="QUALIFY" else "QUALIFY",Vector2(-748.0,18.0),Vector2(96.0,42.0),"session")
+	_add_top_button(hud,"RECOVER",Vector2(-854.0,18.0),Vector2(96.0,42.0),"recover")
+	start_light_panel=HBoxContainer.new()
+	start_light_panel.anchor_left=0.5
+	start_light_panel.anchor_right=0.5
+	start_light_panel.position=Vector2(-135,92)
+	start_light_panel.add_theme_constant_override("separation",8)
+	start_light_panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	hud.add_child(start_light_panel)
+	for i in range(5):
+		var light:=ColorRect.new()
+		light.custom_minimum_size=Vector2(48,28)
+		light.color=Color(0.17,0.05,0.05)
+		light.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		start_light_panel.add_child(light)
+		start_lights.append(light)
 
 func _add_top_button(parent: Control, caption: String, offset: Vector2, button_size: Vector2, action: String) -> void:
 	var button := Button.new()
@@ -490,6 +539,21 @@ func _on_touch_control_changed(state: Dictionary) -> void:
 
 func _set_control(action: String, pressed: bool) -> void:
 	match action:
+		"recover":
+			if pressed: _recover_vehicle()
+		"session":
+			if pressed:
+				if session_mode=="QUALIFY" and not qualifying_saved:
+					status_label.text="FINISH QUALIFYING FIRST"
+					pit_message_time=2.5
+					return
+				get_tree().root.set_meta("gt_session","RACE" if session_mode=="QUALIFY" else "QUALIFY")
+				get_tree().call_deferred("reload_current_scene")
+		"track":
+			if pressed:
+				get_tree().root.set_meta("gt_track",posmod(FormulaGTTrack.layout_index+1,FormulaGTTrack.LAYOUT_NAMES.size()))
+				if get_tree().root.has_meta("gt_grid"): get_tree().root.remove_meta("gt_grid")
+				get_tree().call_deferred("reload_current_scene")
 		"restart":
 			if pressed: get_tree().call_deferred("reload_current_scene")
 		"left":
@@ -513,13 +577,35 @@ func _set_control(action: String, pressed: bool) -> void:
 			if pressed:
 				_cycle_circuit()
 
+func _recover_vehicle() -> void:
+	if race_manager.state!="RACING" or race_manager.entries["PLAYER"].finished or race_manager.entries["PLAYER"].retired or pit_manager.is_servicing(): return
+	var overturned:bool=(vehicle.state.orientation_world_from_body*Vector3.UP).y<0.5
+	if speed>2.0 and not overturned:
+		status_label.text="STOP BEFORE RECOVERY"
+		pit_message_time=2.5
+		return
+	var p:=FormulaGTTrack.progress_at(car.position)
+	var tangent:=FormulaGTTrack.tangent_at(p)
+	var old_engine:=vehicle.engine_temp_c
+	var old_brakes:=vehicle.brake_temps.duplicate()
+	vehicle.reset_at(FormulaGTTrack.line_point(p,0,0.494),atan2(-tangent.x,-tangent.z))
+	vehicle.engine_temp_c=old_engine
+	vehicle.brake_temps=old_brakes
+	_present_vehicle()
+	timing_manager.lap_valid=false
+	race_control.time_penalty_seconds+=5.0
+	race_control.add_penalty("RECOVERY +5s")
+	race_manager.set_time_penalty("PLAYER",race_control.time_penalty_seconds)
+	status_label.text="RECOVERED — LAP INVALID +5s"
+	pit_message_time=2.5
+
 func _cycle_tyre() -> void:
 	tyre_compound = (tyre_compound + 1) % TYRE_NAMES.size()
 	pit_message_time = 2.5
 	status_label.text = "NEXT PIT TYRE " + TYRE_NAMES[tyre_compound]
 
 func _do_pit_stop() -> void:
-	if race_manager.state != "RACING" or race_manager.entries["PLAYER"].finished or pit_manager.is_servicing(): return
+	if session_mode=="QUALIFY" or race_manager.state != "RACING" or race_manager.entries["PLAYER"].finished or pit_manager.is_servicing(): return
 	if race_control.pit_closed:
 		status_label.text = "PIT CLOSED"
 	elif not FormulaGTTrack.is_pit_bay(car.global_position):
@@ -568,6 +654,8 @@ func _format_time(value: float) -> String:
 func _physics_process(delta: float) -> void:
 	if race_manager.state=="RACE START":
 		race_manager.advance_time(delta)
+		var lit:=clampi(ceili((3.0-race_manager.start_countdown)/0.6),0,5)
+		for i in range(start_lights.size()): start_lights[i].color=Color(0.95,0.05,0.04) if i<lit else Color(0.17,0.05,0.05)
 		status_label.text = "START IN %d" % ceili(race_manager.start_countdown) if race_manager.state=="RACE START" else "GO!"
 		return
 	if race_manager.state not in ["RACING", "SAFETY CAR", "VIRTUAL SAFETY CAR"]: return
@@ -596,7 +684,7 @@ func _step_race(delta: float) -> void:
 	var right := right_pressed or Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D)
 
 	off_track = not FormulaGTTrack.is_road(car.global_position)
-	if off_track and not previous_off_track:
+	if off_track and not previous_off_track and not player_finished:
 		race_control.add_track_limits_warning()
 		race_manager.set_time_penalty("PLAYER",race_control.time_penalty_seconds)
 		if haptics_enabled: Input.vibrate_handheld(70, 0.35)
@@ -629,7 +717,7 @@ func _step_race(delta: float) -> void:
 	var wheel_grips: Dictionary={}
 	for wheel_id in TyreManager.IDS:
 		wheel_grips[wheel_id]=tyre_manager.wheels[wheel_id].grip
-	var speed_cap:=22.22 if pit_limiter_enabled or FormulaGTTrack.is_pit_lane(car.global_position) else 94.0
+	var speed_cap:=22.22 if pit_limiter_enabled or FormulaGTTrack.is_pit_speed_zone(car.global_position) else 94.0
 	if race_manager.state!="RACING": speed_cap=minf(speed_cap,22.22)
 	if player_finished or pit_manager.is_servicing():
 		vehicle.stop_horizontal()
@@ -638,11 +726,12 @@ func _step_race(delta: float) -> void:
 	var stepped:=vehicle.step(delta,gas_input*(1.0-spin_cut),brake_input_value,steering,wheel_grips,drs_active,ers_fraction,speed_cap,gear)
 	if not stepped:
 		race_manager.retire_driver("PLAYER")
-		status_label.text="VEHICLE SIMULATION STOPPED"
-		return
+		player_finished=true
+		vehicle.reset_at(car.global_position,car.rotation.y)
+		status_label.text="PLAYER RETIRED — VEHICLE SIMULATION STOPPED"
 	if player_finished or pit_manager.is_servicing(): vehicle.stop_horizontal()
 	contact_cooldown=maxf(0.0,contact_cooldown-delta)
-	if not player_finished and not pit_manager.is_servicing(): _resolve_opponent_contact()
+	if session_mode=="RACE" and not player_finished and not pit_manager.is_servicing(): _resolve_opponent_contact()
 	_present_vehicle()
 
 	_update_gear()
@@ -656,12 +745,12 @@ func _step_race(delta: float) -> void:
 			status_label.text = "PIT SERVICE COMPLETE %.1fs" % last_pit_duration
 			pit_message_time = 3.0
 	race_manager.advance_time(delta)
-	race_manager.update_driver("PLAYER", timing_manager.get_race_progress(), speed, String(tyre_manager.selected_compound), float(tyre_manager.wheels["FL"].age_seconds), pit_manager.is_servicing() or FormulaGTTrack.is_pit_lane(car.global_position))
+	race_manager.update_driver("PLAYER", timing_manager.get_race_progress(), speed, String(tyre_manager.selected_compound), float(tyre_manager.wheels["FL"].age_seconds), pit_manager.is_servicing() or FormulaGTTrack.is_pit_speed_zone(car.global_position))
 	race_manager.entries["PLAYER"].last_lap = timing_manager.last_lap
 	race_manager.entries["PLAYER"].best_lap = timing_manager.best_lap
 	var traffic: Array = []
 	if not player_finished and not pit_manager.is_servicing():
-		traffic.append({"id":"PLAYER", "progress":player_progress, "lane":Vector2(car.global_position.x,car.global_position.z).length()-TRACK_RADIUS, "speed":speed})
+		traffic.append({"id":"PLAYER", "progress":player_progress, "lane":Vector2(car.global_position.x,car.global_position.z).length()-FormulaGTTrack.center_radius(player_progress), "speed":speed})
 	for ai in ai_cars:
 		if not race_manager.entries[ai.driver_id].finished and not race_manager.entries[ai.driver_id].retired and not ai.pit_manager.is_servicing():
 			traffic.append({"id":ai.driver_id,"progress":ai.progress,"lane":ai.lane_offset,"speed":ai.speed})
@@ -669,8 +758,10 @@ func _step_race(delta: float) -> void:
 		if race_manager.entries[ai.driver_id].finished or race_manager.entries[ai.driver_id].retired:
 			ai.speed = 0.0
 			continue
-		ai.update_ai(delta, race_manager.state, player_progress, race_manager.total_laps, traffic)
+		ai.update_ai(delta, race_manager.state, player_progress, race_manager.total_laps, traffic if session_mode=="RACE" else [],session_mode=="QUALIFY")
 		race_manager.update_driver(ai.driver_id, ai.progress, ai.speed, String(ai.tyre_manager.selected_compound), float(ai.tyre_manager.wheels["FL"].age_seconds), ai.pit_phase!="TRACK")
+		race_manager.entries[ai.driver_id].last_lap=ai.timing.last_lap
+		race_manager.entries[ai.driver_id].best_lap=ai.timing.best_lap
 	lap = mini(timing_manager.lap_number, race_manager.total_laps)
 	lap_time = timing_manager.lap_time
 	previous_track_angle = angle
@@ -684,7 +775,7 @@ func _step_race(delta: float) -> void:
 	speed_label.text = "%03d km/h" % roundi(speed * 3.6)
 	gear_label.text = "GEAR %d" % gear
 	rpm_label.text = "RPM %05d" % roundi(engine_rpm)
-	lap_label.text = "LAP %d" % lap
+	lap_label.text = "%s | %s | LAP %d" % [FormulaGTTrack.LAYOUT_NAMES[FormulaGTTrack.layout_index],session_mode,lap]
 	timer_label.text = timing_manager.format_time(lap_time)
 	if pit_message_time > 0.0:
 		pit_message_time = maxf(0.0, pit_message_time - hud_delta)
@@ -702,7 +793,7 @@ func _step_race(delta: float) -> void:
 	if pit_manager.is_servicing():
 		status_label.text = "PIT SERVICE %.1fs" % pit_manager.remaining_seconds
 	elif player_finished or race_manager.state == "FINISHED":
-		status_label.text = "FINISHED"
+		status_label.text = "QUALIFY COMPLETE - TAP RACE" if qualifying_saved else "FINISHED"
 	elif tyre_manager.last_warning != "" and pit_message_time <= 0.0:
 		status_label.text = tyre_manager.last_warning
 	var wheel_lines: Array[String] = []

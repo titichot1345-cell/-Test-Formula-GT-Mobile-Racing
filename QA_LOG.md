@@ -104,3 +104,12 @@ Updated: 2026-12-11
 - Godot 4.8.stable.official.6b1d9928d headless: all 10 smoke/regression scripts passed with exit 0 and no SCRIPT ERROR; 360-frame fixed-60-FPS main scene completed. The standalone physical vehicle drove a valid complete lap in 20.156 s using a diagnostic controller; AI entered the pit bay, serviced tyres, and exited. This is a synthetic test, not a real track lap or manual Android test.
 - Commands: godot --headless --editor --import --quit; godot --headless --path . --script tests/<name>.gd; godot --headless --path . --fixed-fps 60 --quit-after 360.
 - No paid services. Android SDK/ADB and export templates not found in the available workspace; APK was not exported or tested. Real historic data, real venue geometry, qualifying, visual race lights, and detailed wheel/rigid-body physics remain open.
+
+## Original tracks, qualifying, offline import and Android preset (2026-12-21)
+- Baseline: main e9a2a41c690e340c6ca9daa0c6b01f4d6f1bab94, PR #17 merged.
+- Added original GT DOUBLE BEND and GT TECHNICAL layouts alongside GT OVAL; closed path geometry, road classification, AI tangent and length scale follow the selected track. Pit speed limiting applies to the separated lane, not the overlapping entry/exit main track.
+- Added one-lap qualifying with independent AI timed runs and grid sorting by recorded best lap time, five start lights, vehicle recovery with invalid lap and 5s time penalty, all-driver session sector bests.
+- Local test results: 12 Godot scripts passed, 360-frame fixed-60-FPS headless launch exited 0. Diagnostic physical-car lap tests: GT OVAL 20.156s, GT DOUBLE BEND 27.1197s, GT TECHNICAL 26.7984s. Synthetic AI/qualifying grid and recovery-related race-control regression checks passed. No claim of Android or manual driving validation.
+- Local Python checks: SQLite independent schema, query, index, provenance and FK checks passed; new offline import fixture tests verified SHA-256, idempotency, NULL missing values and atomic conflict rollback. Actual historical data was not imported.
+- Added provisional ARM64 Android preset, package org.formulagt.mobile, debug export target. No APK artifact or actual device test claimed.
+- Android export attempted locally: godot --headless --path . --export-debug Android /tmp/FormulaGT-debug.apk. Godot rejected configuration because android_debug.apk/android_release.apk templates are missing, debug keystore is not configured, Java SDK setup is invalid, and Android platform-tools is missing. No APK generated and no external installation or paid services invoked.

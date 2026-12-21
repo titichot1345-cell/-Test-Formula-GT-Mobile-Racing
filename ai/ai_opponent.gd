@@ -23,6 +23,7 @@ var tyre_manager: TyreManager
 var weather_manager: WeatherManager
 var pit_manager := PitStopManager.new()
 var strategy := AITyreManager.new()
+var timing := RaceTimingManager.new()
 var pit_phase := "TRACK"
 var pit_stop_progress := 0.0
 func setup(id: String,name: String,team: String,level: String,start_progress: float,tyres: TyreManager,weather: WeatherManager,lane: float=0.0)->void:
@@ -32,6 +33,7 @@ func setup(id: String,name: String,team: String,level: String,start_progress: fl
 	skill=level if LEVELS.has(level) else "AMATEUR"
 	target_speed=float(LEVELS[skill].speed)
 	progress=start_progress
+	timing.initialize_at_progress(start_progress)
 	lane_offset=clampf(lane,-3.5,3.5)
 	target_lane=lane_offset
 	tyre_manager=tyres
@@ -49,15 +51,16 @@ func _build_visual()->void:
 	mat.albedo_color=Color(0.08,0.32,0.88)
 	body.material_override=mat
 	add_child(body)
-func update_ai(delta: float,race_state: String,player_progress: float,total_laps: int=5, traffic: Array=[])->void:
+func update_ai(delta: float,race_state: String,player_progress: float,total_laps: int=5, traffic: Array=[],solo: bool=false)->void:
 	if race_state not in ["RACING", "SAFETY CAR", "VIRTUAL SAFETY CAR"] or not is_finite(delta) or delta<=0.0: return
 	if pit_manager.is_servicing():
 		speed=0.0
 		if pit_manager.advance(delta,tyre_manager): pit_phase="EXIT"
+		timing.update(delta,-PI/2.0+TAU*fposmod(progress,1.0))
 		return
 	var remaining := total_laps - maxi(0, floori(progress))
 	var lap_fraction:=fposmod(progress,1.0)
-	if pit_phase=="TRACK" and lap_fraction>=0.88 and lap_fraction<0.94 and strategy.should_pit(tyre_manager,weather_manager,remaining):
+	if not solo and pit_phase=="TRACK" and lap_fraction>=0.88 and lap_fraction<0.94 and strategy.should_pit(tyre_manager,weather_manager,remaining):
 		pit_phase="ENTRY"
 		pit_stop_progress=floorf(progress)+1.0
 	if pit_phase=="EXIT" and lap_fraction>0.12 and lap_fraction<0.5:
@@ -79,7 +82,7 @@ func update_ai(delta: float,race_state: String,player_progress: float,total_laps
 		lane_offset=move_toward(lane_offset,clampf(target_lane,-3.5,3.5),2.0*delta)
 	if not traffic.is_empty():
 		desired = _avoid_traffic(delta,desired,traffic,race_state=="RACING" and pit_phase=="TRACK")
-	else:
+	elif not solo:
 		var gap:=fposmod(player_progress-progress,1.0)
 		if gap>0.5: gap=1.0-gap
 		if gap<0.035 and gap>0.002: desired*=0.88
@@ -87,7 +90,7 @@ func update_ai(delta: float,race_state: String,player_progress: float,total_laps
 	brake=clampf((speed-desired)/9.0,0.0,1.0)
 	var grip:=tyre_manager.update(delta,speed,-0.2,throttle,brake,false,weather_manager)
 	speed=clampf(speed+(throttle*32.0-brake*32.0-0.012*speed*speed)*grip*delta,0.0,target_speed*1.08)
-	progress+=speed*delta/(TAU*(TRACK_RADIUS+lane_offset))
+	progress+=speed*delta/FormulaGTTrack.distance_scale(progress,lane_offset)
 	if pit_phase=="ENTRY" and progress>=pit_stop_progress:
 		progress=pit_stop_progress
 		lane_offset=FormulaGTTrack.PIT_RADIUS-TRACK_RADIUS
@@ -97,6 +100,7 @@ func update_ai(delta: float,race_state: String,player_progress: float,total_laps
 		else:
 			pit_phase="EXIT"
 	_update_position()
+	timing.update(delta,-PI/2.0+TAU*fposmod(progress,1.0))
 # Simplified lane planner on the oval. No teleporting or passing through a reserved adjacent lane.
 func _avoid_traffic(delta: float, desired: float, traffic: Array, allow_change: bool) -> float:
 	lane_change_cooldown=maxf(0.0,lane_change_cooldown-delta)
@@ -137,6 +141,6 @@ func _lane_clearance(lane: float, traffic: Array)->float:
 	return clearance
 
 func _update_position()->void:
-	var angle: float=-PI/2.0+fposmod(progress,1.0)*TAU
-	position=Vector3(cos(angle)*(TRACK_RADIUS+lane_offset),0.48,sin(angle)*(TRACK_RADIUS+lane_offset))
-	rotation.y=PI-angle
+	position=FormulaGTTrack.line_point(progress,lane_offset,0.48)
+	var tangent:=FormulaGTTrack.tangent_at(progress,lane_offset)
+	rotation.y=atan2(-tangent.x,-tangent.z)

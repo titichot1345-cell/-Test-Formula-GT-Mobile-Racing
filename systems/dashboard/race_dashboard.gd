@@ -115,7 +115,7 @@ func _refresh() -> void:
 			for entry in game.race_manager.get_standings():
 				var tint := "#ffffff" if not bool(entry.retired) else "#ff5555"
 				lines += "[color=%s]P%d  %-11s %-12s %02d  %5.2fs %5.2fs %s / %s[/color]\n" % [tint, int(entry.position), String(entry.name), String(entry.team), mini(int(entry.lap) + 1, game.race_manager.total_laps), float(entry.gap), float(entry.interval), timing.format_time(float(entry.last_lap)), timing.format_time(float(entry.best_lap))]
-			lines += "RACE: %s  |  %d / %d LAPS" % [game.race_manager.state, mini(timing.lap_number, game.race_manager.total_laps), game.race_manager.total_laps]
+			lines += "%s: %s  |  %d / %d LAPS" % [game.session_mode,game.race_manager.state, mini(timing.lap_number, game.race_manager.total_laps), game.race_manager.total_laps]
 		"ONBOARD":
 			lines = "[b]DRIVER ONBOARD[/b]\n"
 			lines += "[font_size=30][b]%03d km/h[/b][/font_size]\n" % roundi(speed)
@@ -127,12 +127,15 @@ func _refresh() -> void:
 			for i in range(3):
 				var value: float = timing.sector_times[i]
 				var pb: float = timing.sector_personal_best[i]
-				var sb: float = timing.sector_session_best[i]
+				var sb: float = timing.sector_personal_best[i]
+				for ai in game.ai_cars:
+					var candidate:float=ai.timing.sector_personal_best[i]
+					if candidate>0.0 and (sb<=0.0 or candidate<sb): sb=candidate
 				var color := "#ffffff"
 				if value > 0.0 and sb > 0.0 and value <= sb: color = "#bf72ff"
 				elif value > 0.0 and pb > 0.0 and value <= pb: color = "#48e38a"
 				elif value > pb and pb > 0.0: color = "#ffd34d"
-				lines += "[color=%s]S%d  %s   PB %s   RUN BEST %s[/color]\n" % [color, i + 1, timing.format_time(value), timing.format_time(pb), timing.format_time(sb)]
+				lines += "[color=%s]S%d  %s   PB %s   SESSION BEST %s[/color]\n" % [color, i + 1, timing.format_time(value), timing.format_time(pb), timing.format_time(sb)]
 			lines += "Sector records are saved only after a valid lap."
 		"TELEMETRY":
 			lines = "[b]LIVE VEHICLE TELEMETRY[/b]\n"
