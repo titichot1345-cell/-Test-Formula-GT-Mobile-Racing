@@ -439,7 +439,9 @@ function disposeCar(root){
 }
 async function loadCar(id,signal){
  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
- const data=await readCar(id,signal,Boolean(import.meta.env?.PROD && !import.meta.env?.VITE_SPLIT_MODEL));
+ const data=await readCar(id,signal,Boolean(import.meta.env?.PROD && !import.meta.env?.VITE_SPLIT_MODEL),fetch,(done,total)=>{
+  if(!signal.aborted)status.textContent=done===total?'กำลังเตรียมโมเดล 3D':'ดาวน์โหลด '+Math.floor(done*100/total)+'% · เลือกรถเบาเพื่อยกเลิก';
+ });
  if(signal.aborted)throw Error('Cancelled');
  const model=(await new GLTFLoader().parseAsync(data,'')).scene;
  try{
@@ -482,7 +484,7 @@ const choose=createPicker(loadCar,applyCar,(current,id,state,error)=>{
  const busy=state==='loading';
  startButton.disabled=busy;
  picker.value=busy?id:current;
- status.textContent=busy?'กำลังโหลด · เลือกรถเบาเพื่อยกเลิก':error?'โหลดไม่สำเร็จ · ใช้คันเดิม':'';
+ status.textContent=busy?'กำลังโหลด · เลือกรถเบาเพื่อยกเลิก':error?.name==='TimeoutError'?'โหลดช้าเกินไป · ใช้คันเดิม':error?'โหลดไม่สำเร็จ · ใช้คันเดิม':'';
  if(error)console.warn(error);
  if(state==='ready')try{localStorage.setItem('spa26.carChoice',JSON.stringify(current))}catch{}
 });

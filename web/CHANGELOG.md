@@ -15,3 +15,10 @@
 - Limit split downloads to three concurrent requests and assemble by offset. Regression checks compare the reconstructed model byte for byte with delayed responses.
 - Reference: [MDN Promise.all](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/all), accessed 2026-12-21.
 - Next: measure GPU memory and load time on physical Android phones.
+
+## 2026-12-21 • Mobile garage download recovery
+
+- Report completed bytes of the split W11 model and distinguish decoding from downloading. Abort outstanding transfers on first failure, cancellation or 30 seconds without a completed part. Keep the previous vehicle usable after failure.
+- In a simulated first-part failure with delayed siblings the previous loader issued 17 requests, the new loader issued 3. This is a request count, not a device speed benchmark.
+- Node garage tests and PAGES_PARTS=1 npm run build passed. Chromium 143 with software WebGL2 at 640×320 recovered from simulated HTTP 503 and accelerated the lightweight car. Physical Android performance and successful HD driving still need validation.
+- Reference [MDN AbortController.abort](https://developer.mozilla.org/en-US/docs/Web/API/AbortController/abort), accessed 2026-12-21.

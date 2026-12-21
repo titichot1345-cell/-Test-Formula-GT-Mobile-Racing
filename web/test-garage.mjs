@@ -55,3 +55,35 @@ const parallel=await readCar('w11',undefined,false,async path=>{
 assert.equal(peak,3);
 assert.deepEqual(Buffer.from(parallel),data);
 console.log('PASS three concurrent downloads, byte order preserved');
+
+const totals=[];
+const result=await readCar('w11',undefined,false,async url=>
+  new Response(data.subarray(Number(url.slice(-2))*1e6,(Number(url.slice(-2))+1)*1e6)),
+  (done,total)=>totals.push(done/total));
+assert.equal(totals.length,17);
+assert.equal(totals.at(-1),1);
+assert.ok(totals.every((x,i)=>!i || x>totals[i-1]));
+assert.deepEqual(Buffer.from(result),data);
+
+let requests=0, cancelled=0;
+function stall(url,{signal}){
+  requests++;
+  return new Promise((_,reject)=>signal.addEventListener('abort',()=>{
+    cancelled++;
+    reject(signal.reason);
+  },{once:true}));
+}
+await assert.rejects(readCar('w11',undefined,false,(url,options)=>{
+  if(url.endsWith('00')){requests++;return Promise.reject(Error('offline'))}
+  return stall(url,options);
+}),/offline/);
+assert.equal(requests,3);
+assert.equal(cancelled,2);
+await assert.rejects(readCar('w11',undefined,false,stall,undefined,20),{name:'TimeoutError'});
+assert.equal(cancelled,5);
+const abort=new AbortController();
+const waiting=readCar('w11',abort.signal,false,stall);
+abort.abort();
+await assert.rejects(waiting,{name:'AbortError'});
+assert.equal(cancelled,8);
+console.log('PASS monotone progress, fail-fast cancellation, stalled request timeout and user cancellation');
