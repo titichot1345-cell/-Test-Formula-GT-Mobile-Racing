@@ -19,6 +19,7 @@ var _sector_elapsed := 0.0
 var _initialized := false
 
 func update(delta: float, track_angle: float) -> void:
+	if not is_finite(delta) or delta <= 0.0 or not is_finite(track_angle): return
 	lap_time += delta
 	_sector_elapsed += delta
 	var progress := fposmod(track_angle - START_ANGLE, TAU) / TAU
@@ -27,15 +28,16 @@ func update(delta: float, track_angle: float) -> void:
 		_initialized = true
 		return
 	if progress + 0.5 < _last_progress:
-		_finish_sector(2)
-		_finish_lap()
+		if sector_index == 2:
+			_finish_sector(2)
+			_finish_lap()
 		sector_index = 0
 		sector_times = [0.0, 0.0, 0.0]
 		_sector_elapsed = 0.0
-	elif sector_index == 0 and progress >= 1.0 / 3.0:
+	elif progress >= _last_progress and _last_progress < 1.0 / 3.0 and sector_index == 0 and progress >= 1.0 / 3.0:
 		_finish_sector(0)
 		sector_index = 1
-	elif sector_index == 1 and progress >= 2.0 / 3.0:
+	elif progress >= _last_progress and _last_progress < 2.0 / 3.0 and sector_index == 1 and progress >= 2.0 / 3.0:
 		_finish_sector(1)
 		sector_index = 2
 	_last_progress = progress
@@ -61,7 +63,9 @@ func _finish_lap() -> void:
 	lap_time = 0.0
 
 func add_pit_time(seconds: float) -> void:
+	if not is_finite(seconds): return
 	lap_time += maxf(0.0, seconds)
+	_sector_elapsed += maxf(0.0, seconds)
 
 func format_time(value: float) -> String:
 	if value <= 0.0: return "--:--.---"
