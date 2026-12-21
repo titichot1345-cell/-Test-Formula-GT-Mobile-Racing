@@ -1,6 +1,6 @@
 # Formula GT Physics Kernel — Phase 1
 
-Status: initial implementation branch; runtime validation pending.
+Status: Phase 1 kernel and live Phase 2 compliant-contact prototype, locally validated on Godot 4.8.
 
 ## Purpose
 
@@ -73,3 +73,7 @@ No physical coefficients in this phase are presented as official FIA, Pirelli or
 - LibreCorsa architecture overview: https://github.com/librecorsa/librecorsa/blob/main/docs/ARCHITECTURE.md
 - LibreCorsa physics validation approach: https://github.com/librecorsa/librecorsa/blob/main/docs/physics/README.md
 - General rigid-body dynamics reference: https://ocw.mit.edu/courses/2-003sc-engineering-dynamics-fall-2011/
+
+## Phase 2 live integration (2026-12-21)
+
+FormulaGTVehicle drives the player car at 240 Hz. Its four patch offsets are fixed to the sprung chassis with spring/damper support against a flat plane, combined longitudinal/lateral friction limits, per-wheel load and slip telemetry, bounded drive power/gear/RPM, brake fade and temperature estimates, aero drag and downforce, and capsule-style obstacle impulses against kinematic AI. FormulaGTTrack supplies road/grass/pit classification. The initial analytic kernel tests remain in place, alongside a driven clean-lap test and AI pit-entry/service/exit test. The model is not a measured or homologated race-car model; independent unsprung mass and detailed wheel torque/rotation dynamics, actual suspension geometry and reciprocal collision solving remain to be implemented and profiled on Android.

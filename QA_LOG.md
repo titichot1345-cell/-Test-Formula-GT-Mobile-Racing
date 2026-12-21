@@ -97,3 +97,10 @@ Updated: 2026-12-11
 - Test environment: Godot 4.8 stable, Python SQLite 3.55.0. New timing_trace_regression_test.gd and ai_traffic_regression_test.gd cover delta, invalid sectors and traffic avoidance. Full suite results recorded below.
 - Final validation: all seven Godot scripts returned exit 0 with no SCRIPT ERROR; headless main scene ran 360 frames at fixed 60 FPS with exit 0; independent SQLite schema, query, index, provenance and FK checks passed. Commands: godot --headless --path . --script tests/<name>.gd; godot --headless --path . --fixed-fps 60 --quit-after 360; python3 tests/validate_sqlite.py.
 - No CI workflow activation, paid tool, Android export or device test. Full 6-DoF live physics and physical pit lane remain outstanding.
+
+## Live 6-DoF, physical pit lane and race control (2026-12-21)
+- Baseline: main fb592214975fadac9d6fab6279dd9cec887a1088, PR #16 merged.
+- Integrated live sprung four-contact 6-DoF model, load/slip telemetry, estimated brake and engine thermal response, grip-limited combined tyre forces, aero and impulse contact against kinematic AI. Added physical outer pit lane, player/AI service and lane limiting, wet road tint and rain particles. Added timed VSC and classified track-limit time penalties.
+- Godot 4.8.stable.official.6b1d9928d headless: all 10 smoke/regression scripts passed with exit 0 and no SCRIPT ERROR; 360-frame fixed-60-FPS main scene completed. The standalone physical vehicle drove a valid complete lap in 20.156 s using a diagnostic controller; AI entered the pit bay, serviced tyres, and exited. This is a synthetic test, not a real track lap or manual Android test.
+- Commands: godot --headless --editor --import --quit; godot --headless --path . --script tests/<name>.gd; godot --headless --path . --fixed-fps 60 --quit-after 360.
+- No paid services. Android SDK/ADB and export templates not found in the available workspace; APK was not exported or tested. Real historic data, real venue geometry, qualifying, visual race lights, and detailed wheel/rigid-body physics remain open.

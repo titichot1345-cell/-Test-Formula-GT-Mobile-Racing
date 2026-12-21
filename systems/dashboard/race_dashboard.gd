@@ -138,11 +138,11 @@ func _refresh() -> void:
 			lines = "[b]LIVE VEHICLE TELEMETRY[/b]\n"
 			lines += "SPEED  %03d km/h     RPM  %05d     GEAR  %d\n" % [roundi(speed), roundi(game.engine_rpm), game.gear]
 			lines += "THROTTLE  %d%%     BRAKE  %d%%\n" % [roundi(game.live_throttle * 100), roundi(game.live_brake * 100)]
-			lines += "ENGINE TEMP  N/A     BRAKE TEMP  N/A\n"
+			lines += "ENGINE %.0f C  |  BRAKES FL %.0f C FR %.0f C RL %.0f C RR %.0f C\n" % [game.vehicle.engine_temp_c,game.vehicle.brake_temps.FL,game.vehicle.brake_temps.FR,game.vehicle.brake_temps.RL,game.vehicle.brake_temps.RR]
 			lines += "DRS %s     ERS %.0f%%\n" % ["ON" if game.live_drs else "OFF", game.ers_energy_percent]
 			for id in TyreManager.IDS:
 				var wheel: Dictionary = tyres.wheels[id]
-				lines += "%s  %3dC  %4.1f psi  WEAR %4.1f%%  GRIP %3.0f%%\n" % [id, roundi(float(wheel.core_temp_c)), float(wheel.pressure_psi), float(wheel.wear), float(wheel.grip) * 100.0]
+				lines += "%s  %3dC  %4.1f psi  WEAR %4.1f%%  GRIP %3.0f%%  LOAD %.0fN\n" % [id, roundi(float(wheel.core_temp_c)), float(wheel.pressure_psi), float(wheel.wear), float(wheel.grip) * 100.0, float(game.vehicle.wheel_loads.get(id,0.0))]
 		"DELTA":
 			lines = "[b]LAP COMPARISON[/b]\n"
 			lines += "CURRENT  %s\nPREVIOUS %s\nPERSONAL BEST %s\n" % [current_lap, last_lap, best_lap]
@@ -161,7 +161,7 @@ func _refresh() -> void:
 			lines = "[b]PIT WALL / TYRE STRATEGY[/b]\n"
 			lines += "CURRENT TYRE  %s\nRECOMMENDED  %s\nWEAR  %.1f%%\n" % [compound, strategy.compound, wear]
 			lines += "TYRE TEMP  %.1f C\nWATER  %.2f mm\n" % [avg_temp, game.weather_manager.water_depth_mm]
-			lines += "PIT WINDOW  PROTOTYPE SERVICE NEAR START LINE\n"
+			lines += "PIT BAY  MARKED OUTER LANE NEAR START LINE\n"
 			lines += "PIT DURATION  %s\n" % ("%.2f s" % game.last_pit_duration if game.last_pit_duration > 0.0 else "NO PIT STOP YET")
 			lines += "REMAINING LAPS  %d" % maxi(0, game.race_manager.total_laps - timing.lap_number + 1)
 		"RACE CTRL":
@@ -170,7 +170,7 @@ func _refresh() -> void:
 			lines += "[font_size=26]%s[/font_size]\n" % rc.flag_status
 			lines += "%s\n" % rc.message
 			lines += "TRACK LIMIT WARNINGS  %d\n" % rc.track_limits_warnings
-			lines += "PENALTIES  %d\n" % rc.penalties.size()
+			lines += "PENALTIES  %d  |  TIME +%.1fs\n" % [rc.penalties.size(),rc.time_penalty_seconds]
 			lines += "PIT LANE  %s" % ("CLOSED" if rc.pit_closed else "OPEN")
 	content_label.text = lines
 

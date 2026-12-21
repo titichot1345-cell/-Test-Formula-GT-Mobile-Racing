@@ -5,14 +5,14 @@ An original open-wheel mobile racing prototype on a circular test track. The cod
 ## Current playable systems
 
 - Five-lap race with three AI opponents, three-second starting countdown, fixed-step 240 Hz simulation clock, standings, finish order, estimated running gaps and measured finish-time gaps, and restart.
-- Planar player driving model, adjustable steering assist, traction-control approximation, automatic/manual gears, DRS drag reduction, ERS energy and pit limiter.
-- AI has different paces, smooth traffic-aware lane changes, following-speed control, tyre-saving heuristics and weather/wear-based pit stops. Basic player/AI proximity contact applies separation, speed loss and tyre damage.
+- Live sprung 6-DoF player driving model with four independent compliant contact patches, combined tyre forces and aerodynamic forces, adjustable steering assist, traction-control approximation, automatic/manual gears, DRS drag reduction, ERS energy and pit limiter.
+- AI has different paces, smooth traffic-aware lane changes, following-speed control, tyre-saving heuristics and weather/wear-based pit stops. Player/AI capsule-style impulse contact applies separation, angular response, speed loss and tyre damage. AI remains kinematic.
 - Seven data-driven compounds and four wheel states: surface/core temperature, pressure, age, wear, grip and degradation. Shared weather/water model, 23 circuit stress profiles and a tyre strategy recommendation.
-- Pit service is a stationary countdown near the start line; compounds are fitted only after service completes. This is not a physical pit lane.
-- Lap timing checks forward progression and track limits; an invalid lap does not count. Race-control display reports track-limit warnings and race-state flags.
-- Dashboard: standings, live pedals/DRS/ERS, sectors, tyre telemetry, completed-lap delta, position-matched live reference-lap delta (101 samples), and pit strategy.
+- A separate visible outer pit lane has entry/exit ramps, marked service bay, automatic speed limiting and stationary tyre service. AI follows the same lane; tyre replacement occurs after service completes.
+- Lap timing checks forward progression and track limits; an invalid lap does not count. Race-control displays warnings and flags, prototype 5-second penalties for every three track-limit warnings, and a timed virtual safety car following severe contact. Finish classification includes time penalties.
+- Dashboard: standings, live pedals/DRS/ERS, sectors, tyre loads, slip-based thermal wear, estimated engine/brake temperatures, completed-lap delta, position-matched live reference-lap delta (101 samples), and pit strategy.
 - Five control modes: virtual wheel, buttons, accelerometer, gyroscope and gamepad. Local layout/settings persistence, analogue pedal values, optional haptics, focus-loss input clearing.
-- Track curb instances are batched using MultiMesh and HUD refreshes at about 10 Hz.
+- Track curb instances are batched using MultiMesh, rain particles and wet-road tint respond to weather, and HUD refreshes at about 10 Hz.
 
 ## Running and testing locally (free)
 
@@ -28,9 +28,9 @@ Keyboard: W/up for throttle, S/down for brake, A/left and D/right for steering. 
 
 ## Known limitations / next development
 
-- The 240 Hz clock now drives the planar prototype, but the separate 6-DoF chassis integrator is **not** the game's live vehicle model. Ground contact, suspension, tyre force curves, collision shapes, drivetrain torque and validated aero must be developed and tested before switching to it.
-- AI lane changes and proximity contact are simplified. Full collision physics, advanced overtaking tactics, pit entry/exit lane geometry, qualifying, visual grid lights, and full race-control event/penalty rules remain unimplemented.
-- Circuit selection changes tyre stress profiles, not physical track geometry; weather affects grip but rain visuals are not implemented.
+- The 240 Hz clock drives the live sprung 6-DoF vehicle. This is a flat-plane compliant-contact model; separate unsprung wheel masses, wheel rotation/slip ratio, real suspension geometry, differential and measured engine/aero/tyre maps remain future work. Brake/engine temperatures are estimated, not measured.
+- AI lane changes and pit path are kinematic; contact against AI uses an impulse on the player plus an AI speed loss rather than a reciprocal two-rigid-body solver. Advanced overtaking, qualifying, visual grid lights and complete racing regulations remain unimplemented.
+- Circuit selection changes tyre stress profiles, not real venue geometry. Rain particles and surface tint are stylized.
 - Position-matched reference trace uses the prototype's oval progress; shared all-driver sector bests are not implemented. Running gaps/intervals are estimates; classified finish gaps are measured by the simulation clock. DRS/ERS are gameplay approximations, not FIA-compliant zone/energy rules.
 - Android export and actual device controls, orientation, controller calibration, frame rate, safe areas and haptics still require testing. No APK release or Android test is claimed.
 - The F1 database schema is independently validated locally, but real 2023 data import and provenance verification are separate work. Never treat simulated fixtures as historical data.

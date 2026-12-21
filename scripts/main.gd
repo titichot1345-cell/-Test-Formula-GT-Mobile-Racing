@@ -7,14 +7,11 @@ const TouchControlScript = preload("res://systems/input/touch_control.gd")
 const TRACK_RADIUS := 42.0
 const TRACK_WIDTH := 13.0
 const MAX_STEER_ANGLE := 0.42
-const WHEELBASE := 3.6
-const ENGINE_FORCE := 34.0
-const BRAKE_FORCE := 48.0
-const AERO_DRAG := 0.012
-const DOWNFORCE := 0.035
-const GRIP_BASE := 1.0
 
 var car: Node3D
+var vehicle := FormulaGTVehicle.new()
+var road_material: StandardMaterial3D
+var rain_particles: CPUParticles3D
 var camera: Camera3D
 var speed_label: Label
 var gear_label: Label
@@ -50,7 +47,7 @@ var live_brake := 0.0
 var live_drs := false
 var hud_elapsed := 0.0
 var contact_cooldown := 0.0
-# The existing planar driving model uses the fixed clock; full 6-DoF remains separate.
+# Fixed clock drives the sprung 6-DoF vehicle and race systems.
 var physics_clock := FormulaGTPhysicsClock.new(240.0)
 var tyre_compound := 2
 var tyre_wear := 0.0
@@ -86,6 +83,7 @@ func _ready() -> void:
 	tyre_manager = TyreManager.new()
 	weather_manager = WeatherManager.new()
 	pit_manager = PitStopManager.new()
+	pit_manager.pit_lane_time_seconds = 0.0
 	timing_manager = RaceTimingManager.new()
 	race_control = RaceControlManager.new()
 	race_manager = RaceManager.new()
@@ -105,6 +103,7 @@ func _ready() -> void:
 	_build_car()
 	_build_ai_grid()
 	_build_camera()
+	_build_rain()
 	timing_manager.initialize_at_start()
 	_build_hud()
 	race_manager.begin_start_sequence()
@@ -221,6 +220,7 @@ func _build_track() -> void:
 	asphalt.albedo_color = Color(0.105, 0.11, 0.125)
 	asphalt.roughness = 0.92
 	road.material_override = asphalt
+	road_material = asphalt
 	add_child(road)
 
 	var inner_grass := MeshInstance3D.new()
@@ -240,6 +240,37 @@ func _build_track() -> void:
 	_add_curbs(TRACK_RADIUS - TRACK_WIDTH * 0.5 + 0.65)
 	_add_curbs(TRACK_RADIUS + TRACK_WIDTH * 0.5 - 0.65)
 	_add_start_line()
+	_build_pit_lane()
+
+func _build_pit_lane() -> void:
+	var vertices:=PackedVector3Array()
+	var normals:=PackedVector3Array()
+	var indices:=PackedInt32Array()
+	for i in range(97):
+		var p:=0.88+0.24*float(i)/96.0
+		var radius:=FormulaGTTrack.pit_radius_at(p)
+		if radius<0: radius=TRACK_RADIUS+2.0
+		vertices.append(FormulaGTTrack.point_at(p,radius-FormulaGTTrack.PIT_HALF_WIDTH,0.025))
+		vertices.append(FormulaGTTrack.point_at(p,radius+FormulaGTTrack.PIT_HALF_WIDTH,0.025))
+		normals.append(Vector3.UP)
+		normals.append(Vector3.UP)
+		if i>0:
+			var j:=i*2-2
+			indices.append_array(PackedInt32Array([j,j+2,j+1,j+1,j+2,j+3]))
+	var arrays:=[]
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=vertices
+	arrays[Mesh.ARRAY_NORMAL]=normals
+	arrays[Mesh.ARRAY_INDEX]=indices
+	var mesh:=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	var lane:=MeshInstance3D.new()
+	lane.mesh=mesh
+	var material:=StandardMaterial3D.new()
+	material.albedo_color=Color(0.20,0.22,0.25)
+	lane.material_override=material
+	add_child(lane)
+	_add_box(self,Vector3(4.5,0.02,2.6),Color(0.95,0.65,0.12),Vector3(0,0.055,-FormulaGTTrack.PIT_RADIUS))
 
 func _add_track_edge(radius: float, color: Color) -> void:
 	var edge := MeshInstance3D.new()
@@ -299,6 +330,7 @@ func _build_car() -> void:
 	car.position = Vector3(0.0, 0.48, -TRACK_RADIUS)
 	car.rotation.y = -PI / 2.0
 	add_child(car)
+	vehicle.reset_at(car.position,car.rotation.y)
 
 	# Original open-wheel race car model.
 	_add_box(car, Vector3(0.92, 0.30, 4.6), Color(0.78, 0.035, 0.045), Vector3(0.0, 0.0, 0.0))
@@ -341,6 +373,27 @@ func _build_camera() -> void:
 	camera.position = car.global_position + car.global_transform.basis * Vector3(0.0, 6.0, 10.0)
 	add_child(camera)
 	camera.look_at(car.global_position + car.global_transform.basis * Vector3(0.0, 0.4, -5.0), Vector3.UP)
+
+func _build_rain() -> void:
+	rain_particles=CPUParticles3D.new()
+	rain_particles.amount=180
+	rain_particles.lifetime=0.6
+	rain_particles.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
+	rain_particles.emission_box_extents=Vector3(12,1,12)
+	rain_particles.direction=Vector3(0,-1,0)
+	rain_particles.spread=3.0
+	rain_particles.gravity=Vector3(0,-12,0)
+	rain_particles.initial_velocity_min=14.0
+	rain_particles.initial_velocity_max=18.0
+	var drop:=BoxMesh.new()
+	drop.size=Vector3(0.025,0.5,0.025)
+	var material:=StandardMaterial3D.new()
+	material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color=Color(0.65,0.78,0.9)
+	drop.material=material
+	rain_particles.mesh=drop
+	rain_particles.emitting=false
+	add_child(rain_particles)
 
 func _make_label(parent: Control, text_value: String, pos: Vector2, font_size: int) -> Label:
 	var label := Label.new()
@@ -469,36 +522,33 @@ func _do_pit_stop() -> void:
 	if race_manager.state != "RACING" or race_manager.entries["PLAYER"].finished or pit_manager.is_servicing(): return
 	if race_control.pit_closed:
 		status_label.text = "PIT CLOSED"
-	elif absf(Vector2(car.global_position.x, car.global_position.z).length() - TRACK_RADIUS) > TRACK_WIDTH * 0.5 or minf(player_progress, 1.0 - player_progress) > 0.06:
-		status_label.text = "PIT AVAILABLE NEAR START LINE"
+	elif not FormulaGTTrack.is_pit_bay(car.global_position):
+		status_label.text = "STOP IN MARKED OUTER PIT BAY"
 	elif speed > 1.5:
 		status_label.text = "SLOW DOWN TO PIT"
 	elif pit_manager.begin_service(tyre_manager, TYRE_NAMES[tyre_compound]):
 		speed = 0.0
+		vehicle.stop_horizontal()
 		status_label.text = "PIT SERVICE STARTED"
 	else:
 		status_label.text = "TYRE UNAVAILABLE"
 	pit_message_time = 2.5
 
-func _update_tyre(delta: float, throttle_value: float, brake_value: float, grip: float) -> float:
-	var value := tyre_manager.update(delta, speed, steering, throttle_value, brake_value, off_track, weather_manager)
-	return grip * value
-
-# Prototype contact response: radial separation and speed loss, not rigid-body collision.
+# Impulse contact against opponent capsules; AI remains kinematically guided.
 func _resolve_opponent_contact() -> void:
 	for ai in ai_cars:
 		if ai.pit_manager.is_servicing() or race_manager.entries[ai.driver_id].finished: continue
-		var offset := car.global_position - ai.global_position
-		offset.y = 0.0
-		var distance := offset.length()
-		if distance >= 2.4: continue
-		var direction := offset.normalized() if distance > 0.001 else Vector3(car.global_position.x,0,car.global_position.z).normalized()
-		car.global_position += direction * minf(2.4-distance,0.3)
-		if contact_cooldown <= 0.0:
-			speed *= 0.65
-			var wheel_id := "FL" if direction.dot(car.global_transform.basis.x) > 0.0 else "FR"
-			TyreDamage.apply_event(tyre_manager.wheels[wheel_id], "FLAT_SPOT", 0.25)
-			contact_cooldown = 0.5
+		var impulse:=vehicle.collide_with(ai.global_position,-ai.global_transform.basis.z,ai.speed)
+		if impulse<=0.0: continue
+		ai.speed=maxf(0.0,ai.speed-impulse/1600.0)
+		race_control.report_contact(impulse,race_manager)
+		if contact_cooldown<=0.0:
+			TyreDamage.apply_event(tyre_manager.wheels["FL"],"FLAT_SPOT",clampf(impulse/10000.0,0.0,1.0))
+			contact_cooldown=0.5
+
+func _present_vehicle() -> void:
+	car.global_transform=Transform3D(Basis(vehicle.state.orientation_world_from_body),vehicle.state.position_world_m)
+	speed=vehicle.horizontal_speed()
 
 func _update_gear() -> void:
 	if not manual_gear_enabled:
@@ -528,8 +578,9 @@ func _physics_process(delta: float) -> void:
 
 func _step_race(delta: float) -> void:
 	if race_manager.state not in ["RACING", "SAFETY CAR", "VIRTUAL SAFETY CAR"]: return
-	var player_finished: bool = race_manager.entries["PLAYER"].finished
+	var player_finished: bool = race_manager.entries["PLAYER"].finished or race_manager.entries["PLAYER"].retired
 	weather_manager.update_weather(delta)
+	race_control.advance(delta,race_manager)
 	session_time += delta
 
 	var gas_input: float = maxf(throttle_input, 1.0 if (Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W)) else 0.0)
@@ -544,15 +595,13 @@ func _step_race(delta: float) -> void:
 	var left := left_pressed or Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A)
 	var right := right_pressed or Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D)
 
-	var track_distance := Vector2(car.global_position.x, car.global_position.z).length()
-	off_track = absf(track_distance - TRACK_RADIUS) > TRACK_WIDTH * 0.5
+	off_track = not FormulaGTTrack.is_road(car.global_position)
 	if off_track and not previous_off_track:
 		race_control.add_track_limits_warning()
+		race_manager.set_time_penalty("PLAYER",race_control.time_penalty_seconds)
 		if haptics_enabled: Input.vibrate_handheld(70, 0.35)
 	previous_off_track = off_track
-	var grip := GRIP_BASE
-	if off_track:
-		grip = 0.48
+	
 
 	gas_input *= 1.0 - brake_input_value
 	gas = gas_input > 0.01
@@ -574,37 +623,40 @@ func _step_race(delta: float) -> void:
 	live_throttle = gas_input
 	live_brake = brake_input_value
 	live_drs = drs_active
-	var throttle_force := ENGINE_FORCE * gas_input * (1.0 + 0.18 * ers_fraction) * (1.0 - spin_cut)
-	var brake_force := BRAKE_FORCE * brake_input_value
-	var aero_drag := AERO_DRAG * speed * speed * (0.68 if drs_active else 1.0)
-	var downforce := DOWNFORCE * speed * speed
-	var tyre_grip := _update_tyre(delta, gas_input, brake_input_value, grip)
-	var acceleration := (throttle_force - brake_force - aero_drag) * tyre_grip
-	var speed_cap := 22.22 if pit_limiter_enabled else 94.0
-	if race_manager.state != "RACING": speed_cap = minf(speed_cap, 22.22)
-	speed = clampf(speed + acceleration * delta, 0.0, speed_cap)
-	if player_finished or pit_manager.is_servicing(): speed = 0.0
-
-	var steer_target := steer_input * MAX_STEER_ANGLE * lerpf(1.0, 0.78, steering_assist * speed_factor)
+	var steer_target := steer_input * MAX_STEER_ANGLE * lerpf(1.0, 0.70, steering_assist * speed_factor)
 	steering = move_toward(steering, steer_target, (1.8 + steering_assist * 1.6) * delta)
-	var yaw_rate := (speed / WHEELBASE) * tan(steering) * (1.0 / (1.0 + downforce * 0.012))
-	car.rotate_y(-yaw_rate * delta * tyre_grip * speed_factor)
-	car.translate(Vector3(0.0, 0.0, -speed * delta))
-	contact_cooldown = maxf(0.0, contact_cooldown - delta)
+	tyre_manager.update(delta,speed,steering,gas_input,brake_input_value,off_track,weather_manager,vehicle.wheel_loads,vehicle.wheel_slip)
+	var wheel_grips: Dictionary={}
+	for wheel_id in TyreManager.IDS:
+		wheel_grips[wheel_id]=tyre_manager.wheels[wheel_id].grip
+	var speed_cap:=22.22 if pit_limiter_enabled or FormulaGTTrack.is_pit_lane(car.global_position) else 94.0
+	if race_manager.state!="RACING": speed_cap=minf(speed_cap,22.22)
+	if player_finished or pit_manager.is_servicing():
+		vehicle.stop_horizontal()
+		gas_input=0.0
+		brake_input_value=1.0
+	var stepped:=vehicle.step(delta,gas_input*(1.0-spin_cut),brake_input_value,steering,wheel_grips,drs_active,ers_fraction,speed_cap,gear)
+	if not stepped:
+		race_manager.retire_driver("PLAYER")
+		status_label.text="VEHICLE SIMULATION STOPPED"
+		return
+	if player_finished or pit_manager.is_servicing(): vehicle.stop_horizontal()
+	contact_cooldown=maxf(0.0,contact_cooldown-delta)
 	if not player_finished and not pit_manager.is_servicing(): _resolve_opponent_contact()
+	_present_vehicle()
 
 	_update_gear()
 	var angle := atan2(car.global_position.z, car.global_position.x)
 	player_progress = fposmod(angle + PI / 2.0, TAU) / TAU
 	if not player_finished:
-		var on_track := absf(Vector2(car.global_position.x, car.global_position.z).length() - TRACK_RADIUS) <= TRACK_WIDTH * 0.5
+		var on_track := FormulaGTTrack.is_road(car.global_position)
 		timing_manager.update(delta, angle, on_track)
 		if pit_manager.advance(delta, tyre_manager):
 			last_pit_duration = pit_manager.last_total_loss_seconds
 			status_label.text = "PIT SERVICE COMPLETE %.1fs" % last_pit_duration
 			pit_message_time = 3.0
 	race_manager.advance_time(delta)
-	race_manager.update_driver("PLAYER", timing_manager.get_race_progress(), speed, String(tyre_manager.selected_compound), float(tyre_manager.wheels["FL"].age_seconds), pit_manager.is_servicing())
+	race_manager.update_driver("PLAYER", timing_manager.get_race_progress(), speed, String(tyre_manager.selected_compound), float(tyre_manager.wheels["FL"].age_seconds), pit_manager.is_servicing() or FormulaGTTrack.is_pit_lane(car.global_position))
 	race_manager.entries["PLAYER"].last_lap = timing_manager.last_lap
 	race_manager.entries["PLAYER"].best_lap = timing_manager.best_lap
 	var traffic: Array = []
@@ -618,7 +670,7 @@ func _step_race(delta: float) -> void:
 			ai.speed = 0.0
 			continue
 		ai.update_ai(delta, race_manager.state, player_progress, race_manager.total_laps, traffic)
-		race_manager.update_driver(ai.driver_id, ai.progress, ai.speed, String(ai.tyre_manager.selected_compound), float(ai.tyre_manager.wheels["FL"].age_seconds), ai.pit_manager.is_servicing())
+		race_manager.update_driver(ai.driver_id, ai.progress, ai.speed, String(ai.tyre_manager.selected_compound), float(ai.tyre_manager.wheels["FL"].age_seconds), ai.pit_phase!="TRACK")
 	lap = mini(timing_manager.lap_number, race_manager.total_laps)
 	lap_time = timing_manager.lap_time
 	previous_track_angle = angle
@@ -642,6 +694,11 @@ func _step_race(delta: float) -> void:
 	tyre_temperature = tyre_manager.get_average_temperature()
 	tyre_label.text = "TYRE %s  %d%%" % [tyre_manager.selected_compound, roundi(100.0 - tyre_wear)]
 	tyre_temp_label.text = "AVG %dC | WATER %.1fmm" % [roundi(tyre_temperature), weather_manager.water_depth_mm]
+	if is_instance_valid(rain_particles):
+		rain_particles.position=car.position+Vector3(0,8,0)
+		rain_particles.emitting=weather_manager.rainfall_intensity>0.05
+	if is_instance_valid(road_material):
+		road_material.albedo_color=Color(0.105,0.11,0.125).lerp(Color(0.045,0.05,0.065),weather_manager.get_wetness())
 	if pit_manager.is_servicing():
 		status_label.text = "PIT SERVICE %.1fs" % pit_manager.remaining_seconds
 	elif player_finished or race_manager.state == "FINISHED":
@@ -652,5 +709,6 @@ func _step_race(delta: float) -> void:
 	for wheel_id in TyreManager.IDS:
 		var wheel: Dictionary = tyre_manager.wheels[wheel_id]
 		wheel_lines.append("%s %dC %2.1fpsi %d%%" % [wheel_id, roundi(float(wheel["core_temp_c"])), float(wheel["pressure_psi"]), roundi(float(wheel["wear"]))])
+		wheel_lines[wheel_lines.size()-1]+="  %.0fN" % float(vehicle.wheel_loads.get(wheel_id,0.0))
 	telemetry_label.text = "\n".join(wheel_lines)
 	touch_status_label.text = "MODE %s | GAS %d%% | BRAKE %d%% | TC %d%% | DRS %s | ERS %.0f%%" % [touch_control.steering_mode.to_upper(), roundi(gas_input * 100.0), roundi(brake_input_value * 100.0), roundi(anti_spin_level * 100.0), ("ON" if drs_active else "OFF"), ers_energy_percent]

@@ -23,6 +23,8 @@ var tyre_manager: TyreManager
 var weather_manager: WeatherManager
 var pit_manager := PitStopManager.new()
 var strategy := AITyreManager.new()
+var pit_phase := "TRACK"
+var pit_stop_progress := 0.0
 func setup(id: String,name: String,team: String,level: String,start_progress: float,tyres: TyreManager,weather: WeatherManager,lane: float=0.0)->void:
 	driver_id=id
 	driver_name=name
@@ -36,6 +38,7 @@ func setup(id: String,name: String,team: String,level: String,start_progress: fl
 	weather_manager=weather
 	_build_visual()
 	strategy.configure_difficulty(level)
+	pit_manager.pit_lane_time_seconds=0.0
 	_update_position()
 func _build_visual()->void:
 	var body:=MeshInstance3D.new()
@@ -50,21 +53,32 @@ func update_ai(delta: float,race_state: String,player_progress: float,total_laps
 	if race_state not in ["RACING", "SAFETY CAR", "VIRTUAL SAFETY CAR"] or not is_finite(delta) or delta<=0.0: return
 	if pit_manager.is_servicing():
 		speed=0.0
-		pit_manager.advance(delta, tyre_manager)
+		if pit_manager.advance(delta,tyre_manager): pit_phase="EXIT"
 		return
 	var remaining := total_laps - maxi(0, floori(progress))
-	if fposmod(progress,1.0)<0.03 and speed<1.5 and strategy.should_pit(tyre_manager,weather_manager,remaining):
-		pit_manager.begin_service(tyre_manager,strategy.recommend_compound(weather_manager))
-		return
+	var lap_fraction:=fposmod(progress,1.0)
+	if pit_phase=="TRACK" and lap_fraction>=0.88 and lap_fraction<0.94 and strategy.should_pit(tyre_manager,weather_manager,remaining):
+		pit_phase="ENTRY"
+		pit_stop_progress=floorf(progress)+1.0
+	if pit_phase=="EXIT" and lap_fraction>0.12 and lap_fraction<0.5:
+		pit_phase="TRACK"
+		target_lane=3.5
 	var angle: float=-PI/2.0+fposmod(progress,1.0)*TAU
 	var corner_factor:=0.76+0.24*absf(cos(angle*2.0))
 	var desired:=target_speed*corner_factor*strategy.driving_saving_factor(tyre_manager)
 	if race_state!="RACING": desired=minf(desired,22.22)
-	var lap_fraction:=fposmod(progress,1.0)
-	if lap_fraction>0.87 and strategy.should_pit(tyre_manager,weather_manager,remaining):
-		desired=minf(desired, 8.0 if lap_fraction<0.97 else 1.0)
+	if pit_phase!="TRACK":
+		var radius:=FormulaGTTrack.pit_radius_at(lap_fraction)
+		if radius>0.0: lane_offset=move_toward(lane_offset,radius-TRACK_RADIUS,12.0*delta)
+		desired=minf(desired,12.0)
+		if pit_phase=="ENTRY":
+			var distance:=maxf(0.0,(pit_stop_progress-progress)*TAU*(TRACK_RADIUS+lane_offset))
+			desired=minf(desired,maxf(1.0,sqrt(12.0*distance)))
+	else:
+		# Rejoin smoothly after the pit exit ramp.
+		lane_offset=move_toward(lane_offset,clampf(target_lane,-3.5,3.5),2.0*delta)
 	if not traffic.is_empty():
-		desired = _avoid_traffic(delta,desired,traffic,race_state=="RACING" and not strategy.should_pit(tyre_manager,weather_manager,remaining))
+		desired = _avoid_traffic(delta,desired,traffic,race_state=="RACING" and pit_phase=="TRACK")
 	else:
 		var gap:=fposmod(player_progress-progress,1.0)
 		if gap>0.5: gap=1.0-gap
@@ -74,6 +88,14 @@ func update_ai(delta: float,race_state: String,player_progress: float,total_laps
 	var grip:=tyre_manager.update(delta,speed,-0.2,throttle,brake,false,weather_manager)
 	speed=clampf(speed+(throttle*32.0-brake*32.0-0.012*speed*speed)*grip*delta,0.0,target_speed*1.08)
 	progress+=speed*delta/(TAU*(TRACK_RADIUS+lane_offset))
+	if pit_phase=="ENTRY" and progress>=pit_stop_progress:
+		progress=pit_stop_progress
+		lane_offset=FormulaGTTrack.PIT_RADIUS-TRACK_RADIUS
+		speed=0.0
+		if pit_manager.begin_service(tyre_manager,strategy.recommend_compound(weather_manager)):
+			pit_phase="SERVICE"
+		else:
+			pit_phase="EXIT"
 	_update_position()
 # Simplified lane planner on the oval. No teleporting or passing through a reserved adjacent lane.
 func _avoid_traffic(delta: float, desired: float, traffic: Array, allow_change: bool) -> float:
