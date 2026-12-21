@@ -26,9 +26,12 @@ var _current_trace := PackedFloat64Array([0.0])
 var _best_trace := PackedFloat64Array()
 
 func initialize_at_start() -> void:
-	_initialized = true
-	_last_progress = 0.0
-	_lap_progress = 0.0
+	initialize_at_progress(0.0)
+
+func initialize_at_progress(progress: float) -> void:
+	_initialized=true
+	_last_progress=fposmod(progress,1.0)
+	_lap_progress=fposmod(progress+0.5,1.0)-0.5
 
 func update(delta: float, track_angle: float, on_track: bool = true) -> void:
 	if not is_finite(delta) or delta <= 0.0 or not is_finite(track_angle): return
