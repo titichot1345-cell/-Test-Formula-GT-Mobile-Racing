@@ -1,0 +1,15 @@
+PASS stationary steering does not move the car sideways
+PASS throttle accelerates and brake reduces speed to zero
+PASS off-track car can recover and accelerate back toward the track
+PASS sector timestamps and completed lap sectors remain finite and consistent
+PASS touch wheel, manual shifts and wheel capture release work
+PASS touch pedal release clears input and drag pressure stays analog
+PASS keyboard and touch holds stay independent when either is released
+PASS gamepad analog steering and trigger throttle are read in gamepad mode
+PASS gamepad steering deadzone suppresses small stick drift
+PASS gyro steering uses absolute orientation in portrait and landscape
+PASS full lap saves and reloads a 10 m best-lap reference
+PASS direction changes stay consistent at 30, 60 and 120 Hz
+PASS barriers allow runoff, rebound on impact and release on both sides
+PASS launch revs rise and all seven upshifts drop RPM at 30, 60 and 120 Hz
+PASS manual downshift is rejected when the lower gear would over-rev
