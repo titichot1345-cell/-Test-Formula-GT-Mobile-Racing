@@ -1,6 +1,7 @@
 extends RefCounted
 class_name TyreDamage
 static func apply_event(wheel: Dictionary, event_name: String, severity: float = 1.0) -> void:
+	if not is_finite(severity) or severity <= 0.0: return
 	var amount := clampf(severity, 0.0, 1.0)
 	match event_name.to_upper():
 		"LOCKUP", "FLAT_SPOT":

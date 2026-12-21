@@ -31,10 +31,10 @@ func configure(
 	step_budget: int = DEFAULT_MAX_STEPS_PER_ADVANCE,
 	max_frame_delta: float = DEFAULT_MAX_FRAME_DELTA_SECONDS
 ) -> void:
-	tick_rate_hz = maxf(1.0, rate_hz)
+	tick_rate_hz = maxf(20.0, rate_hz) if is_finite(rate_hz) else DEFAULT_TICK_RATE_HZ
 	fixed_step_seconds = 1.0 / tick_rate_hz
 	max_steps_per_advance = maxi(1, step_budget)
-	max_frame_delta_seconds = maxf(fixed_step_seconds, max_frame_delta)
+	max_frame_delta_seconds = maxf(fixed_step_seconds, max_frame_delta) if is_finite(max_frame_delta) else DEFAULT_MAX_FRAME_DELTA_SECONDS
 	reset(true)
 
 # Advances the simulation in fixed-size steps. A zero frame delta is allowed so
@@ -56,12 +56,18 @@ func advance(frame_delta_seconds: float, step_callback: Callable) -> int:
 	var accepted_delta: float = minf(frame_delta_seconds, max_frame_delta_seconds)
 	discarded_wall_time_seconds += maxf(0.0, frame_delta_seconds - accepted_delta)
 	accumulator_seconds += accepted_delta
+	var backlog_limit: float = max_frame_delta_seconds + fixed_step_seconds * max_steps_per_advance
+	if accumulator_seconds > backlog_limit:
+		discarded_wall_time_seconds += accumulator_seconds - backlog_limit
+		accumulator_seconds = backlog_limit
 
 	while (
 		accumulator_seconds + STEP_EPSILON_SECONDS >= fixed_step_seconds
 		and last_advance_steps < max_steps_per_advance
 	):
-		step_callback.call(fixed_step_seconds)
+		var result: Variant = step_callback.call(fixed_step_seconds)
+		if result is bool and not result:
+			break
 		accumulator_seconds -= fixed_step_seconds
 		if accumulator_seconds < 0.0:
 			accumulator_seconds = 0.0

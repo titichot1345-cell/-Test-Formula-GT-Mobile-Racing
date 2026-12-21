@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+GODOT="${GODOT:-godot}"
+log="$(mktemp)"
+trap 'rm -f "$log"' EXIT
+run() {
+  echo "==> $*"
+  timeout 120 "$@" >"$log" 2>&1 || { cat "$log"; return 1; }
+  cat "$log"
+  if grep -Eq 'SCRIPT ERROR|(^|[[:space:]])ERROR:' "$log"; then return 1; fi
+}
+run "$GODOT" --headless --editor --import --quit
+for script in tests/*_test.gd; do run "$GODOT" --headless --path . --script "$script"; done
+run "$GODOT" --headless --path . --quit-after 120
+python3 tests/validate_sqlite.py

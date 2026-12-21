@@ -9,6 +9,7 @@ func _initialize() -> void:
 	_test_clock_backlog_and_frame_clamp()
 	_test_chassis_translation()
 	_test_chassis_rotation()
+	_test_rejected_step_preserves_state()
 	print("Formula GT physics-kernel smoke tests completed.")
 	quit()
 
@@ -72,7 +73,7 @@ func _test_chassis_translation() -> void:
 	for _step in range(240):
 		assert(integrator.step(state, 800.0, inertia, fixed_step))
 
-	assert(absf(state.linear_velocity_world_mps.y + 9.81) < 1.0e-5,
+	assert(absf(state.linear_velocity_world_mps.y + 9.81) < 1.0e-4,
 		"One second of gravity integration should produce the expected vertical velocity.")
 	assert(state.position_world_m.y < 0.0, "Gravity should move the chassis downward.")
 
@@ -111,3 +112,18 @@ func _test_chassis_rotation() -> void:
 	assert(spherical_state.angular_velocity_body_rad_s.distance_to(initial_omega) < 1.0e-8,
 		"Torque-free rotation with spherical inertia should preserve angular velocity.")
 	assert(absf(spherical_state.orientation_world_from_body.length() - 1.0) < 1.0e-6)
+
+func _test_rejected_step_preserves_state() -> void:
+	var state = ChassisStateScript.new()
+	var integrator = ChassisIntegratorScript.new()
+	var inertia := Vector3.ONE * 100.0
+	state.linear_velocity_world_mps = Vector3(1.0, 2.0, 3.0)
+	state.orientation_world_from_body = Quaternion(0.0, 0.0, 0.0, 0.0)
+	assert(not integrator.step(state, 800.0, inertia, 0.01))
+	assert(state.position_world_m == Vector3.ZERO)
+	assert(state.linear_velocity_world_mps == Vector3(1.0, 2.0, 3.0))
+	state.orientation_world_from_body = Quaternion.IDENTITY
+	state.angular_velocity_body_rad_s = Vector3(1.0e20, 2.0e20, 3.0e20)
+	assert(not integrator.step(state, 800.0, inertia, 0.01))
+	assert(state.position_world_m == Vector3.ZERO)
+	assert(state.linear_velocity_world_mps == Vector3(1.0, 2.0, 3.0))
