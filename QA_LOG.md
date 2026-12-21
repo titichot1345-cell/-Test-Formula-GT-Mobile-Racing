@@ -120,3 +120,8 @@ Updated: 2026-12-11
 - Spa route regression passed: 500 route projections, road classification, 102.2 m elevation range, provisional pit location and one second of 240 Hz vehicle dynamics.
 - Scope: approximate sampled ground, start/finish and pit geometry. No full-lap player validation, wall collisions, Android device/graphics/performance verification, or APK. GLB is local only because of the regular GitHub file size limit.
 - Additional model-equipped integration test passed (actual Spa2022 scene attached, three AI, car starts on sampled road and accelerates to 13.1 m/s). The asset-free full regression suite also completed (13 Godot tests, 360 frames and two Python/SQLite checks).
+
+## 2026-12-21 — Offline Spa asset distribution
+- All 27 source parts uploaded as binary Git blobs; every Git SHA-1 matched a locally computed blob hash. Each part is no larger than 6,000,000 bytes.
+- Fresh Godot editor project with no assembled GLB ran the enabled editor plugin and produced the original SHA-256 e34248638810b3bd64b794075384e3e07a6d92969f71430524472dd63cd5c0b1. A CLI reconstruction was independently byte-compared with the original (161,370,096 bytes); repeated installation verified the current file, and a damaged part was rejected without leaving a partial GLB.
+- The first headless editor run may require a second import pass; the local validation runner invokes the offline CLI assembler before import. No LFS, release storage, external asset service or paid compute used. Android export and model performance remain unverified.
