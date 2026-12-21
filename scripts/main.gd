@@ -1,6 +1,7 @@
 extends Node3D
 
 const TouchControlScript = preload("res://systems/input/touch_control.gd")
+const FormulaVisual = preload("res://systems/vehicle/formula_visual.gd")
 
 # Mobile-friendly formula racing simulator prototype.
 # Units: metres, seconds, metres/second, radians.
@@ -15,6 +16,8 @@ const DOWNFORCE := 0.035
 const GRIP_BASE := 1.0
 
 var car: Node3D
+var front_left_visual: Node3D
+var front_right_visual: Node3D
 var camera: Camera3D
 var speed_label: Label
 var gear_label: Label
@@ -252,48 +255,14 @@ func _add_start_line() -> void:
 		tile.material_override = mat
 		add_child(tile)
 
-func _add_box(parent: Node3D, size: Vector3, color: Color, pos: Vector3) -> void:
-	var part := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	part.mesh = mesh
-	part.position = pos
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.metallic = 0.18
-	mat.roughness = 0.42
-	part.material_override = mat
-	parent.add_child(part)
-
 func _build_car() -> void:
 	car = Node3D.new()
 	car.position = Vector3(0.0, 0.48, -TRACK_RADIUS)
 	car.rotation.y = -PI / 2.0
 	add_child(car)
-
-	# Original open-wheel race car model.
-	_add_box(car, Vector3(0.92, 0.30, 4.6), Color(0.78, 0.035, 0.045), Vector3(0.0, 0.0, 0.0))
-	_add_box(car, Vector3(1.45, 0.22, 1.35), Color(0.82, 0.045, 0.05), Vector3(0.0, -0.015, -1.45))
-	_add_box(car, Vector3(1.65, 0.16, 0.55), Color(0.10, 0.10, 0.12), Vector3(0.0, -0.02, -2.18))
-	_add_box(car, Vector3(1.75, 0.14, 0.52), Color(0.10, 0.10, 0.12), Vector3(0.0, 0.0, 2.02))
-	_add_box(car, Vector3(0.72, 0.38, 1.05), Color(0.12, 0.14, 0.17), Vector3(0.0, 0.30, 0.18))
-	_add_box(car, Vector3(0.12, 0.16, 0.8), Color(0.95, 0.72, 0.08), Vector3(0.0, 0.20, -2.55))
-
-	for x in [-0.86, 0.86]:
-		for z in [-1.42, 1.42]:
-			var tyre := MeshInstance3D.new()
-			var tyre_mesh := CylinderMesh.new()
-			tyre_mesh.top_radius = 0.43
-			tyre_mesh.bottom_radius = 0.43
-			tyre_mesh.height = 0.28
-			tyre.mesh = tyre_mesh
-			tyre.rotation_degrees.z = 90.0
-			tyre.position = Vector3(x, -0.08, z)
-			var rubber := StandardMaterial3D.new()
-			rubber.albedo_color = Color(0.018, 0.018, 0.02)
-			rubber.roughness = 0.95
-			tyre.material_override = rubber
-			car.add_child(tyre)
+	var visual := FormulaVisual.build(car)
+	front_left_visual = visual.get_node("FrontLeft") as Node3D
+	front_right_visual = visual.get_node("FrontRight") as Node3D
 
 func _build_ai_grid() -> void:
 	var definitions := [["AI_1", "A. NOVA", "BLUE ARROW", "AMATEUR"], ["AI_2", "M. VEGA", "RED COMET", "PROFESSIONAL"], ["AI_3", "L. KAI", "SILVERLINE", "EXPERT"]]
@@ -507,6 +476,8 @@ func _process(delta: float) -> void:
 
 	var steer_target := steer_input * MAX_STEER_ANGLE * lerpf(1.0, 0.78, steering_assist * speed_factor)
 	steering = move_toward(steering, steer_target, (1.8 + steering_assist * 1.6) * delta)
+	front_left_visual.rotation.y = -steering
+	front_right_visual.rotation.y = -steering
 	var yaw_rate := (speed / WHEELBASE) * tan(steering) * (1.0 / (1.0 + downforce * 0.012))
 	car.rotate_y(-yaw_rate * delta * tyre_grip * speed_factor)
 	car.translate(Vector3(0.0, 0.0, -speed * delta))
