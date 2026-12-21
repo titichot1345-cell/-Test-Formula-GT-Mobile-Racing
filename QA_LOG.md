@@ -125,3 +125,12 @@ Updated: 2026-12-11
 - All 27 source parts uploaded as binary Git blobs; every Git SHA-1 matched a locally computed blob hash. Each part is no larger than 6,000,000 bytes.
 - Fresh Godot editor project with no assembled GLB ran the enabled editor plugin and produced the original SHA-256 e34248638810b3bd64b794075384e3e07a6d92969f71430524472dd63cd5c0b1. A CLI reconstruction was independently byte-compared with the original (161,370,096 bytes); repeated installation verified the current file, and a damaged part was rejected without leaving a partial GLB.
 - The first headless editor run may require a second import pass; the local validation runner invokes the offline CLI assembler before import. No LFS, release storage, external asset service or paid compute used. Android export and model performance remain unverified.
+
+## 2026-12-22 — Fleet integration and automatic shift correction, PR #21
+
+- Linux local Godot 4.8 stable 6b1d9928d, feature/fleet-drivetrain d154447253ef6560406368e8b7330a0c585a8ea1 against c178886. Reviewed by a separate agent. No cloud build or deployment.
+- Reproduction using the first 2400 ticks of tests/powertrain_test.gd with the original main script and vehicle on layout 0, full throttle straight, including off-road travel. Old gear 3, 29.060 m/s, displayed 11500 RPM. Fixed gear 8, 52.105 m/s, 10353.2 RPM. This is a regression fixture, not a top speed measurement.
+- Cold import hit the runner's 120 s timeout at Importing Scene. A partial asset-free copy also reported "Spa installer: missing or invalid manifest." Full checkout with all parts and timeout 480 godot --headless --editor --import --quit returned 0. Early fleet test parse error "Cannot infer the type of \"triangles\"" resolved with explicit int.
+- bash tests/run_local_checks.sh exited 0 on the complete checkout. 16 Godot scripts, including Spa model (13.1 m/s), route (102.2 m elevation range), driven oval lap and AI pit. 360-frame fixed-60 headless launch and both SQLite/Python checks passed. No skipped scripts. git diff --cached --check clean.
+- tests/fleet_test.gd exercised PLAYER, AI_1, AI_2 and AI_3 in the main scene. All four reported 1308 triangles each, vertex paint enabled and moving pivots. Player steering and flap checked. tests/powertrain_test.gd covers all ratios, cuts, downshifts, sideways speed, manual retention and reset. See docs/FLEET_AUDIT.md for inventory and next work.
+- NOT TESTED on Android, browser, GPU, sustained performance or real vehicle data. No all-vehicle physics certification. Web garage assets unchanged.

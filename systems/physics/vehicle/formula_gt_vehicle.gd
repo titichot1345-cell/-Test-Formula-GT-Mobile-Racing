@@ -1,6 +1,8 @@
 extends RefCounted
 class_name FormulaGTVehicle
 
+const Powertrain = preload("res://systems/physics/vehicle/formula_gt_powertrain.gd")
+
 # Sprung 6-DoF model with four independent compliant ground contacts.
 # Coefficients are original gameplay estimates. No unsprung mass / tyre rotation solver yet.
 const MASS := 800.0
@@ -28,6 +30,9 @@ func reset_at(position: Vector3, yaw: float) -> void:
 	state.orientation_world_from_body = Quaternion(Vector3.UP,yaw)
 	wheel_loads.clear()
 	wheel_slip.clear()
+	contact_count = 0
+	drive_force_n = 0.0
+	brake_force_n = 0.0
 	engine_temp_c=90.0
 	for id in WHEEL_IDS: brake_temps[id]=80.0
 
@@ -54,9 +59,7 @@ func step(delta: float, throttle: float, brake: float, steer: float, wheel_grips
 	var horizontal:=horizontal_speed()
 	var forward:=q*Vector3.FORWARD
 	var forward_v:=maxf(0.0,v.dot(forward))
-	var gear_ratio: float=[3.2,2.55,2.08,1.72,1.45,1.24,1.08,0.96][clampi(gear,1,8)-1]
-	var rpm:=1100.0+forward_v*gear_ratio*185.0
-	var engine_cut:=clampf((12500.0-rpm)/1500.0,0.0,1.0)
+	var engine_cut := Powertrain.drive_multiplier(forward_v, gear)
 	var limit_cut:=clampf((speed_limit-horizontal)/2.0,0.0,1.0)
 	drive_force_n=throttle*minf(14500.0,310000.0/maxf(5.0,forward_v))*engine_cut*limit_cut*(1.0+0.18*clampf(ers,0.0,1.0))
 	brake_force_n=brake*18000.0+clampf((horizontal-speed_limit)*0.4,0,1)*12000.0

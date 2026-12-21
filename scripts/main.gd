@@ -8,6 +8,10 @@ const TRACK_RADIUS := 42.0
 const TRACK_WIDTH := 13.0
 const MAX_STEER_ANGLE := 0.42
 
+const Fleet = preload("res://vehicles/fleet.gd")
+const Pose = preload("res://vehicles/fleet_pose.gd")
+const Drive = FormulaGTVehicle.Powertrain
+var player_pose: Pose
 var car: Node3D
 var vehicle := FormulaGTVehicle.new()
 var session_mode := "RACE"
@@ -67,7 +71,7 @@ const TYRE_COLOURS := [Color(0.9, 0.08, 0.08), Color(0.95, 0.75, 0.08), Color(0.
 
 var speed := 0.0
 var steering := 0.0
-var engine_rpm := 1200.0
+var engine_rpm := Drive.IDLE_RPM
 var gear := 1
 var lap := 1
 var lap_time := 0.0
@@ -88,9 +92,7 @@ func _ready() -> void:
 	FormulaGTTrack.set_layout(int(get_tree().root.get_meta("gt_track",FormulaGTTrack.SPA if ResourceLoader.exists(FormulaGTSpaRoute.MODEL_PATH) else 0)))
 	if FormulaGTTrack.is_spa() and not ResourceLoader.exists(FormulaGTSpaRoute.MODEL_PATH): FormulaGTTrack.set_layout(0)
 	session_mode=String(get_tree().root.get_meta("gt_session","RACE"))
-	grid_order=get_tree().root.get_meta("gt_grid",["PLAYER","AI_1","AI_2","AI_3"])
-	if grid_order.size()!=4 or not grid_order.has("PLAYER") or not grid_order.has("AI_1") or not grid_order.has("AI_2") or not grid_order.has("AI_3"):
-		grid_order=["PLAYER","AI_1","AI_2","AI_3"]
+	grid_order = Fleet.grid(get_tree().root.get_meta("gt_grid", []))
 	tyre_manager = TyreManager.new()
 	weather_manager = WeatherManager.new()
 	pit_manager = PitStopManager.new()
@@ -100,10 +102,9 @@ func _ready() -> void:
 	race_manager = RaceManager.new()
 	race_manager.configure(1 if session_mode=="QUALIFY" else 5)
 	race_manager.race_state_changed.connect(_on_race_state_changed)
-	race_manager.register_driver("PLAYER", "YOU", "FORMULA GT", grid_order.find("PLAYER")+1, true)
-	race_manager.register_driver("AI_1", "A. NOVA", "BLUE ARROW", grid_order.find("AI_1")+1)
-	race_manager.register_driver("AI_2", "M. VEGA", "RED COMET", grid_order.find("AI_2")+1)
-	race_manager.register_driver("AI_3", "L. KAI", "SILVERLINE", grid_order.find("AI_3")+1)
+	for id in Fleet.ENTRIES:
+		var entry: Dictionary = Fleet.ENTRIES[id]
+		race_manager.register_driver(id, entry.driver, entry.team, grid_order.find(id)+1, id=="PLAYER")
 	dashboard = RaceDashboard.new()
 	dashboard.setup(self, timing_manager)
 	add_child(dashboard)
@@ -373,37 +374,18 @@ func _build_car() -> void:
 	add_child(car)
 	vehicle.reset_at(car.position,car.rotation.y)
 
-	# Original open-wheel race car model.
-	_add_box(car, Vector3(0.92, 0.30, 4.6), Color(0.78, 0.035, 0.045), Vector3(0.0, 0.0, 0.0))
-	_add_box(car, Vector3(1.45, 0.22, 1.35), Color(0.82, 0.045, 0.05), Vector3(0.0, -0.015, -1.45))
-	_add_box(car, Vector3(1.65, 0.16, 0.55), Color(0.10, 0.10, 0.12), Vector3(0.0, -0.02, -2.18))
-	_add_box(car, Vector3(1.75, 0.14, 0.52), Color(0.10, 0.10, 0.12), Vector3(0.0, 0.0, 2.02))
-	_add_box(car, Vector3(0.72, 0.38, 1.05), Color(0.12, 0.14, 0.17), Vector3(0.0, 0.30, 0.18))
-	_add_box(car, Vector3(0.12, 0.16, 0.8), Color(0.95, 0.72, 0.08), Vector3(0.0, 0.20, -2.55))
-
-	for x in [-0.86, 0.86]:
-		for z in [-1.42, 1.42]:
-			var tyre := MeshInstance3D.new()
-			var tyre_mesh := CylinderMesh.new()
-			tyre_mesh.top_radius = 0.43
-			tyre_mesh.bottom_radius = 0.43
-			tyre_mesh.height = 0.28
-			tyre.mesh = tyre_mesh
-			tyre.rotation_degrees.z = 90.0
-			tyre.position = Vector3(x, -0.08, z)
-			var rubber := StandardMaterial3D.new()
-			rubber.albedo_color = Color(0.018, 0.018, 0.02)
-			rubber.roughness = 0.95
-			tyre.material_override = rubber
-			car.add_child(tyre)
+	player_pose = Pose.new(car, Fleet.ENTRIES.PLAYER)
 
 func _build_ai_grid() -> void:
-	var definitions := [["AI_1", "A. NOVA", "BLUE ARROW", "AMATEUR"], ["AI_2", "M. VEGA", "RED COMET", "PROFESSIONAL"], ["AI_3", "L. KAI", "SILVERLINE", "EXPERT"]]
-	for i in range(definitions.size()):
-		var d: Array = definitions[i]
+	var bots := Fleet.ENTRIES.keys()
+	bots.erase("PLAYER")
+	for i in range(bots.size()):
+		var id: String = bots[i]
+		var entry: Dictionary = Fleet.ENTRIES[id]
 		var ai := AIOpponent.new()
-		var start_progress:=0.0 if session_mode=="QUALIFY" else -float(grid_order.find(String(d[0])))*5.5/FormulaGTTrack.lap_length()
-		ai.setup(String(d[0]),String(d[1]),String(d[2]),String(d[3]),start_progress,TyreManager.new(),weather_manager,0.0 if session_mode=="QUALIFY" else float(i-1)*3.5)
+		var start_progress := 0.0 if session_mode=="QUALIFY" else -float(grid_order.find(id))*5.5/FormulaGTTrack.lap_length()
+		var lane := 0.0 if session_mode=="QUALIFY" else float(i%3-1)*3.5
+		ai.setup(id, entry.driver, entry.team, entry.skill, start_progress, TyreManager.new(), weather_manager, lane)
 		add_child(ai)
 		ai.tyre_manager.set_circuit_profile(tyre_manager.circuit_profile)
 		ai_cars.append(ai)
@@ -460,7 +442,7 @@ func _build_hud() -> void:
 
 	speed_label = _make_label(hud, "000 km/h", Vector2(24.0, 18.0), 34)
 	gear_label = _make_label(hud, "GEAR 1", Vector2(24.0, 60.0), 21)
-	rpm_label = _make_label(hud, "RPM 1200", Vector2(24.0, 88.0), 18)
+	rpm_label = _make_label(hud, "RPM %05d" % roundi(engine_rpm), Vector2(24.0, 88.0), 18)
 	lap_label = _make_label(hud, "LAP 1", Vector2(24.0, 120.0), 18)
 	timer_label = _make_label(hud, "00:00.000", Vector2(24.0, 148.0), 18)
 	status_label = _make_label(hud, "TRACK", Vector2(24.0, 178.0), 18)
@@ -528,7 +510,7 @@ func _on_touch_control_changed(state: Dictionary) -> void:
 		var action := String(state["action"])
 		if action == "gear_up":
 			manual_gear_enabled = true
-			gear = mini(8, gear + 1)
+			gear = mini(Drive.GEAR_RATIOS.size(), gear + 1)
 		elif action == "gear_down":
 			manual_gear_enabled = true
 			gear = maxi(1, gear - 1)
@@ -647,14 +629,10 @@ func _present_vehicle() -> void:
 	speed=vehicle.horizontal_speed()
 
 func _update_gear() -> void:
+	var forward_mps := vehicle.forward_speed()
 	if not manual_gear_enabled:
-		var target_gear := clampi(int(speed / 11.0) + 1, 1, 8)
-		if target_gear > gear and engine_rpm > 7600.0:
-			gear = target_gear
-		elif target_gear < gear and engine_rpm < 3200.0:
-			gear = target_gear
-	var ratio: float = [3.2, 2.55, 2.08, 1.72, 1.45, 1.24, 1.08, 0.96][gear - 1]
-	engine_rpm = clampf(1100.0 + speed * ratio * 185.0, 1100.0, 11500.0)
+		gear = Drive.auto_gear(forward_mps, gear)
+	engine_rpm = Drive.rpm(forward_mps, gear)
 
 func _format_time(value: float) -> String:
 	var minutes := int(value / 60.0)
@@ -669,7 +647,10 @@ func _physics_process(delta: float) -> void:
 		status_label.text = "START IN %d" % ceili(race_manager.start_countdown) if race_manager.state=="RACE START" else "GO!"
 		return
 	if race_manager.state not in ["RACING", "SAFETY CAR", "VIRTUAL SAFETY CAR"]: return
-	physics_clock.advance(delta, _step_race)
+	var elapsed := physics_clock.advance(delta, _step_race) * physics_clock.fixed_step_seconds
+	player_pose.present(vehicle.forward_speed()*elapsed, steering, live_drs)
+	for ai in ai_cars:
+		ai.present_wheels(elapsed)
 	var target_camera := car.global_position + car.global_transform.basis * Vector3(0.0, 6.0, 10.0)
 	camera.global_position = camera.global_position.lerp(target_camera, minf(delta * 4.5, 1.0))
 	camera.look_at(car.global_position + car.global_transform.basis * Vector3(0.0, 0.45, -5.5), Vector3.UP)

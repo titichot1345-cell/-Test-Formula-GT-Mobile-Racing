@@ -40,3 +40,6 @@ See QA_LOG.md for dated test results and TOOLING_POLICY.md for mandatory free-on
 
 ### Spa-Francorchamps 2022
 The original user-supplied model is bundled in 27 verified binary parts and reconstructed on first Godot editor open (or via `python3 tools/install_spa_asset.py`). See [asset setup, attribution and validation limits](assets/tracks/README.md). When the reconstructed GLB is imported, Spa is the default layout; the original test layouts remain available. The road-marking-derived route supports elevation, AI/grid placement and normalized lap progress, with provisional pit mapping.
+
+### Vehicle engineering
+See [fleet inventory, simulation assumptions and validation backlog](docs/FLEET_AUDIT.md). The four Godot entries use original procedural models. Only the player uses sprung dynamics. Wheel animation estimates rolling distance. The separate web garage is unchanged.
