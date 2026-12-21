@@ -30,18 +30,26 @@ func step(
 	inertia_diagonal_body_kg_m2: Vector3,
 	delta_seconds: float
 ) -> bool:
-	if delta_seconds <= 0.0 or delta_seconds > MAX_STEP_SECONDS:
+	if not is_finite(delta_seconds) or delta_seconds <= 0.0 or delta_seconds > MAX_STEP_SECONDS:
 		push_error("FormulaGTChassisIntegrator requires a positive fixed step no larger than 50 ms.")
 		return false
-	if mass_kg < MIN_MASS_KG:
+	if not is_finite(mass_kg) or mass_kg < MIN_MASS_KG:
 		push_error("FormulaGTChassisIntegrator requires a positive chassis mass.")
 		return false
 	if (
-		inertia_diagonal_body_kg_m2.x < MIN_INERTIA_KG_M2
+		not inertia_diagonal_body_kg_m2.is_finite()
+		or inertia_diagonal_body_kg_m2.x < MIN_INERTIA_KG_M2
 		or inertia_diagonal_body_kg_m2.y < MIN_INERTIA_KG_M2
 		or inertia_diagonal_body_kg_m2.z < MIN_INERTIA_KG_M2
 	):
 		push_error("FormulaGTChassisIntegrator requires positive principal moments of inertia.")
+		return false
+
+	if state == null:
+		return false
+	if not state.accumulated_force_world_n.is_finite() or not state.accumulated_torque_body_nm.is_finite() or not gravity_world_mps2.is_finite():
+		return false
+	if not state.position_world_m.is_finite() or not state.linear_velocity_world_mps.is_finite() or not state.angular_velocity_body_rad_s.is_finite() or not state.orientation_world_from_body.is_finite():
 		return false
 
 	var total_force_world: Vector3 = (
