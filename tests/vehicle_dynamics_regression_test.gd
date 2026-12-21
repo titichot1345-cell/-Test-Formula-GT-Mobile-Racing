@@ -1,0 +1,33 @@
+extends SceneTree
+
+func _initialize() -> void:
+	var car:=FormulaGTVehicle.new()
+	var dt:=1.0/240.0
+	car.reset_at(Vector3(0,0.48,-42),-PI/2)
+	for i in range(480): assert(car.step(dt,0,0,0,{}))
+	assert(absf(car.state.position_world_m.y-0.494)<0.025)
+	assert(car.contact_count==4)
+	var loads:=0.0
+	for value in car.wheel_loads.values(): loads+=float(value)
+	assert(absf(loads-FormulaGTVehicle.MASS*9.81)<100.0)
+	for i in range(480): assert(car.step(dt,1,0,0,{},false,0,94,2))
+	assert(car.horizontal_speed()>8)
+	assert(car.state.position_world_m.x>5)
+	var fast:=car.horizontal_speed()
+	for i in range(240): assert(car.step(dt,0,1,0,{}))
+	assert(car.horizontal_speed()<fast)
+	car.reset_at(Vector3(0,0.494,-42),-PI/2)
+	car.state.linear_velocity_world_mps=Vector3(15,0,0)
+	for i in range(120): assert(car.step(dt,0,0,0.15,{}))
+	assert(absf(car.state.angular_velocity_body_rad_s.y)>0.05)
+	assert(car.state.orientation_world_from_body.is_finite())
+	car.reset_at(Vector3(0,0.49,-42),-PI/2)
+	car.state.linear_velocity_world_mps=Vector3(20,0,0)
+	var impulse:=car.collide_with(Vector3(3,0.49,-42),Vector3.RIGHT,0)
+	assert(impulse>0.0 and car.horizontal_speed()<20.0)
+	assert(FormulaGTTrack.is_pit_bay(Vector3(0,0,-51)))
+	assert(not FormulaGTTrack.is_pit_bay(Vector3(0,0,-42)))
+	assert(FormulaGTTrack.is_pit_lane(FormulaGTTrack.point_at(0.91,FormulaGTTrack.pit_radius_at(0.91))))
+	assert(not FormulaGTTrack.is_pit_lane(FormulaGTTrack.point_at(0.5,51)))
+	print("Vehicle dynamics regression passed")
+	quit()

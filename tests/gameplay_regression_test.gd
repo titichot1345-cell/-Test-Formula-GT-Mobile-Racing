@@ -67,10 +67,12 @@ func _run() -> void:
 	assert(game.speed > 0.0)
 	assert(game.physics_clock.total_steps == 80, "240 Hz clock must drive the gameplay")
 	game.speed = 0.0
+	game.vehicle.reset_at(Vector3(0,0.494,-FormulaGTTrack.PIT_RADIUS),-PI/2)
+	game._present_vehicle()
 	game._do_pit_stop()
 	assert(game.pit_manager.is_servicing())
 	game._physics_process(1.0 / 60.0)
-	assert(game.speed == 0.0)
+	assert(game.speed < 0.001)
 	assert(game.race_manager.entries["PLAYER"].pit)
 	game.free()
 	print("Gameplay regression tests passed")

@@ -14,7 +14,7 @@ var finish_order: Array[String] = []
 func configure(laps: int) -> void: total_laps = maxi(1,laps)
 func register_driver(id: String, driver_name: String, team: String, grid_position: int, is_player: bool = false) -> void:
 	if entries.has(id): return
-	entries[id]={"id":id,"name":driver_name,"team":team,"grid":maxi(1,grid_position),"position":maxi(1,grid_position),"is_player":is_player,"progress":0.0,"lap":0,"speed":0.0,"last_lap":0.0,"best_lap":0.0,"lap_started_at":0.0,"pit":false,"retired":false,"finished":false,"finished_at":-1.0,"compound":"C3","tyre_age":0.0}
+	entries[id]={"id":id,"name":driver_name,"team":team,"grid":maxi(1,grid_position),"position":maxi(1,grid_position),"is_player":is_player,"progress":0.0,"lap":0,"speed":0.0,"last_lap":0.0,"best_lap":0.0,"lap_started_at":0.0,"pit":false,"retired":false,"finished":false,"finished_at":-1.0,"penalty_seconds":0.0,"compound":"C3","tyre_age":0.0}
 	standings.append(id)
 	standings.sort_custom(func(a: String,b: String)->bool:return int(entries[a].grid)<int(entries[b].grid))
 func start_race() -> void:
@@ -69,6 +69,11 @@ func _retired_count() -> int:
 	for id in entries:
 		if bool(entries[id].retired): count+=1
 	return count
+func set_time_penalty(id: String, seconds: float) -> void:
+	if not entries.has(id) or not is_finite(seconds) or seconds<0.0: return
+	entries[id].penalty_seconds=seconds
+	_recalculate_positions()
+
 func retire_driver(id: String) -> void:
 	if not entries.has(id): return
 	var e: Dictionary=entries[id]
@@ -81,7 +86,11 @@ func _recalculate_positions() -> void:
 		var x: Dictionary=entries[a]
 		var y: Dictionary=entries[b]
 		if bool(x.finished)!=bool(y.finished): return bool(x.finished)
-		if bool(x.finished) and bool(y.finished): return finish_order.find(a)<finish_order.find(b)
+		if bool(x.finished) and bool(y.finished):
+			var tx:=float(x.finished_at)+float(x.penalty_seconds)
+			var ty:=float(y.finished_at)+float(y.penalty_seconds)
+			if absf(tx-ty)>0.000001: return tx<ty
+			return finish_order.find(a)<finish_order.find(b)
 		if bool(x.retired)!=bool(y.retired): return not bool(x.retired)
 		if int(x.lap)!=int(y.lap): return int(x.lap)>int(y.lap)
 		if is_equal_approx(float(x.progress), float(y.progress)): return int(x.grid) < int(y.grid)
@@ -95,7 +104,7 @@ func get_gap_seconds(id: String) -> float:
 	if not entries.has(id) or standings.is_empty() or id==standings[0]: return 0.0
 	var leader: Dictionary=entries[standings[0]]
 	var e: Dictionary=entries[id]
-	if bool(e.finished) and bool(leader.finished): return maxf(0.0,float(e.finished_at)-float(leader.finished_at))
+	if bool(e.finished) and bool(leader.finished): return maxf(0.0,float(e.finished_at)+float(e.penalty_seconds)-float(leader.finished_at)-float(leader.penalty_seconds))
 	var distance:=maxf(0.0,float(leader.progress)-float(e.progress))*TAU*42.0
 	return distance/maxf(5.0,float(leader.speed))
 func get_interval_seconds(id: String) -> float:
@@ -103,7 +112,7 @@ func get_interval_seconds(id: String) -> float:
 	if index<=0: return 0.0
 	var ahead: Dictionary=entries[standings[index-1]]
 	var e: Dictionary=entries[id]
-	if bool(e.finished) and bool(ahead.finished): return maxf(0.0,float(e.finished_at)-float(ahead.finished_at))
+	if bool(e.finished) and bool(ahead.finished): return maxf(0.0,float(e.finished_at)+float(e.penalty_seconds)-float(ahead.finished_at)-float(ahead.penalty_seconds))
 	var distance:=maxf(0.0,float(ahead.progress)-float(e.progress))*TAU*42.0
 	return distance/maxf(5.0,float(ahead.speed))
 func get_standings() -> Array:
