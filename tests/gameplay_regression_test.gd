@@ -52,6 +52,7 @@ func _run() -> void:
 	assert(controls.throttle == 0.0 and controls.active_touches.is_empty())
 	controls.free()
 
+	root.set_meta("gt_track",0)
 	var game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	assert(game.ai_cars.size() == 3)

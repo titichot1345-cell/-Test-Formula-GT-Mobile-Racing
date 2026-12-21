@@ -113,3 +113,10 @@ Updated: 2026-12-11
 - Local Python checks: SQLite independent schema, query, index, provenance and FK checks passed; new offline import fixture tests verified SHA-256, idempotency, NULL missing values and atomic conflict rollback. Actual historical data was not imported.
 - Added provisional ARM64 Android preset, package org.formulagt.mobile, debug export target. No APK artifact or actual device test claimed.
 - Android export attempted locally: godot --headless --path . --export-debug Android /tmp/FormulaGT-debug.apk. Godot rejected configuration because android_debug.apk/android_release.apk templates are missing, debug keystore is not configured, Java SDK setup is invalid, and Android platform-tools is missing. No APK generated and no external installation or paid services invoked.
+
+## 2026-12-21 — Spa 2022 integration
+- Source GLB: 161,370,096 bytes, SHA-256 e34248638810b3bd64b794075384e3e07a6d92969f71430524472dd63cd5c0b1; embedded attribution preserved.
+- Godot 4.8 local headless editor imported the original GLB, then a refreshed scan and 360-frame fixed-60 launch completed without errors.
+- Spa route regression passed: 500 route projections, road classification, 102.2 m elevation range, provisional pit location and one second of 240 Hz vehicle dynamics.
+- Scope: approximate sampled ground, start/finish and pit geometry. No full-lap player validation, wall collisions, Android device/graphics/performance verification, or APK. GLB is local only because of the regular GitHub file size limit.
+- Additional model-equipped integration test passed (actual Spa2022 scene attached, three AI, car starts on sampled road and accelerates to 13.1 m/s). The asset-free full regression suite also completed (13 Godot tests, 360 frames and two Python/SQLite checks).

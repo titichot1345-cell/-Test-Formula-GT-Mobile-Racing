@@ -37,3 +37,6 @@ Keyboard: W/up for throttle, S/down for brake, A/left and D/right for steering. 
 - Existing SQLite CI workflow's modular glob includes the master schema; the local Python validator explicitly excludes it. CI workflow changes or runs are deferred pending quota verification.
 
 See QA_LOG.md for dated test results and TOOLING_POLICY.md for mandatory free-only constraints.
+
+### Spa-Francorchamps 2022
+Optional user-supplied track integration: see [asset setup, attribution and validation limits](assets/tracks/README.md). When the matching GLB is imported, Spa is the default layout; the original test layouts remain available. The road-marking-derived route supports elevation, AI/grid placement and normalized lap progress, with provisional pit mapping.

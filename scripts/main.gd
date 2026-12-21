@@ -85,7 +85,8 @@ var right_pressed := false
 var off_track := false
 
 func _ready() -> void:
-	FormulaGTTrack.set_layout(int(get_tree().root.get_meta("gt_track",0)))
+	FormulaGTTrack.set_layout(int(get_tree().root.get_meta("gt_track",FormulaGTTrack.SPA if ResourceLoader.exists(FormulaGTSpaRoute.MODEL_PATH) else 0)))
+	if FormulaGTTrack.is_spa() and not ResourceLoader.exists(FormulaGTSpaRoute.MODEL_PATH): FormulaGTTrack.set_layout(0)
 	session_mode=String(get_tree().root.get_meta("gt_session","RACE"))
 	grid_order=get_tree().root.get_meta("gt_grid",["PLAYER","AI_1","AI_2","AI_3"])
 	if grid_order.size()!=4 or not grid_order.has("PLAYER") or not grid_order.has("AI_1") or not grid_order.has("AI_2") or not grid_order.has("AI_3"):
@@ -152,9 +153,10 @@ func _load_default_circuit_profile() -> void:
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if parsed is Dictionary and parsed.has("circuits"):
 		var profiles: Dictionary = parsed["circuits"]
-		if profiles.has("Bahrain"):
-			tyre_manager.set_circuit_profile(profiles["Bahrain"])
-			weather_manager.track_temperature_c = float(profiles["Bahrain"].get("track_temperature_c", 32.0))
+		var profile_name := "Belgium - Spa-Francorchamps" if FormulaGTTrack.is_spa() else "Bahrain"
+		if profiles.has(profile_name):
+			tyre_manager.set_circuit_profile(profiles[profile_name])
+			weather_manager.track_temperature_c = float(profiles[profile_name].get("track_temperature_c", 32.0))
 
 
 func _load_circuit_names() -> void:
@@ -162,7 +164,7 @@ func _load_circuit_names() -> void:
 	if parsed is Dictionary and parsed.has("circuits"):
 		circuit_names = parsed["circuits"].keys()
 		circuit_names.sort()
-		circuit_index = maxi(0, circuit_names.find("Bahrain"))
+		circuit_index = maxi(0, circuit_names.find("Belgium - Spa-Francorchamps" if FormulaGTTrack.is_spa() else "Bahrain"))
 
 func _cycle_circuit() -> void:
 	if circuit_names.is_empty():
@@ -202,6 +204,7 @@ func _build_environment() -> void:
 	sun.shadow_enabled = true
 	add_child(sun)
 
+	if FormulaGTTrack.is_spa(): return
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(190.0, 190.0)
@@ -240,6 +243,13 @@ func _make_ring_mesh(inner_radius: float, outer_radius: float, segments: int) ->
 	return mesh
 
 func _build_track() -> void:
+	if FormulaGTTrack.is_spa():
+		var model := load(FormulaGTSpaRoute.MODEL_PATH) as PackedScene
+		if model != null:
+			var instance := model.instantiate()
+			instance.name="Spa2022"
+			add_child(instance)
+		return
 	var road := MeshInstance3D.new()
 	road.mesh = _make_ring_mesh(TRACK_RADIUS - TRACK_WIDTH * 0.5, TRACK_RADIUS + TRACK_WIDTH * 0.5, 192)
 	road.position.y = 0.015
@@ -356,7 +366,7 @@ func _add_box(parent: Node3D, size: Vector3, color: Color, pos: Vector3) -> void
 
 func _build_car() -> void:
 	car = Node3D.new()
-	var start_progress:=0.0 if session_mode=="QUALIFY" else -float(grid_order.find("PLAYER"))*5.5/(TAU*TRACK_RADIUS)
+	var start_progress:=0.0 if session_mode=="QUALIFY" else -float(grid_order.find("PLAYER"))*5.5/FormulaGTTrack.lap_length()
 	car.position=FormulaGTTrack.line_point(start_progress,0.0,0.48)
 	var tangent:=FormulaGTTrack.tangent_at(start_progress)
 	car.rotation.y=atan2(-tangent.x,-tangent.z)
@@ -392,7 +402,7 @@ func _build_ai_grid() -> void:
 	for i in range(definitions.size()):
 		var d: Array = definitions[i]
 		var ai := AIOpponent.new()
-		var start_progress:=0.0 if session_mode=="QUALIFY" else -float(grid_order.find(String(d[0])))*5.5/(TAU*TRACK_RADIUS)
+		var start_progress:=0.0 if session_mode=="QUALIFY" else -float(grid_order.find(String(d[0])))*5.5/FormulaGTTrack.lap_length()
 		ai.setup(String(d[0]),String(d[1]),String(d[2]),String(d[3]),start_progress,TyreManager.new(),weather_manager,0.0 if session_mode=="QUALIFY" else float(i-1)*3.5)
 		add_child(ai)
 		ai.tyre_manager.set_circuit_profile(tyre_manager.circuit_profile)
@@ -551,7 +561,7 @@ func _set_control(action: String, pressed: bool) -> void:
 				get_tree().call_deferred("reload_current_scene")
 		"track":
 			if pressed:
-				get_tree().root.set_meta("gt_track",posmod(FormulaGTTrack.layout_index+1,FormulaGTTrack.LAYOUT_NAMES.size()))
+				get_tree().root.set_meta("gt_track",posmod(FormulaGTTrack.layout_index+1,(FormulaGTTrack.LAYOUT_NAMES.size() if ResourceLoader.exists(FormulaGTSpaRoute.MODEL_PATH) else FormulaGTTrack.SPA)))
 				if get_tree().root.has_meta("gt_grid"): get_tree().root.remove_meta("gt_grid")
 				get_tree().call_deferred("reload_current_scene")
 		"restart":
@@ -735,8 +745,8 @@ func _step_race(delta: float) -> void:
 	_present_vehicle()
 
 	_update_gear()
-	var angle := atan2(car.global_position.z, car.global_position.x)
-	player_progress = fposmod(angle + PI / 2.0, TAU) / TAU
+	player_progress = FormulaGTTrack.progress_at(car.global_position)
+	var angle := player_progress*TAU-PI/2.0
 	if not player_finished:
 		var on_track := FormulaGTTrack.is_road(car.global_position)
 		timing_manager.update(delta, angle, on_track)
@@ -750,7 +760,7 @@ func _step_race(delta: float) -> void:
 	race_manager.entries["PLAYER"].best_lap = timing_manager.best_lap
 	var traffic: Array = []
 	if not player_finished and not pit_manager.is_servicing():
-		traffic.append({"id":"PLAYER", "progress":player_progress, "lane":Vector2(car.global_position.x,car.global_position.z).length()-FormulaGTTrack.center_radius(player_progress), "speed":speed})
+		traffic.append({"id":"PLAYER", "progress":player_progress, "lane":FormulaGTTrack.lane_at(car.global_position), "speed":speed})
 	for ai in ai_cars:
 		if not race_manager.entries[ai.driver_id].finished and not race_manager.entries[ai.driver_id].retired and not ai.pit_manager.is_servicing():
 			traffic.append({"id":ai.driver_id,"progress":ai.progress,"lane":ai.lane_offset,"speed":ai.speed})

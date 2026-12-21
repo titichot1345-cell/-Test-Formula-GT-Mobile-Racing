@@ -9,3 +9,9 @@ build/
 *.db
 __pycache__/
 *.pyc
+
+# User-supplied large Spa model and Godot extracted textures.
+/assets/tracks/spa_2022.glb
+/assets/tracks/spa_2022.glb.import
+/assets/tracks/spa_2022_*.png
+/assets/tracks/spa_2022_*.png.import
