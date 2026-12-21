@@ -427,8 +427,8 @@ func _set_control(action: String, pressed: bool) -> void:
 
 func _cycle_tyre() -> void:
 	tyre_compound = (tyre_compound + 1) % TYRE_NAMES.size()
-	tyre_manager.set_compound(TYRE_NAMES[tyre_compound])
-	status_label.text = "SELECTED " + TYRE_NAMES[tyre_compound]
+	pit_message_time = 2.5
+	status_label.text = "NEXT PIT TYRE " + TYRE_NAMES[tyre_compound]
 
 func _do_pit_stop() -> void:
 	if speed > 1.5:
@@ -485,7 +485,8 @@ func _physics_process(delta: float) -> void:
 	if off_track:
 		grip = 0.48
 
-	var ers_active := ers_enabled and ers_energy_percent > 0.0
+	var ers_active := ers_enabled and gas and ers_energy_percent > 0.0
+	var ers_fraction := clampf(ers_energy_percent / maxf(8.0 * delta, 0.000001), 0.0, 1.0) if ers_active else 0.0
 	if ers_active and gas:
 		ers_energy_percent = maxf(0.0, ers_energy_percent - 8.0 * delta)
 	elif brake:
@@ -499,7 +500,7 @@ func _physics_process(delta: float) -> void:
 	var speed_factor := clampf(speed / 12.0, 0.0, 1.0)
 	var spin_cut := clampf(absf(steer_input) * gas_input * anti_spin_level * speed_factor, 0.0, 0.65)
 	var drs_active := drs_enabled and absf(steer_input) < 0.12 and not left and not right and speed > 18.0
-	var throttle_force := ENGINE_FORCE * gas_input * (1.18 if ers_active else 1.0) * (1.0 - spin_cut)
+	var throttle_force := ENGINE_FORCE * gas_input * (1.0 + 0.18 * ers_fraction) * (1.0 - spin_cut)
 	var brake_force := BRAKE_FORCE * brake_input_value
 	var aero_drag := AERO_DRAG * speed * speed * (0.68 if drs_active else 1.0)
 	var downforce := DOWNFORCE * speed * speed
@@ -541,7 +542,7 @@ func _physics_process(delta: float) -> void:
 		status_label.text = "OFF TRACK - LOW GRIP" if off_track else "TRACK - FULL GRIP"
 	tyre_wear = tyre_manager.get_average_wear()
 	tyre_temperature = tyre_manager.get_average_temperature()
-	tyre_label.text = "TYRE %s  %d%%" % [TYRE_NAMES[tyre_compound], roundi(100.0 - tyre_wear)]
+	tyre_label.text = "TYRE %s  %d%%" % [tyre_manager.selected_compound, roundi(100.0 - tyre_wear)]
 	tyre_temp_label.text = "AVG %dC | WATER %.1fmm" % [roundi(tyre_temperature), weather_manager.water_depth_mm]
 	if tyre_manager.last_warning != "" and pit_message_time <= 0.0:
 		status_label.text = tyre_manager.last_warning
