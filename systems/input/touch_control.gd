@@ -77,8 +77,6 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _trigger_value(raw_value: float) -> float:
-	if raw_value < -0.25:
-		return clampf((raw_value + 1.0) * 0.5, 0.0, 1.0)
 	return clampf(raw_value, 0.0, 1.0)
 
 func _poll_controller() -> void:
@@ -219,7 +217,20 @@ func _load_settings() -> void:
 	if MODES.has(saved_mode):
 		steering_mode = saved_mode
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		active_touches.clear()
+		throttle = 0.0
+		brake = 0.0
+		steering = 0.0
+		gyro_steering = 0.0
+		_publish_state()
+
 func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and not event.pressed:
+		_end_touch(event.index)
+	if event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_end_touch(-1)
 	if settings_visible:
 		var event_position := Vector2.ZERO
 		if event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouseButton or event is InputEventMouseMotion:
@@ -400,6 +411,11 @@ func _recalculate_hold_controls() -> void:
 func set_control_mode(mode_name: String) -> void:
 	if not MODES.has(mode_name):
 		return
+	active_touches.clear()
+	throttle = 0.0
+	brake = 0.0
+	steering = 0.0
+	gyro_steering = 0.0
 	steering_mode = mode_name
 	if steering_mode != "gyro":
 		gyro_steering = 0.0
@@ -467,7 +483,7 @@ func _load_layout() -> void:
 		var action := String(action_variant)
 		var stored = config.get_value("layout", action, null)
 		if stored is Array and stored.size() == 2:
-			layout[action] = Vector2(float(stored[0]), float(stored[1]))
+			layout[action] = Vector2(clampf(float(stored[0]), 0.03, 0.97), clampf(float(stored[1]), 0.05, 0.95))
 
 func _draw_control(action: String, label: String, active: bool, radius: float = ACTION_RADIUS) -> void:
 	var centre := _screen_position(action)
