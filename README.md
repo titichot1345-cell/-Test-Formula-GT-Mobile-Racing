@@ -1,49 +1,39 @@
 # Formula GT Mobile Racing (Godot 4)
-## Tyre simulation modules
-- Seven data-driven compounds and four independent wheel states.
-- Per-wheel surface/core temperature, pressure, age, wear, grip and degradation.
-- 23 circuit stress profiles, weather/water model and aquaplaning approximation.
-- Pit service, telemetry HUD, in-game weather and circuit cycling.
-- Damage event API, AI tyre-management heuristics and strategy recommendations.
-- Smoke test: `godot --headless --path . --script res://tests/tyre_system_smoke_test.gd`.
 
-## Accuracy
-Tyre and circuit parameters are gameplay estimates, not official Pirelli engineering data or measured telemetry. FIA season rules remain an unverified template until checked against official season/event documents.
+An original open-wheel mobile racing prototype on a circular test track. The code uses gameplay estimates, not official F1/Pirelli engineering data or measured telemetry.
 
-## Limitations
-The current game has no opponent-car simulation, so AI strategy is a reusable module and not yet attached to racing opponents. Weather changes the tyre simulation but rain visuals and wet-road rendering are not implemented. This is not a validated F1 vehicle model. Godot runtime and physical Android tests are still required.
+## Current playable systems
 
-## Live timing and telemetry dashboard
-- Toggle the LIVE panel during a session; timing, onboard, sector, telemetry, delta, pit strategy and race-control views are available.
-- Timing and sector records are calculated from the player's actual in-game lap progression and timer.
-- Tyre telemetry reads the four live wheel states from TyreManager.
-- The current prototype is single-player: opponent gaps, AI positions and intervals are intentionally marked unavailable until opponent cars exist.
-- DRS, ERS, engine/brake temperature, pit window and remaining race distance are not simulated yet and are marked N/A rather than fabricated.
-- Race-control state is exposed through RaceControlManager; green is the initial session state. Yellow/red flags, penalties and pit closure require game events to call its API.
-- Mobile dashboard uses anchored panels and a LIVE toggle. Runtime layout and orientation still require testing on Android.
+- Five-lap race with three AI opponents, fixed-step 240 Hz simulation clock, standings, finish order, estimated gaps and intervals, and restart.
+- Planar player driving model, adjustable steering assist, traction-control approximation, automatic/manual gears, DRS drag reduction, ERS energy and pit limiter.
+- AI has different paces and fixed lanes, tyre-saving heuristics and weather/wear-based pit stops. Basic player/AI proximity contact applies separation, speed loss and tyre damage.
+- Seven data-driven compounds and four wheel states: surface/core temperature, pressure, age, wear, grip and degradation. Shared weather/water model, 23 circuit stress profiles and a tyre strategy recommendation.
+- Pit service is a stationary countdown near the start line; compounds are fitted only after service completes. This is not a physical pit lane.
+- Lap timing checks forward progression and track limits; an invalid lap does not count. Race-control display reports track-limit warnings and race-state flags.
+- Dashboard: standings, live pedals/DRS/ERS, sectors, tyre telemetry, completed-lap delta and pit strategy.
+- Five control modes: virtual wheel, buttons, accelerometer, gyroscope and gamepad. Local layout/settings persistence, analogue pedal values, optional haptics, focus-loss input clearing.
+- Track curb instances are batched using MultiMesh and HUD refreshes at about 10 Hz.
 
-## Race manager and AI opponents (initial integration)
-- RaceManager tracks race state, configured lap count, registered drivers, lap completion, finish order, retirements and standings.
-- Three AI cars spawn with distinct target paces and follow the oval using the existing TyreManager and WeatherManager classes.
-- Timing Tower reads shared RaceManager standings. Gap and interval are estimated from track-progress distance and the speed of the car ahead.
-- AI profiles currently differ in target pace; overtaking, pit strategy, DRS and ERS are not implemented yet.
-- Smoke test: godot --headless --path . --script res://tests/race_manager_smoke_test.gd
-- The smoke test has not been run in this environment; Godot runtime validation is required.
+## Running and testing locally (free)
 
+Use Godot 4 and Python 3. No paid services or cloud CI are needed.
 
-## Android touch control system
-- TouchControl supports multi-touch steering, throttle and brake, plus wheel/button/tilt steering modes.
-- User-editable control positions persist locally in `user://touch_controls.cfg`.
-- Adjustable steering assistance, manual/automatic gear mode, DRS, ERS and pit limiter controls are integrated with the player's movement model.
-- DRS and ERS effects are gameplay approximations, not a validated aerodynamic or FIA energy-recovery simulation.
-- Test: `godot --headless --path . --script res://tests/touch_control_smoke_test.gd`.
-- Android touch hardware, accelerometer calibration, safe-area layout and performance still require device testing.
+```sh
+bash tests/run_local_checks.sh
+```
 
+This imports the project, runs all Godot smoke/regression scripts, checks a 120-frame headless launch, and independently builds and validates both SQLite schema variants. The wrapper checks log errors as well as exit status because a GDScript assertion can be printed even when the process exits with code zero.
 
-## Monoposto-inspired driving controls
-- Five input modes: virtual wheel, directional buttons, accelerometer tilt, gyroscope and gamepad.
-- Adjustable steering sensitivity, accelerator/brake pressure, steering helper, anti-spin and pedal slide response.
-- Analog gamepad stick/triggers and shoulder gear shifts; Android mapping must be validated on the target controller.
-- Custom control layout and driving settings persist locally.
-- Optional haptic track-limit warning requires Android VIBRATE permission.
-- The mechanics and UI are independently implemented; no Monoposto code or assets are included.
+Keyboard: W/up for throttle, S/down for brake, A/left and D/right for steering. Mobile controls are on screen. Use LIVE to inspect telemetry and RESTART to reload the session.
+
+## Known limitations / next development
+
+- The 240 Hz clock now drives the planar prototype, but the separate 6-DoF chassis integrator is **not** the game's live vehicle model. Ground contact, suspension, tyre force curves, collision shapes, drivetrain torque and validated aero must be developed and tested before switching to it.
+- AI lanes and proximity contact are simplified. Full collision physics, dynamic overtaking decisions, pit entry/exit lane geometry, qualifying, grid lights, and full race-control event/penalty rules remain unimplemented.
+- Circuit selection changes tyre stress profiles, not physical track geometry; weather affects grip but rain visuals are not implemented.
+- True position-matched reference-lap trace and shared all-driver sector bests are not implemented. Gaps/intervals are estimates, not official timed intervals. DRS/ERS are gameplay approximations, not FIA-compliant zone/energy rules.
+- Android export and actual device controls, orientation, controller calibration, frame rate, safe areas and haptics still require testing. No APK release or Android test is claimed.
+- The F1 database schema is independently validated locally, but real 2023 data import and provenance verification are separate work. Never treat simulated fixtures as historical data.
+- Existing SQLite CI workflow's modular glob includes the master schema; the local Python validator explicitly excludes it. CI workflow changes or runs are deferred pending quota verification.
+
+See QA_LOG.md for dated test results and TOOLING_POLICY.md for mandatory free-only constraints.

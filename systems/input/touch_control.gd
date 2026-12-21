@@ -19,7 +19,7 @@ const DEFAULT_LAYOUT := {
 	"assist": Vector2(0.49, 0.62),
 	"settings": Vector2(0.95, 0.20),
 	"haptics": Vector2(0.82, 0.20),
-	"edit": Vector2(0.95, 0.10)
+	"edit": Vector2(0.50, 0.18)
 }
 const ACTION_RADIUS := 43.0
 const PEDAL_RADIUS := 55.0
@@ -49,16 +49,19 @@ var layout_edit_mode := false
 var settings_visible := false
 var settings_panel: PanelContainer
 var _last_state: Dictionary = {}
+var _focused := true
+var overlay_blocked := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_load_layout()
 	_load_settings()
 	_build_settings_panel()
 	_publish_state()
 
 func _process(delta: float) -> void:
+	if not _focused or settings_visible or layout_edit_mode or overlay_blocked: return
 	if steering_mode == "tilt":
 		var accel: Vector3 = Input.get_accelerometer()
 		steering = clampf(accel.x / 6.0, -1.0, 1.0)
@@ -186,6 +189,7 @@ func _on_setting_changed(value: float, setting: String) -> void:
 
 func _toggle_settings() -> void:
 	settings_visible = not settings_visible
+	_clear_driving_input()
 	settings_panel.visible = settings_visible
 	queue_redraw()
 
@@ -219,14 +223,23 @@ func _load_settings() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		active_touches.clear()
-		throttle = 0.0
-		brake = 0.0
-		steering = 0.0
-		gyro_steering = 0.0
-		_publish_state()
+		_focused = false
+		_clear_driving_input()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_focused = true
+
+func _clear_driving_input() -> void:
+	active_touches.clear()
+	throttle = 0.0
+	brake = 0.0
+	steering = 0.0
+	gyro_steering = 0.0
+	controller_steering = 0.0
+	_publish_state()
 
 func _input(event: InputEvent) -> void:
+	if not _focused or overlay_blocked: return
+	if event.device == InputEvent.DEVICE_ID_EMULATION: return
 	if event is InputEventScreenTouch and not event.pressed:
 		_end_touch(event.index)
 	if event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -295,6 +308,7 @@ func _begin_touch(index: int, position: Vector2, raw_pressure: float = 1.0) -> v
 		return
 	if position.distance_to(_screen_position("edit")) <= ACTION_RADIUS * 1.35:
 		layout_edit_mode = not layout_edit_mode
+		_clear_driving_input()
 		active_touches[index] = {"action": "edit_toggle", "position": position}
 		_publish_state()
 		queue_redraw()
@@ -348,6 +362,7 @@ func _move_touch(index: int, position: Vector2, raw_pressure: float = 1.0) -> vo
 		touch["pressure"] = _normalize_pressure(raw_pressure)
 		active_touches[index] = touch
 		_recalculate_hold_controls()
+		_publish_state()
 	if action == "edit_move":
 		var target := String(touch.get("target", ""))
 		if target != "":
@@ -382,6 +397,8 @@ func _normalize_pressure(raw_pressure: float) -> float:
 	return clampf(raw_pressure, 0.0, 1.0)
 
 func _recalculate_hold_controls() -> void:
+	if settings_visible or layout_edit_mode or not _focused:
+		return
 	if steering_mode == "controller":
 		return
 	throttle = 0.0

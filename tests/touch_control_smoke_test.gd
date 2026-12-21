@@ -47,5 +47,6 @@ func _initialize() -> void:
 	assert(state.has("throttle") and state.has("brake") and state.has("steering"))
 	assert(state.has("drs") and state.has("ers") and state.has("pit_limiter"))
 	assert(state.has("sensitivity") and state.has("anti_spin") and state.has("haptics"))
+	controls.free()
 	print("TouchControl logic smoke test passed")
 	quit()

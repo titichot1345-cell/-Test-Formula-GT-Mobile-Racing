@@ -35,6 +35,8 @@ func reset_wear_for_pit():
   var w=_fresh(); w["compound"]=selected_compound; w["pressure_psi"]=float(compounds[selected_compound]["pressure_target_psi"]); wheels[id]=w
 func update(dt: float,speed: float,steer: float,throttle: float,brake: float,off_track: bool,weather: WeatherManager)->float:
  if not compounds.has(selected_compound) or weather==null or not is_finite(dt) or dt<=0: return 0.0
+ if not is_finite(speed) or not is_finite(steer) or not is_finite(throttle) or not is_finite(brake): return 0.0
+ speed=maxf(0.0,speed); steer=clampf(steer,-1,1); throttle=clampf(throttle,0,1); brake=clampf(brake,0,1)
  var wet=weather.get_wetness(); var total=0.0; last_warning=""
  for id in IDS:
   var w: Dictionary=wheels[id]; var d: Dictionary=compounds[w["compound"]]
@@ -48,7 +50,7 @@ func update(dt: float,speed: float,steer: float,throttle: float,brake: float,off
   var p_factor=clampf(1-absf(pressure-(float(d["pressure_target_psi"])+.25))*.025,.82,1)
   var t_factor=clampf(1-absf(core-float(d["optimal_temp_c"]))/75,.55,1)
   var slip=lateral*.35+absf(throttle-brake)*.12
-  var wear_add=float(d["wear_rate"])*(1+slip+(.75 if off_track else 0))*float(circuit_profile.get("abrasion",1))* (1.12 if front else .88)*dt*60
+  var wear_add=float(d["wear_rate"])*clampf(speed/5.0,0,1)*(1+slip+(.75 if off_track else 0))*float(circuit_profile.get("abrasion",1))* (1.12 if front else .88)*dt*60
   w["wear"]=clampf(float(w["wear"])+wear_add*(1+maxf(0,surface-float(d["temp_max_c"]))*float(d["thermal_degradation"])),0,100)
   w["thermal_damage"]=clampf(float(w["thermal_damage"])+maxf(0,surface-float(d["temp_max_c"]))*float(d["thermal_degradation"])*dt,0,1)
   w["mechanical_damage"]=clampf(float(w["mechanical_damage"])+slip*float(d["mechanical_degradation"])*dt,0,1)

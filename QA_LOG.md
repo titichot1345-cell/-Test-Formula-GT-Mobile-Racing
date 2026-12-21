@@ -78,3 +78,13 @@ Updated: 2026-12-11
 - Static repository checks completed. Godot parser/runtime, the smoke test, actual Android sensors, controller hardware, haptics and performance remain NOT RUN in this environment.
 - Android export must be checked for VIBRATE permission before haptic feedback can be relied on. Sensor axes and controller mappings need device calibration.
 - All work used the existing free GitHub repository tools; no paid tools, cloud machines, paid APIs, or CI workflows used.
+
+## PR #15 gameplay integration and local validation (2026-12-21)
+- Baseline: branch fix/physics-and-gameplay-stability, commit 4defd92bb6c4ae03934579df17356746d843feb3. The original project.godot failed to parse a three-component Color constructor; timing and gear ratio type inference also failed.
+- Corrected Godot project settings, explicit script types, camera initialization, fixed-clock integration, valid forward laps/track-limit invalidation, pit countdown, AI lanes and strategy, approximate contact, input focus/settings/overlay behavior, actual live dashboard values, finish-state flags, curb instancing and HUD refresh.
+- Added tests/gameplay_regression_test.gd, tests/run_local_checks.sh, tests/validate_sqlite.py. Test runner checks errors even if Godot returns exit code zero.
+- Local runtime: Godot 4.8.stable.official.6b1d9928d, standard single-precision Vector3. Gravity smoke test originally failed a 1e-5 tolerance; measured -9.81001281738281 m/s after 240 steps, so the tolerance is now 1e-4 m/s (no integration result was altered).
+- Results: all five Godot scripts (gameplay regression, physics kernel, race manager, touch control, tyre system) completed with exit code 0 and no SCRIPT ERROR; a 120-frame headless game launch completed with exit code 0. Commands: godot --headless --path . --script tests/<name>.gd, godot --headless --path . --quit-after 120.
+- Python local SQLite validation independently applies modules 01–16 (not 00), compares schema definitions, exercises query/provenance/index assertions, foreign keys and integrity checks, and rejects three invalid FK fixtures. Command: python3 tests/validate_sqlite.py — PASS.
+- No paid API, paid tool, CI activation or Android export invoked. The existing SQLite workflow was not modified: it can include the master schema in its modular build and needs a separate quota-safe correction.
+- Android hardware, full-length manual races, rendering performance, physical pit lane, full 6-DoF live integration, full collision simulation and real F1 data ingestion are not validated or complete. PR remains draft for review; do not merge automatically.

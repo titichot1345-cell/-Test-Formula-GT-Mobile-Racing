@@ -40,7 +40,7 @@ func update_driver(id: String, progress: float, speed_mps: float, compound: Stri
 			e.finished=true
 			finish_order.append(id)
 			driver_finished.emit(id,finish_order.size())
-	e.progress=maxf(0.0,progress)
+	e.progress=progress
 	e.speed=maxf(0.0,speed_mps)
 	e.compound=compound
 	e.tyre_age=maxf(0.0,tyre_age)
@@ -71,6 +71,7 @@ func _recalculate_positions() -> void:
 		if bool(x.finished) and bool(y.finished): return finish_order.find(a)<finish_order.find(b)
 		if bool(x.retired)!=bool(y.retired): return not bool(x.retired)
 		if int(x.lap)!=int(y.lap): return int(x.lap)>int(y.lap)
+		if is_equal_approx(float(x.progress), float(y.progress)): return int(x.grid) < int(y.grid)
 		return float(x.progress)>float(y.progress))
 	for i in range(standings.size()):
 		var e: Dictionary=entries[standings[i]]

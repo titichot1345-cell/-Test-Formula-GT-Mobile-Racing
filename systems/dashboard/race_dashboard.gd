@@ -20,10 +20,11 @@ func _build() -> void:
 	layer = 5
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	var open_button := Button.new()
 	open_button.text = "LIVE"
-	open_button.position = Vector2(12, 12)
+	open_button.position = Vector2(12, 365)
 	open_button.custom_minimum_size = Vector2(76, 46)
 	open_button.pressed.connect(_toggle_panel)
 	root.add_child(open_button)
@@ -46,7 +47,7 @@ func _build() -> void:
 	header.add_child(title_label)
 	var close := Button.new()
 	close.text = "CLOSE"
-	close.pressed.connect(func(): root_panel.visible = false)
+	close.pressed.connect(_toggle_panel)
 	header.add_child(close)
 	var tabs := HFlowContainer.new()
 	column.add_child(tabs)
@@ -81,6 +82,9 @@ func _panel_style() -> StyleBoxFlat:
 
 func _toggle_panel() -> void:
 	root_panel.visible = not root_panel.visible
+	if is_instance_valid(game.touch_control):
+		game.touch_control.overlay_blocked = root_panel.visible
+		game.touch_control._clear_driving_input()
 	if root_panel.visible: _refresh()
 
 func _select_screen(screen: String) -> void:
@@ -110,14 +114,14 @@ func _refresh() -> void:
 			lines = "[b]POS  DRIVER       TEAM          LAP  GAP    INT   LAST / BEST[/b]\n"
 			for entry in game.race_manager.get_standings():
 				var tint := "#ffffff" if not bool(entry.retired) else "#ff5555"
-				lines += "[color=%s]P%d  %-11s %-12s %02d  %5.2fs %5.2fs %s / %s[/color]\n" % [tint, int(entry.position), String(entry.name), String(entry.team), int(entry.lap) + 1, float(entry.gap), float(entry.interval), timing.format_time(float(entry.last_lap)), timing.format_time(float(entry.best_lap))]
-			lines += "RACE: %s  |  %d / %d LAPS" % [game.race_manager.state, timing.lap_number, game.race_manager.total_laps]
+				lines += "[color=%s]P%d  %-11s %-12s %02d  %5.2fs %5.2fs %s / %s[/color]\n" % [tint, int(entry.position), String(entry.name), String(entry.team), mini(int(entry.lap) + 1, game.race_manager.total_laps), float(entry.gap), float(entry.interval), timing.format_time(float(entry.last_lap)), timing.format_time(float(entry.best_lap))]
+			lines += "RACE: %s  |  %d / %d LAPS" % [game.race_manager.state, mini(timing.lap_number, game.race_manager.total_laps), game.race_manager.total_laps]
 		"ONBOARD":
 			lines = "[b]DRIVER ONBOARD[/b]\n"
 			lines += "[font_size=30][b]%03d km/h[/b][/font_size]\n" % roundi(speed)
 			lines += "RPM  %05d       GEAR  %d\n" % [roundi(game.engine_rpm), game.gear]
-			lines += "THROTTLE  %3d%%       BRAKE  %3d%%\n" % [100 if game.throttle_pressed else 0, 100 if game.brake_pressed else 0]
-			lines += "DRS: N/A  |  ERS: N/A (systems not implemented)"
+			lines += "THROTTLE  %3d%%       BRAKE  %3d%%\n" % [roundi(game.live_throttle * 100), roundi(game.live_brake * 100)]
+			lines += "DRS: %s  |  ERS: %.0f%%" % ["ON" if game.live_drs else "OFF", game.ers_energy_percent]
 		"SECTORS":
 			lines = "[b]SECTOR TIMING[/b]\n"
 			for i in range(3):
@@ -133,31 +137,31 @@ func _refresh() -> void:
 		"TELEMETRY":
 			lines = "[b]LIVE VEHICLE TELEMETRY[/b]\n"
 			lines += "SPEED  %03d km/h     RPM  %05d     GEAR  %d\n" % [roundi(speed), roundi(game.engine_rpm), game.gear]
-			lines += "THROTTLE  %d%%     BRAKE  %d%%\n" % [100 if game.throttle_pressed else 0, 100 if game.brake_pressed else 0]
+			lines += "THROTTLE  %d%%     BRAKE  %d%%\n" % [roundi(game.live_throttle * 100), roundi(game.live_brake * 100)]
 			lines += "ENGINE TEMP  N/A     BRAKE TEMP  N/A\n"
-			lines += "DRS  N/A     ERS  N/A\n"
+			lines += "DRS %s     ERS %.0f%%\n" % ["ON" if game.live_drs else "OFF", game.ers_energy_percent]
 			for id in TyreManager.IDS:
 				var wheel: Dictionary = tyres.wheels[id]
 				lines += "%s  %3dC  %4.1f psi  WEAR %4.1f%%  GRIP %3.0f%%\n" % [id, roundi(float(wheel.core_temp_c)), float(wheel.pressure_psi), float(wheel.wear), float(wheel.grip) * 100.0]
 		"DELTA":
 			lines = "[b]LAP COMPARISON[/b]\n"
 			lines += "CURRENT  %s\nPREVIOUS %s\nPERSONAL BEST %s\n" % [current_lap, last_lap, best_lap]
-			if timing.best_lap > 0.0:
-				var delta_time := timing.lap_time - timing.best_lap
-				lines += "CURRENT DELTA TO BEST: [color=%s]%+.3f s[/color]\n" % ["#48e38a" if delta_time <= 0.0 else "#ffd34d", delta_time]
+			if timing.best_lap > 0.0 and timing.last_lap > 0.0:
+				var delta_time := timing.last_lap - timing.best_lap
+				lines += "LAST LAP DELTA TO BEST: [color=%s]%+.3f s[/color]\n" % ["#48e38a" if delta_time <= 0.0 else "#ffd34d", delta_time]
 			lines += "Track-position delta trace unlocks when a reference lap trace is recorded."
 		"PIT":
 			var strategy: Dictionary = TyreStrategy.recommend(tyres, game.weather_manager, maxi(0, game.race_manager.total_laps - timing.lap_number + 1))
 			lines = "[b]PIT WALL / TYRE STRATEGY[/b]\n"
 			lines += "CURRENT TYRE  %s\nRECOMMENDED  %s\nWEAR  %.1f%%\n" % [compound, strategy.compound, wear]
 			lines += "TYRE TEMP  %.1f C\nWATER  %.2f mm\n" % [avg_temp, game.weather_manager.water_depth_mm]
-			lines += "PIT WINDOW  N/A (RACE DISTANCE NOT CONFIGURED)\n"
+			lines += "PIT WINDOW  PROTOTYPE SERVICE NEAR START LINE\n"
 			lines += "PIT DURATION  %s\n" % ("%.2f s" % game.last_pit_duration if game.last_pit_duration > 0.0 else "NO PIT STOP YET")
-			lines += "REMAINING LAPS  N/A"
+			lines += "REMAINING LAPS  %d" % maxi(0, game.race_manager.total_laps - timing.lap_number + 1)
 		"RACE CTRL":
 			var rc: RaceControlManager = game.race_control
 			lines = "[b]RACE CONTROL[/b]\n"
-			lines += "[font_size=26][color=#55e58a]%s[/color][/font_size]\n" % rc.flag_status
+			lines += "[font_size=26]%s[/font_size]\n" % rc.flag_status
 			lines += "%s\n" % rc.message
 			lines += "TRACK LIMIT WARNINGS  %d\n" % rc.track_limits_warnings
 			lines += "PENALTIES  %d\n" % rc.penalties.size()
