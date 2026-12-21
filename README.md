@@ -43,3 +43,24 @@ The original user-supplied model is bundled in 27 verified binary parts and reco
 
 ### Vehicle engineering
 See [fleet inventory, simulation assumptions and validation backlog](docs/FLEET_AUDIT.md). The four Godot entries use original procedural models. Only the player uses sprung dynamics. Player wheels display integrated angles. AI wheels estimate rolling distance. See [wheel assumptions](docs/WHEEL_REACTION.md). The separate web garage is unchanged.
+
+### Full Spa Web release
+
+Run `bash tools/build_web.sh` with Godot 4.8 stable and the matching single-thread
+Web templates, then `node tests/web_package_test.mjs` with Node 24. Publish
+the contents of build/web/ under the godot/ subdirectory of the existing Pages site.
+Keep the root web game separate. Serve over HTTPS with WebGL 2, WebAssembly,
+DecompressionStream and Web Crypto. Landscape is recommended.
+
+This build uses all 161,370,096 bytes of the supplied GLB. The shell downloads 27
+parts with three workers, verifies the assembled SHA-256 and preloads the original
+file into the Godot virtual filesystem. SpaGLB imports the scene with GLTFDocument.
+Web uses the same derived centerline, elevation, tyre physics and grid as desktop.
+The camera has a minimum target height relative to the sampled terrain.
+There is no substitute road mesh. The estimated pit route, bridged marking gap,
+centerline ground approximation and missing wall physics still apply.
+See [asset provenance](assets/tracks/README.md) and the web credits page.
+
+Expect roughly 171 MB for a cold load plus substantial RAM and GPU memory.
+Full scene parsing is synchronous, including on session reload. Devices with limited
+memory may close the tab. Android hardware performance has not been validated.
