@@ -2,7 +2,7 @@ extends RefCounted
 class_name FormulaGTPowertrain
 
 # Estimated gameplay parameters shared by the live vehicle and dashboard.
-# The linear RPM proxy uses forward speed until driven wheel speeds are available.
+# The linear RPM proxy uses forward speed until clutch and differential coupling is modeled.
 const GEAR_RATIOS: Array[float] = [3.2, 2.55, 2.08, 1.72, 1.45, 1.24, 1.08, 0.96]
 const IDLE_RPM := 1100.0
 const RPM_PER_MPS := 185.0
