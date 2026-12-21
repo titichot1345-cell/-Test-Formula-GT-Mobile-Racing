@@ -14,6 +14,11 @@ export default defineConfig({
       }
     },
     buildStart() {
+      const model = Buffer.concat(Array.from({ length: 17 }, (_, i) =>
+        readFileSync(new URL('./cars/w11-' + String(i).padStart(2, '0'), import.meta.url))));
+      if (model.length !== 16356436 || model.readUInt32LE(8) !== model.length)
+        throw new Error('Incomplete Mercedes GLB');
+      this.emitFile({ type: 'asset', fileName: 'cars/w11.glb', source: model });
       // The classic engine script fetches this file relative to the page.
       this.emitFile({
         type: 'asset',

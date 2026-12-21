@@ -1,5 +1,6 @@
+import {createPicker,readCar} from './garage.js';
 import * as T from 'three';
-const scene=new T.Scene(),cam=new T.PerspectiveCamera(58,1,.08,850),renderer=new T.WebGLRenderer({antialias:true,alpha:false});
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(58,1,.08,850),renderer=new T.WebGLRenderer({antialias:true,alpha:true});
 const surface=renderer.domElement;
 surface.style.pointerEvents='none';
 c.before(surface);
@@ -421,19 +422,74 @@ const brush=contact.getContext('2d'),haloShade=brush.createRadialGradient(64,64,
 haloShade.addColorStop(0,'#000');haloShade.addColorStop(.64,'#000b');haloShade.addColorStop(1,'#0000');
 brush.fillStyle=haloShade;brush.fillRect(0,0,128,128);shadow.material.map=new T.CanvasTexture(contact);shadow.material.opacity=.86;shadow.scale.set(1.55,1.45,1);
 
-hd.onclick=async()=>{
- if(detailed){detailed.visible=!detailed.visible;lite.visible=!detailed.visible;hd.textContent=lite.visible?'ใช้รถ HD':'ใช้รถเบา';return}
- hd.disabled=true;hd.textContent='กำลังโหลด 26 MB';
- try{
+const picker=document.getElementById('carChoice'),status=document.getElementById('carStatus');
+const poster=document.getElementById('carPoster'),art=document.getElementById('showcar');
+const startButton=document.getElementById('go');
+function disposeCar(root){
+ const resources=new Set();
+ root.traverse(o=>{
+  if(!o.isMesh)return;
+  resources.add(o.geometry);
+  for(const m of [o.material].flat()){
+   resources.add(m);
+   for(const value of Object.values(m))if(value?.isTexture)resources.add(value);
+  }
+ });
+ for(const r of resources){r.dispose();r.image?.close?.()}
+}
+async function loadCar(id,signal){
  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
- const model=(await new GLTFLoader().loadAsync('https://raw.githubusercontent.com/filan214/F1---2026-Car-Details/71fafa72b34bfbed07a01d8bc93b969246e7b4e2/dist/models/qvist-2026-assemblies.glb')).scene;
- model.rotation.y=-Math.PI/2;const bounds=new T.Box3().setFromObject(model),size=bounds.getSize(vec()),center=bounds.getCenter(vec());
- const scale=5.25/size.z;if(!Number.isFinite(scale)||scale<=0)throw Error();
- model.scale.setScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
- detailed=model;car.add(model);lite.visible=false;hd.textContent='ใช้รถเบา'
- }catch{hd.textContent='โหลด HD ไม่ได้ · ลองใหม่'}finally{hd.disabled=false}
-};
+ const data=await readCar(id,signal,Boolean(import.meta.env?.PROD));
+ if(signal.aborted)throw Error('Cancelled');
+ const model=(await new GLTFLoader().parseAsync(data,'')).scene;
+ try{
+  // W11 front axle is on +Z, the track renderer looks toward -Z.
+  model.rotation.y=id==='w11'?Math.PI:-Math.PI/2;
+  const bounds=new T.Box3().setFromObject(model),size=bounds.getSize(vec()),center=bounds.getCenter(vec());
+  const scale=5.25/size.z;
+  if(!Number.isFinite(scale)||scale<=0||size.y<=0||size.x<=0)throw Error('Invalid car dimensions');
+  model.scale.setScalar(scale);
+  model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+  return {model,dispose:()=>disposeCar(model)};
+ }catch(e){disposeCar(model);throw e}
+}
+// Photograph the actual model once per change, sharing the race WebGL context.
+function portrait(model){
+ const studio=new T.Scene(),camera=new T.OrthographicCamera(-1.48,1.48,3.145,-3.145,.1,20);
+ camera.position.set(0,8,2);camera.lookAt(0,.4,0);
+ const key=new T.DirectionalLight(0xffffff,3);key.position.set(-4,6,-3);
+ studio.add(model,key,new T.HemisphereLight(0xffffff,0x8899aa,2));
+ const old=renderer.getSize(new T.Vector2()),ratio=renderer.getPixelRatio();
+ try{
+  renderer.setPixelRatio(1);renderer.setSize(poster.width,poster.height,false);
+  renderer.render(studio,camera);
+  const ctx=poster.getContext('2d');ctx.clearRect(0,0,poster.width,poster.height);
+  ctx.drawImage(surface,0,0);
+ }finally{
+  studio.remove(model);
+  renderer.setPixelRatio(ratio);renderer.setSize(old.x,old.y,false);
+ }
+}
+function applyCar(next){
+ if(next)portrait(next.model);
+ if(detailed){car.remove(detailed.model);detailed.dispose()}
+ detailed=next;
+ if(next)car.add(next.model);
+ lite.visible=!next;
+ art.classList.toggle('custom',!!next);
+}
+const choose=createPicker(loadCar,applyCar,(current,id,state,error)=>{
+ const busy=state==='loading';
+ startButton.disabled=busy;
+ picker.value=busy?id:current;
+ status.textContent=busy?'กำลังโหลด · เลือกรถเบาเพื่อยกเลิก':error?'โหลดไม่สำเร็จ · ใช้คันเดิม':'';
+ if(error)console.warn(error);
+ if(state==='ready')try{localStorage.setItem('spa26.carChoice',JSON.stringify(current))}catch{}
+});
+picker.onchange=()=>choose(picker.value);
 hd.hidden=false;
+if(['w11','concept'].includes(picker.value)&&document.getElementById('graphics').value==='auto')choose(picker.value);
+else picker.value='lite';
 let lastView=-1,oldW=0,oldH=0,lastFrame=null;
 const lastCar=vec(),travel=vec(),cameraTarget=vec(),carTarget=vec();
 window.renderSpa=()=>{

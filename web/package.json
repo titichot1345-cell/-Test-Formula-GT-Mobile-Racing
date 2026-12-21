@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "test": "node test-drive.cjs && node test-cpu.cjs && node test-physics.mjs",
+    "test": "node test-garage.mjs && node test-drive.cjs && node test-cpu.cjs && node test-physics.mjs",
     "test:dist": "node test-dist.mjs",
     "test:browser": "node test-engine.cjs && node test-audio.cjs",
     "build": "npm run typecheck && vite build && node test-build.cjs",
