@@ -21,12 +21,14 @@ func start_race() -> void:
 func set_state(value: String) -> void:
 	if STATES.has(value): _set_state(value)
 func _set_state(value: String) -> void:
+	if state == value: return
 	state=value
 	race_state_changed.emit(state)
 func update_driver(id: String, progress: float, speed_mps: float, compound: String, tyre_age: float, in_pit: bool=false) -> void:
 	if not entries.has(id): return
 	var e: Dictionary=entries[id]
-	if e.finished or e.retired: return
+	if e.finished or e.retired or state not in ["RACING","SAFETY CAR","VIRTUAL SAFETY CAR"]: return
+	if not is_finite(progress) or not is_finite(speed_mps) or not is_finite(tyre_age): return
 	var new_lap:=int(floor(maxf(0.0,progress)))
 	if new_lap>int(e.lap):
 		var completed:=elapsed-float(e.lap_started_at)
@@ -46,6 +48,7 @@ func update_driver(id: String, progress: float, speed_mps: float, compound: Stri
 	entries[id]=e
 	_recalculate_positions()
 func advance_time(delta: float) -> void:
+	if not is_finite(delta) or delta < 0.0: return
 	if state in ["RACING","SAFETY CAR","VIRTUAL SAFETY CAR"]: elapsed+=delta
 	if state != "FINISHED" and not entries.is_empty() and finish_order.size() + _retired_count() >= entries.size(): _set_state("FINISHED")
 func _retired_count() -> int:
@@ -56,6 +59,7 @@ func _retired_count() -> int:
 func retire_driver(id: String) -> void:
 	if not entries.has(id): return
 	var e: Dictionary=entries[id]
+	if e.finished or e.retired: return
 	e.retired=true
 	entries[id]=e
 	_recalculate_positions()
