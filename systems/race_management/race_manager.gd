@@ -11,7 +11,22 @@ var start_countdown := 0.0
 var entries: Dictionary = {}
 var standings: Array[String] = []
 var finish_order: Array[String] = []
-func configure(laps: int) -> void: total_laps = maxi(1,laps)
+var lap_length_m := FormulaGTTrack.lap_length()
+
+func configure(laps: int) -> void:
+	total_laps = maxi(1,laps)
+	# Capture the selected route once. A later menu preview must not change session timing.
+	lap_length_m = FormulaGTTrack.lap_length()
+
+func _split_seconds(ahead: Dictionary, entry: Dictionary) -> float:
+	if bool(entry.finished) and bool(ahead.finished):
+		var classified := float(entry.finished_at) + float(entry.penalty_seconds)
+		return maxf(0.0, classified - float(ahead.finished_at) - float(ahead.penalty_seconds))
+	# Progress includes completed laps. Keep the existing low-speed estimate floor.
+	var laps := maxf(0.0, float(ahead.progress) - float(entry.progress))
+	return laps * lap_length_m / maxf(5.0, float(ahead.speed))
+
+
 func register_driver(id: String, driver_name: String, team: String, grid_position: int, is_player: bool = false) -> void:
 	if entries.has(id): return
 	entries[id]={"id":id,"name":driver_name,"team":team,"grid":maxi(1,grid_position),"position":maxi(1,grid_position),"is_player":is_player,"progress":0.0,"lap":0,"speed":0.0,"last_lap":0.0,"best_lap":0.0,"lap_started_at":0.0,"pit":false,"retired":false,"finished":false,"finished_at":-1.0,"penalty_seconds":0.0,"compound":"C3","tyre_age":0.0}
@@ -102,19 +117,13 @@ func _recalculate_positions() -> void:
 	standings_changed.emit(standings.duplicate())
 func get_gap_seconds(id: String) -> float:
 	if not entries.has(id) or standings.is_empty() or id==standings[0]: return 0.0
-	var leader: Dictionary=entries[standings[0]]
-	var e: Dictionary=entries[id]
-	if bool(e.finished) and bool(leader.finished): return maxf(0.0,float(e.finished_at)+float(e.penalty_seconds)-float(leader.finished_at)-float(leader.penalty_seconds))
-	var distance:=maxf(0.0,float(leader.progress)-float(e.progress))*TAU*42.0
-	return distance/maxf(5.0,float(leader.speed))
+	return _split_seconds(entries[standings[0]],entries[id])
+
 func get_interval_seconds(id: String) -> float:
-	var index:=standings.find(id)
-	if index<=0: return 0.0
-	var ahead: Dictionary=entries[standings[index-1]]
-	var e: Dictionary=entries[id]
-	if bool(e.finished) and bool(ahead.finished): return maxf(0.0,float(e.finished_at)+float(e.penalty_seconds)-float(ahead.finished_at)-float(ahead.penalty_seconds))
-	var distance:=maxf(0.0,float(ahead.progress)-float(e.progress))*TAU*42.0
-	return distance/maxf(5.0,float(ahead.speed))
+	var index := standings.find(id)
+	if index <= 0: return 0.0
+	return _split_seconds(entries[standings[index-1]],entries[id])
+
 func get_standings() -> Array:
 	var result: Array=[]
 	for id in standings:
