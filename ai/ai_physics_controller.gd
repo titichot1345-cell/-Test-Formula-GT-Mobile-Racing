@@ -2,6 +2,7 @@ extends RefCounted
 class_name FormulaGTAIPhysicsController
 
 const Vehicle = preload("res://systems/physics/vehicle/formula_gt_vehicle.gd")
+const SpeedProfile = preload("res://ai/ai_speed_profile.gd")
 const WHEEL_IDS := ["FL", "FR", "RL", "RR"]
 const WHEELBASE_M := 2.84
 const MAX_STEER_RAD := 0.42
@@ -9,6 +10,8 @@ const MIN_LOOKAHEAD_M := 7.0
 const MAX_LOOKAHEAD_M := 24.0
 
 var vehicle: FormulaGTVehicle
+var speed_profile := SpeedProfile.new()
+var last_speed_profile: Dictionary = {}
 var progress := 0.0
 var lane_offset := 0.0
 var throttle := 0.0
@@ -29,7 +32,7 @@ func reset_at(track_progress: float, requested_lane_offset: float = 0.0) -> void
 	steer = 0.0
 	last_controls = {"throttle": 0.0, "brake": 0.0, "steer": 0.0}
 
-func calculate_controls(target_speed_mps: float) -> Dictionary:
+func calculate_controls(target_speed_mps: float, grip_scale: float = 1.0) -> Dictionary:
 	if vehicle == null or not is_finite(target_speed_mps):
 		return _zero_controls()
 	var chassis := vehicle.state
@@ -49,10 +52,19 @@ func calculate_controls(target_speed_mps: float) -> Dictionary:
 	# positive steer rotates the front-wheel heading toward that side.
 	var curvature := 2.0 * local_target.x / distance_squared
 	steer = clampf(atan(WHEELBASE_M * curvature), -MAX_STEER_RAD, MAX_STEER_RAD)
-	var speed_error := maxf(0.0, target_speed_mps) - speed_mps
+	last_speed_profile = speed_profile.evaluate(progress, lane_offset, target_speed_mps, grip_scale)
+	if not bool(last_speed_profile.get("valid", false)):
+		return _zero_controls()
+	var profiled_target_speed := float(last_speed_profile.target_speed_mps)
+	var speed_error := profiled_target_speed - speed_mps
 	throttle = clampf(speed_error / 8.0, 0.0, 1.0)
 	brake = clampf(-speed_error / 10.0, 0.0, 1.0)
-	last_controls = {"throttle": throttle, "brake": brake, "steer": steer}
+	last_controls = {
+		"throttle": throttle,
+		"brake": brake,
+		"steer": steer,
+		"target_speed_mps": profiled_target_speed
+	}
 	return last_controls.duplicate()
 
 func step(
@@ -70,7 +82,12 @@ func step(
 	if not is_finite(delta_seconds) or delta_seconds <= 0.0 or delta_seconds > 0.05:
 		return false
 
-	var controls := calculate_controls(target_speed_mps)
+	var grip_total := 0.0
+	for id in WHEEL_IDS:
+		var wheel_state: Dictionary = tyres.wheels.get(id, {})
+		grip_total += float(wheel_state.get("grip", 1.0))
+	var grip_scale := clampf(grip_total / float(WHEEL_IDS.size()), 0.15, 1.2)
+	var controls := calculate_controls(target_speed_mps, grip_scale)
 	var current_speed := vehicle.horizontal_speed()
 	tyres.update(
 		delta_seconds,
