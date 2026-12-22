@@ -62,7 +62,7 @@ func calculate_controls(target_speed_mps: float, grip_scale: float = 1.0) -> Dic
 			profile_refresh_timer = PROFILE_REFRESH_INTERVAL_SECONDS
 	if not bool(last_speed_profile.get("valid", false)):
 		return _zero_controls()
-	var profiled_target_speed := float(last_speed_profile.target_speed_mps)
+	var profiled_target_speed := minf(float(last_speed_profile.target_speed_mps), target_speed_mps)
 	var speed_error := profiled_target_speed - speed_mps
 	throttle = clampf(speed_error / 8.0, 0.0, 1.0)
 	brake = clampf(-speed_error / 10.0, 0.0, 1.0)
@@ -87,6 +87,10 @@ func step(
 	if vehicle == null or tyres == null or weather == null:
 		return false
 	if not is_finite(delta_seconds) or delta_seconds <= 0.0 or delta_seconds > 0.05:
+		return false
+	if not is_finite(target_speed_mps) or target_speed_mps < 0.0:
+		return false
+	if not is_finite(ers) or not is_finite(speed_limit_mps) or speed_limit_mps < 0.0:
 		return false
 
 	profile_refresh_timer = maxf(0.0, profile_refresh_timer - delta_seconds)
