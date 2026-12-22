@@ -266,6 +266,24 @@ async function dispatchReadOnlyCommand(
     };
   }
 
+  const pending = await env.DB.prepare(
+    `SELECT COUNT(*) AS count FROM commands
+      WHERE device_id = ?
+        AND status IN ('pending', 'dispatched')
+        AND expires_at_ms > ?`,
+  )
+    .bind(deviceId, now)
+    .first<{ count: number }>();
+
+  if ((pending?.count ?? 0) >= 3) {
+    return {
+      ok: false,
+      device_id: deviceId,
+      error: "device_queue_full",
+      detail: "This device already has three pending or dispatched commands.",
+    };
+  }
+
   const commandId = crypto.randomUUID();
   await env.DB.prepare(
     `INSERT INTO commands
@@ -295,11 +313,23 @@ async function dispatchReadOnlyCommand(
       try {
         const parsed: unknown = JSON.parse(command.result_json);
         if (typeof parsed === "object" && parsed !== null) {
+          const deviceResult = parsed as { ok?: unknown; data?: unknown; error?: unknown };
+          if (deviceResult.ok !== true) {
+            return {
+              ok: false,
+              device_id: deviceId,
+              command: commandName,
+              error:
+                typeof deviceResult.error === "string"
+                  ? deviceResult.error
+                  : "device_command_failed",
+            };
+          }
           return {
             ok: true,
             device_id: deviceId,
             command: commandName,
-            result: parsed,
+            result: deviceResult.data ?? {},
           };
         }
       } catch {
