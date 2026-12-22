@@ -57,10 +57,10 @@ The Godot client connects to a relay using WebSocket. The server must provide a 
 3. The relay may send an allow-listed command:
 
 ```json
-{"type":"command","id":"unique-request-id","name":"get_project_info"}
+{"type":"command","id":"unique-request-id","target_device_id":"chromebook","name":"get_project_info"}
 ```
 
-4. The client returns:
+4. Set `target_device_id` to `chromebook`, `android`, or `both`. The client rejects commands not addressed to its selected device. The relay should route requests to one device by default and only broadcast when `both` is explicitly requested.\n\nThe client returns:
 
 ```json
 {
