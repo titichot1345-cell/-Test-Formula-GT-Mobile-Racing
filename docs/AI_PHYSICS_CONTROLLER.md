@@ -11,7 +11,9 @@ Create an original AI control path that drives the same sprung 6-DoF vehicle mod
 - `ai/ai_physics_controller.gd` owns a `FormulaGTVehicle` instance and exposes a fixed-step `step()` method.
 - A pure-pursuit target is sampled ahead on the active `FormulaGTTrack` line. Lookahead distance grows with speed and is bounded to avoid unbounded path queries.
 - Steering is derived from target position in chassis-local coordinates and clamped to the vehicle's existing steering limit.
-- A proportional speed controller produces bounded throttle and brake commands.
+- The track-aware speed profile samples curvature up to 90 m ahead, estimates corner-speed limits, and propagates braking constraints backward from upcoming corners.
+- The profile accepts the current average tyre grip as an input; its lateral-acceleration and braking values remain explicit gameplay estimates, not measured real-world data.
+- A proportional speed controller produces bounded throttle and brake commands from the profiled target speed.
 - The existing `TyreManager` updates per-wheel grip using the previous chassis contact loads and slip estimates. Those wheel-specific grip values are passed to the same `FormulaGTVehicle.step()` used by the player.
 - Progress is projected from the simulated chassis position after each successful physics step.
 
