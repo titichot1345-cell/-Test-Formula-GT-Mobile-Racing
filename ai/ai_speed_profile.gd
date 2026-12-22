@@ -30,17 +30,19 @@ func evaluate(
 
 	var effective_lateral_accel := lateral_accel_limit_mps2 * clampf(grip_scale, 0.15, 1.2)
 	var sample_count := maxi(2, ceili(horizon_m / sample_spacing_m))
-	var samples: Array[Dictionary] = []
 	var sample_progress := fposmod(start_progress, 1.0)
 	var distance_ahead := 0.0
 	var minimum_corner_speed := max_speed_mps
 	var maximum_curvature := 0.0
+	var allowed_speed := max_speed_mps
 
 	for index in range(sample_count + 1):
 		var metres_per_progress := maxf(
 			1.0,
 			FormulaGTTrack.distance_scale(sample_progress, lane_offset)
 		)
+		if not is_finite(metres_per_progress) or metres_per_progress <= 0.0:
+			return _invalid_profile()
 		var half_delta_progress := (sample_spacing_m * 0.5) / metres_per_progress
 		var tangent_before := FormulaGTTrack.tangent_at(
 			sample_progress - half_delta_progress,
@@ -50,6 +52,13 @@ func evaluate(
 			sample_progress + half_delta_progress,
 			lane_offset
 		)
+		if (
+			not tangent_before.is_finite()
+			or not tangent_after.is_finite()
+			or tangent_before.length_squared() < 0.000001
+			or tangent_after.length_squared() < 0.000001
+		):
+			return _invalid_profile()
 		var curvature := tangent_before.angle_to(tangent_after) / sample_spacing_m
 		if not is_finite(curvature):
 			return _invalid_profile()
@@ -58,34 +67,28 @@ func evaluate(
 			max_speed_mps,
 			sqrt(effective_lateral_accel / maxf(curvature, CURVATURE_EPSILON))
 		)
-		samples.append({
-			"distance_m": distance_ahead,
-			"corner_speed_mps": corner_speed,
-			"curvature_per_m": curvature
-		})
 		minimum_corner_speed = minf(minimum_corner_speed, corner_speed)
 		maximum_curvature = maxf(maximum_curvature, curvature)
 
-		distance_ahead += sample_spacing_m
-		sample_progress += sample_spacing_m / metres_per_progress
-
-	var allowed_speed := max_speed_mps
-	for sample in samples:
-		var corner_speed := float(sample.corner_speed_mps)
-		var distance := float(sample.distance_m)
-		# Back-propagate a braking envelope from every upcoming corner.
+		# Back-propagate the braking envelope without allocating per-sample objects.
 		var braking_envelope := sqrt(
 			corner_speed * corner_speed
-			+ 2.0 * braking_decel_mps2 * distance
+			+ 2.0 * braking_decel_mps2 * distance_ahead
 		)
 		allowed_speed = minf(allowed_speed, braking_envelope)
+
+		distance_ahead += sample_spacing_m
+		sample_progress = fposmod(
+			sample_progress + sample_spacing_m / metres_per_progress,
+			1.0
+		)
 
 	return {
 		"valid": true,
 		"target_speed_mps": clampf(allowed_speed, 0.0, max_speed_mps),
 		"minimum_corner_speed_mps": minimum_corner_speed,
 		"maximum_curvature_per_m": maximum_curvature,
-		"sample_count": samples.size(),
+		"sample_count": sample_count + 1,
 		"horizon_m": horizon_m,
 		"grip_scale": clampf(grip_scale, 0.15, 1.2)
 	}
