@@ -1,0 +1,28 @@
+extends SceneTree
+
+func _initialize() -> void:
+	var profile := FormulaGTAISpeedProfile.new()
+
+	FormulaGTTrack.set_layout(0)
+	var oval := profile.evaluate(0.0, 0.0, 60.0)
+	assert(bool(oval.valid))
+	assert(float(oval.target_speed_mps) > 20.0)
+	assert(float(oval.target_speed_mps) < 24.0)
+	assert(float(oval.target_speed_mps) <= 60.0)
+	assert(int(oval.sample_count) > 10)
+
+	var wet_oval := profile.evaluate(0.0, 0.0, 60.0, 0.5)
+	assert(bool(wet_oval.valid))
+	assert(float(wet_oval.target_speed_mps) < float(oval.target_speed_mps))
+
+	FormulaGTTrack.set_layout(2)
+	var technical := profile.evaluate(0.0, 0.0, 60.0)
+	assert(bool(technical.valid))
+	assert(float(technical.target_speed_mps) > 0.0)
+	assert(float(technical.target_speed_mps) <= 60.0)
+	assert(float(technical.maximum_curvature_per_m) > 0.0)
+
+	var invalid := profile.evaluate(0.0, 0.0, 60.0, 0.0)
+	assert(not bool(invalid.valid))
+	print("AI speed profile regression passed")
+	quit()
