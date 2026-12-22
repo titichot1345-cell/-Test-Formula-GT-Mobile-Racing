@@ -7,8 +7,6 @@ CREATE TABLE IF NOT EXISTS devices (
     last_seen_ms INTEGER NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_devices_last_seen
-    ON devices(last_seen_ms);
 
 CREATE TABLE IF NOT EXISTS commands (
     id TEXT PRIMARY KEY,
