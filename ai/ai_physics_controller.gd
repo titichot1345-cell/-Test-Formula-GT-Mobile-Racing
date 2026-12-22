@@ -45,10 +45,10 @@ func calculate_controls(target_speed_mps: float) -> Dictionary:
 	var local_target := chassis.orientation_world_from_body.inverse() * (target_point - chassis.position_world_m)
 	var distance_squared := maxf(1.0, local_target.length_squared())
 
-	# Pure-pursuit curvature. Steering sign is inverted to match the vehicle's
-	# front-wheel convention (positive steer rotates the wheel heading left).
+	# Pure-pursuit curvature. Positive local X is to the vehicle's right;
+	# positive steer rotates the front-wheel heading toward that side.
 	var curvature := 2.0 * local_target.x / distance_squared
-	steer = clampf(-atan(WHEELBASE_M * curvature), -MAX_STEER_RAD, MAX_STEER_RAD)
+	steer = clampf(atan(WHEELBASE_M * curvature), -MAX_STEER_RAD, MAX_STEER_RAD)
 	var speed_error := maxf(0.0, target_speed_mps) - speed_mps
 	throttle = clampf(speed_error / 8.0, 0.0, 1.0)
 	brake = clampf(-speed_error / 10.0, 0.0, 1.0)
