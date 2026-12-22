@@ -1,0 +1,4 @@
+# Copy to .dev.vars locally. Never commit the real .dev.vars file.
+MCP_BEARER_TOKEN=replace_with_a_random_32_byte_or_longer_secret
+CHROMEBOOK_DEVICE_TOKEN=replace_with_a_different_random_32_byte_or_longer_secret
+ANDROID_DEVICE_TOKEN=replace_with_another_random_32_byte_or_longer_secret
