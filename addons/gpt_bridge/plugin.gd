@@ -124,11 +124,13 @@ func _make_label(value: String) -> Label:
 func _create_network_nodes() -> void:
 	_poll_http = HTTPRequest.new()
 	_poll_http.timeout = REQUEST_TIMEOUT_SECONDS
+	_poll_http.body_size_limit = 16384
 	_poll_http.request_completed.connect(_on_poll_completed)
 	add_child(_poll_http)
 
 	_result_http = HTTPRequest.new()
 	_result_http.timeout = REQUEST_TIMEOUT_SECONDS
+	_result_http.body_size_limit = 16384
 	_result_http.request_completed.connect(_on_result_completed)
 	add_child(_result_http)
 
@@ -385,14 +387,14 @@ func _on_disconnect_pressed() -> void:
 
 func _stop_bridge() -> void:
 	_running = false
-	_poll_pending = false
-	_result_pending = false
 	if _poll_timer != null:
 		_poll_timer.stop()
-	if _poll_http != null:
+	if _poll_pending and _poll_http != null:
 		_poll_http.cancel_request()
-	if _result_http != null:
+	if _result_pending and _result_http != null:
 		_result_http.cancel_request()
+	_poll_pending = false
+	_result_pending = false
 	_relay_base_url = ""
 	_device_token = ""
 	if _connect_button != null:
