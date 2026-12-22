@@ -487,11 +487,7 @@ export default {
 
     if (url.pathname === "/device/poll" && request.method === "POST") {
       try {
-        const response = await handleDevicePoll(request, env);
-        return new Response(response.body, {
-          status: response.status,
-          headers: { ...Object.fromEntries(response.headers), "access-control-allow-origin": origin },
-        });
+        return await handleDevicePoll(request, env);
       } catch {
         return json({ ok: false, error: "device_poll_failed" }, 500, origin);
       }
@@ -499,11 +495,7 @@ export default {
 
     if (url.pathname === "/device/result" && request.method === "POST") {
       try {
-        const response = await handleDeviceResult(request, env);
-        return new Response(response.body, {
-          status: response.status,
-          headers: { ...Object.fromEntries(response.headers), "access-control-allow-origin": origin },
-        });
+        return await handleDeviceResult(request, env);
       } catch {
         return json({ ok: false, error: "device_result_failed" }, 500, origin);
       }
