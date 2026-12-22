@@ -21,7 +21,7 @@ func evaluate(
 ) -> Dictionary:
 	if not is_finite(start_progress) or not is_finite(lane_offset):
 		return _invalid_profile()
-	if not is_finite(max_speed_mps) or max_speed_mps <= 0.0:
+	if not is_finite(max_speed_mps) or max_speed_mps < 0.0:
 		return _invalid_profile()
 	if not is_finite(grip_scale) or grip_scale <= 0.0:
 		return _invalid_profile()
