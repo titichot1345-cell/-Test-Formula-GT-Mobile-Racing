@@ -11,6 +11,8 @@ func _initialize() -> void:
 	assert(float(controls.brake) >= 0.0 and float(controls.brake) <= 1.0)
 	assert(absf(float(controls.steer)) <= FormulaGTAIPhysicsController.MAX_STEER_RAD)
 	assert(is_finite(float(controls.steer)))
+	# At the oval's start point the racing line bends toward local +X (right).
+	assert(float(controls.steer) > 0.0)
 
 	var initial_position: Vector3 = controller.vehicle.state.position_world_m
 	var dt := 1.0 / 240.0
