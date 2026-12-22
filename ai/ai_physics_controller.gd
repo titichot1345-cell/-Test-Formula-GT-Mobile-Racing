@@ -8,10 +8,12 @@ const WHEELBASE_M := 2.84
 const MAX_STEER_RAD := 0.42
 const MIN_LOOKAHEAD_M := 7.0
 const MAX_LOOKAHEAD_M := 24.0
+const PROFILE_REFRESH_INTERVAL_SECONDS := 0.05
 
 var vehicle: FormulaGTVehicle
 var speed_profile := SpeedProfile.new()
 var last_speed_profile: Dictionary = {}
+var profile_refresh_timer := 0.0
 var progress := 0.0
 var lane_offset := 0.0
 var throttle := 0.0
@@ -23,6 +25,7 @@ func reset_at(track_progress: float, requested_lane_offset: float = 0.0) -> void
 	progress = fposmod(track_progress, 1.0)
 	lane_offset = clampf(requested_lane_offset, -3.5, 3.5)
 	last_speed_profile = {}
+	profile_refresh_timer = 0.0
 	vehicle = Vehicle.new()
 	var start_position := FormulaGTTrack.line_point(progress, lane_offset, 0.494)
 	var tangent := FormulaGTTrack.tangent_at(progress, lane_offset)
@@ -53,7 +56,10 @@ func calculate_controls(target_speed_mps: float, grip_scale: float = 1.0) -> Dic
 	# positive steer rotates the front-wheel heading toward that side.
 	var curvature := 2.0 * local_target.x / distance_squared
 	steer = clampf(atan(WHEELBASE_M * curvature), -MAX_STEER_RAD, MAX_STEER_RAD)
-	last_speed_profile = speed_profile.evaluate(progress, lane_offset, target_speed_mps, grip_scale)
+	if profile_refresh_timer <= 0.0 or last_speed_profile.is_empty():
+		last_speed_profile = speed_profile.evaluate(progress, lane_offset, target_speed_mps, grip_scale)
+		if bool(last_speed_profile.get("valid", false)):
+			profile_refresh_timer = PROFILE_REFRESH_INTERVAL_SECONDS
 	if not bool(last_speed_profile.get("valid", false)):
 		return _zero_controls()
 	var profiled_target_speed := float(last_speed_profile.target_speed_mps)
@@ -83,6 +89,7 @@ func step(
 	if not is_finite(delta_seconds) or delta_seconds <= 0.0 or delta_seconds > 0.05:
 		return false
 
+	profile_refresh_timer = maxf(0.0, profile_refresh_timer - delta_seconds)
 	var grip_total := 0.0
 	for id in WHEEL_IDS:
 		var wheel_state: Dictionary = tyres.wheels.get(id, {})
