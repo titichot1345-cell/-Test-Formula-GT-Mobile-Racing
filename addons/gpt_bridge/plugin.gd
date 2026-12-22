@@ -178,7 +178,7 @@ func _on_disconnect_pressed() -> void:
 func _is_endpoint_allowed(endpoint: String) -> bool:
 	if endpoint.begins_with("wss://"):
 		return true
-	return endpoint.begins_with("ws://localhost") or endpoint.begins_with("ws://127.0.0.1")
+	return endpoint == "ws://localhost" or endpoint.begins_with("ws://localhost:") or endpoint.begins_with("ws://localhost/") or endpoint == "ws://127.0.0.1" or endpoint.begins_with("ws://127.0.0.1:") or endpoint.begins_with("ws://127.0.0.1/")
 
 
 func _device_id() -> String:
@@ -220,7 +220,13 @@ func _process(_delta: float) -> void:
 				"pairing_token": _token_input.text.strip_edges()
 			})
 			_hello_sent = true
+			_set_status("Authenticating…")
 			_append_log("WebSocket open; waiting for relay authentication.")
+		if not _authenticated and Time.get_ticks_msec() - _connect_started_ms > AUTH_TIMEOUT_MS:
+			_append_log("Relay authentication timed out.")
+			_disconnect_peer()
+			_set_status("Authentication timed out")
+			return
 		_read_incoming_packets()
 		return
 
@@ -302,6 +308,12 @@ func _handle_command(message: Dictionary) -> void:
 	var command_id := str(message.get("id", ""))
 	if command_id.is_empty() or command_id.length() > 128:
 		_append_log("Rejected command with invalid ID.")
+		return
+
+	var target_device := str(message.get("target_device_id", ""))
+	if target_device != _device_id() and target_device != "both":
+		_send_result(command_id, false, {}, "wrong_target_device")
+		_append_log("Rejected command not addressed to this device.")
 		return
 
 	var command_name := str(message.get("name", ""))
