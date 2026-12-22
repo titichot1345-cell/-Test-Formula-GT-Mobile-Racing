@@ -22,6 +22,19 @@ func _initialize() -> void:
 	assert(float(technical.target_speed_mps) <= 60.0)
 	assert(float(technical.maximum_curvature_per_m) > 0.0)
 
+	FormulaGTTrack.set_layout(1)
+	var double_bend := profile.evaluate(0.0, 0.0, 60.0)
+	assert(bool(double_bend.valid))
+	assert(float(double_bend.target_speed_mps) > 0.0)
+	assert(float(double_bend.target_speed_mps) <= 60.0)
+
+	FormulaGTTrack.set_layout(3)
+	if FormulaGTTrack.is_spa():
+		var spa_profile := profile.evaluate(0.0, 0.0, 60.0)
+		assert(bool(spa_profile.valid))
+		assert(float(spa_profile.target_speed_mps) > 0.0)
+		assert(float(spa_profile.target_speed_mps) <= 60.0)
+
 	var invalid := profile.evaluate(0.0, 0.0, 60.0, 0.0)
 	assert(not bool(invalid.valid))
 	print("AI speed profile regression passed")
