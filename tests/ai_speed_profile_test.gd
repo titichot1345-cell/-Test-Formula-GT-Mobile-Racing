@@ -35,7 +35,13 @@ func _initialize() -> void:
 		assert(float(spa_profile.target_speed_mps) > 0.0)
 		assert(float(spa_profile.target_speed_mps) <= 60.0)
 
-	var invalid := profile.evaluate(0.0, 0.0, 60.0, 0.0)
-	assert(not bool(invalid.valid))
+	var stop_profile := profile.evaluate(0.0, 0.0, 0.0)
+	assert(bool(stop_profile.valid))
+	assert(is_zero_approx(float(stop_profile.target_speed_mps)))
+
+	var invalid_grip := profile.evaluate(0.0, 0.0, 60.0, 0.0)
+	assert(not bool(invalid_grip.valid))
+	var invalid_speed := profile.evaluate(0.0, 0.0, -1.0)
+	assert(not bool(invalid_speed.valid))
 	print("AI speed profile regression passed")
 	quit()
