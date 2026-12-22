@@ -1,0 +1,6 @@
+# Copy this file to .dev.vars for local development.
+# Use separate random hex tokens of at least 32 bytes for each entry.
+# Never commit .dev.vars or paste secrets into chat / GitHub.
+MCP_BEARER_TOKEN=replace_with_64_or_more_random_hex_characters
+CHROMEBOOK_DEVICE_TOKEN=use_a_different_64_or_more_random_hex_token
+ANDROID_DEVICE_TOKEN=use_another_64_or_more_random_hex_token
