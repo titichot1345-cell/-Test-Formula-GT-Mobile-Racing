@@ -20,6 +20,8 @@ Estimate a safe target speed from the active track path ahead of the AI vehicle.
 - Look-ahead horizon: 90 m.
 - Sample spacing: 3 m.
 - Grip scale is supplied by the caller and clamped to a conservative supported range.
+- The controller refreshes the sampled profile every 50 ms (20 Hz) while the chassis still advances at the existing 240 Hz simulation step, reducing per-frame allocations and path queries on mobile.
+- A zero target speed is valid and produces a braking target; negative speeds and invalid grip inputs are rejected.
 
 These values must be calibrated against the project's own vehicle model and validated on every track. They must not be described as official FIA, Pirelli, or real-car measurements.
 
