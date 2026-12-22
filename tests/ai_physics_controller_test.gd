@@ -17,6 +17,14 @@ func _initialize() -> void:
 	# At the oval's start point the racing line bends toward local +X (right).
 	assert(float(controls.steer) > 0.0)
 
+	controller.vehicle.state.linear_velocity_world_mps = (
+		controller.vehicle.state.orientation_world_from_body * Vector3.FORWARD * 10.0
+	)
+	var stop_controls := controller.calculate_controls(0.0)
+	assert(is_zero_approx(float(stop_controls.throttle)))
+	assert(float(stop_controls.brake) > 0.8)
+	controller.vehicle.state.linear_velocity_world_mps = Vector3.ZERO
+
 	var initial_position: Vector3 = controller.vehicle.state.position_world_m
 	var dt := 1.0 / 240.0
 	for i in range(240):
