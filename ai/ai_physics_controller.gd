@@ -20,8 +20,9 @@ var steer := 0.0
 var last_controls: Dictionary = {}
 
 func reset_at(track_progress: float, requested_lane_offset: float = 0.0) -> void:
-	progress = track_progress
+	progress = fposmod(track_progress, 1.0)
 	lane_offset = clampf(requested_lane_offset, -3.5, 3.5)
+	last_speed_profile = {}
 	vehicle = Vehicle.new()
 	var start_position := FormulaGTTrack.line_point(progress, lane_offset, 0.494)
 	var tangent := FormulaGTTrack.tangent_at(progress, lane_offset)
