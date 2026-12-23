@@ -67,7 +67,6 @@ var circuit_index := 0
 var rain_mode := 0
 
 const TYRE_NAMES := ["C1", "C2", "C3", "C4", "C5", "INTERMEDIATE", "FULL WET"]
-const TYRE_COLOURS := [Color(0.9, 0.08, 0.08), Color(0.95, 0.75, 0.08), Color(0.95, 0.95, 0.95), Color(0.12, 0.72, 0.28), Color(0.08, 0.35, 0.9)]
 
 var speed := 0.0
 var steering := 0.0
@@ -510,20 +509,6 @@ func _add_top_button(parent: Control, caption: String, offset: Vector2, button_s
 	button.pressed.connect(_set_control.bind(action, true))
 	parent.add_child(button)
 
-func _add_touch_button(parent: Control, caption: String, offset: Vector2, button_size: Vector2, action: String) -> void:
-	var button := Button.new()
-	button.text = caption
-	button.size = button_size
-	button.anchor_left = 0.0 if offset.x >= 0.0 else 1.0
-	button.anchor_right = button.anchor_left
-	button.anchor_top = 1.0
-	button.anchor_bottom = 1.0
-	button.position = offset
-	button.add_theme_font_size_override("font_size", 19)
-	button.button_down.connect(_set_control.bind(action, true))
-	button.button_up.connect(_set_control.bind(action, false))
-	parent.add_child(button)
-
 func _on_touch_control_changed(state: Dictionary) -> void:
 	if state.has("action"):
 		var action := String(state["action"])
@@ -652,11 +637,6 @@ func _update_gear() -> void:
 	if not manual_gear_enabled:
 		gear = Drive.auto_gear(forward_mps, gear)
 	engine_rpm = Drive.rpm(forward_mps, gear)
-
-func _format_time(value: float) -> String:
-	var minutes := int(value / 60.0)
-	var seconds := fmod(value, 60.0)
-	return "%02d:%06.3f" % [minutes, seconds]
 
 func _physics_process(delta: float) -> void:
 	if race_manager.state=="RACE START":
