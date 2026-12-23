@@ -158,3 +158,13 @@ Updated: 2026-12-11
 - bash tests/run_local_checks.sh returned 0 for 19 Godot scripts including new runtime GLTFDocument import (101 meshes and 1188763 triangles), Spa integration at 12.7 m/s, fixed 60 launch over 360 frames and two Python checks. No skipped tests. Android hardware NOT TESTED. Cold load and memory remain high, including about 220 MB of base RGBA texture data before mipmaps.
 - GitHub Pages build and deployment run 50926235081 succeeded. Downloaded all 38 public files from https://titichot1345-cell.github.io/-Test-Formula-GT-Mobile-Racing/godot/ and verified SHA-256 against local release, including all 27 original Spa parts. Total 171,453,491 bytes. Public index also matched without a query string.
 - Cloud browser reached the public game shell but reported "WebGL2 - Check web browser configuration and hardware support". No browser driving or Android runtime pass claimed. Use a WebGL 2 capable device for the next verification.
+
+
+## 2026-12-23 — Static dead-code cleanup
+
+- Branch: `perf/cleanup-unused-code-20261223` (based on the inspected `main` tree at `731f35a`).
+- Removed unused `TYRE_COLOURS`, `_add_touch_button()` and `_format_time()` from `scripts/main.gd`. Repository-wide search found no call sites for the two helpers; `_set_control()` was retained because the live top HUD buttons call it.
+- Removed `systems/tyre_system/tyre_telemetry.gd`; repository-wide search found only its own class definition and no preload, instantiation or method calls.
+- Preserved `TyreStrategy` (used by the dashboard), `TyreDamage` (used by opponent-contact handling), and the seven tyre JSON definitions (loaded by `TyreManager`). Preserved the Spa binary parts because the editor installer and browser loader reconstruct and verify the 161,370,096-byte circuit model from them.
+- No track assets, physics code, input handling, race management, dashboard behavior, or test files were removed.
+- Validation performed in this change: repository-wide symbol searches and static source checks only. Godot parser/runtime, complete headless suite, Android device, and browser/WebGL tests were **not run** for this cleanup. Re-run `bash tests/run_local_checks.sh` on a complete Godot 4.8 checkout before merging.
