@@ -253,7 +253,7 @@ func _input(event: InputEvent) -> void:
 			return
 		if (event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.pressed):
 			_toggle_settings()
-			return
+		return
 	if event is InputEventScreenTouch:
 		# Only screen drags carry pressure. Use the default pedal value at contact.
 		_begin_touch(event.index, event.position)
@@ -266,7 +266,7 @@ func _input(event: InputEvent) -> void:
 			_end_touch(-1)
 	elif event is InputEventMouseMotion and active_touches.has(-1):
 		_move_touch(-1, event.position)
-	elif event is InputEventJoypadButton and event.pressed and steering_mode == "controller":
+	elif event is InputEventJoypadButton and event.pressed and steering_mode == "controller" and not layout_edit_mode:
 		if event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
 			manual_gear_enabled = true
 			control_changed.emit({"action": "gear_up"})

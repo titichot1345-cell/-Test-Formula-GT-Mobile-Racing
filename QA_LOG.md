@@ -166,3 +166,9 @@ Updated: 2026-12-11
 - The test drives the touch handler directly, including an independent pedal and focus loss. No physical touchscreen or Android export tested.
 - Follow-up on f09a257 using synthetic Godot events through `_input` exposed "Invalid access to property or key 'pressure' on a base object of type 'InputEventScreenTouch'." The initial press registered no throttle. Defaulting to full pedal input on contact and reading pressure on drag produced 1.0, 0.45 and 0.0 for press, drag and release in a headless probe.
 - Updated the regression to exercise touch, drag, simultaneous contacts and cancellation through the event handler. Repeated `bash tests/run_local_checks.sh` with Godot 4.8 stable on Linux, all 20 scripts, the 360-frame launch and both Python checks passed.
+
+## 2026-12-30 — Controller shifts while editing touch controls
+
+- Loaded the main scene on Linux with Godot 4.8 stable in headless mode. On 16bfb2b the new viewport input test failed at "Settings must suppress gear shifts".
+- After the fix the scene released the held throttle, ignored a shoulder press in settings and during layout editing, and shifted normally after exiting. `bash tests/run_local_checks.sh` passed all 21 Godot scripts, a 360-frame launch and both Python checks.
+- Used synthetic touch and controller events. No physical gamepad, touchscreen or Android export tested.
