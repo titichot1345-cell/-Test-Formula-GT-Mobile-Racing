@@ -40,7 +40,11 @@ class TestControls extends "res://systems/input/touch_control.gd":
 		_input(event)
 
 func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
 	var controls := TestControls.new()
+	root.add_child(controls)
 	controls.set_control_mode("gyro")
 	controls.press(1, "brake")
 	assert(controls.brake > 0.0)
@@ -66,6 +70,19 @@ func _initialize() -> void:
 	controls.shoulder(0)
 	assert(controls.manual_gear_enabled, "The driving pad can still shift")
 	controls.manual_gear_enabled = false
+	controls._toggle_settings()
+	controls.pad_id = 2
+	Input.joy_connection_changed.emit(0, false)
+	Input.joy_connection_changed.emit(2, true)
+	controls._process(0.016)
+	assert(is_zero_approx(controls.throttle) and is_zero_approx(controls.steering))
+	controls._toggle_settings()
+	# A button can arrive before the first unblocked frame polls the axes.
+	controls.shoulder(0)
+	assert(not controls.manual_gear_enabled, "The old pad cannot shift after closing settings")
+	controls.shoulder(2)
+	assert(controls.manual_gear_enabled, "The replacement pad can shift immediately")
+	controls.manual_gear_enabled = false
 	controls.press(7, "brake")
 	assert(is_zero_approx(controls.brake))
 	controls.pad_id = -1
@@ -73,8 +90,20 @@ func _initialize() -> void:
 	assert(controls.steering_mode == "controller")
 	assert(is_zero_approx(controls.throttle) and is_zero_approx(controls.steering))
 	assert(is_zero_approx(controls.brake) and controls.active_touches.is_empty())
-	controls.shoulder(0)
+	controls.shoulder(2)
 	assert(not controls.manual_gear_enabled, "A disconnected pad must not shift from a queued press")
+	controls.press(9, "edit")
+	controls.press(10, "brake")
+	assert(controls.layout_edit_mode and controls.active_touches.has(10))
+	controls.pad_id = 3
+	Input.joy_connection_changed.emit(3, true)
+	assert(controls.active_touches.has(10), "Connecting a pad must not interrupt a layout drag")
+	controls.shoulder(3)
+	assert(not controls.manual_gear_enabled and is_zero_approx(controls.throttle))
+	controls.pad_id = -1
+	Input.joy_connection_changed.emit(3, false)
+	controls.press(11, "edit")
+	assert(not controls.layout_edit_mode)
 	controls.press(8, "brake")
 	assert(controls.brake > 0.0)
 	controls.press(5, "mode")

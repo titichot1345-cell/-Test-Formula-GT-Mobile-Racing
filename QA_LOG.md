@@ -179,3 +179,9 @@ Updated: 2026-12-11
 - In controller mode the touch wheel and pedals now remain usable without a pad. Device changes discard previous holds and keep the saved mode. Covered brake held across mode changes, dragging an old contact, steering and braking together, a simulated pad taking over and disconnecting, and fresh touch after release.
 - Godot 4.8 stable on Linux. The focused regression and bash tests/run_local_checks.sh passed (22 Godot scripts, 360-frame launch, two Python checks). Synthetic axis, touch and device states only. No hardware calibration or Android run.
 - Follow-up on 9893e72 exposed an unselected second pad enabling manual gear mode. Restricted shoulder events to the current driving device and checked that a stale press after disconnect is ignored. Both focused controller tests and all 22 Godot scripts, the 360-frame launch and the two Python checks passed again on Linux. Device IDs and inputs were simulated.
+
+## 2026-12-31 — Switching controllers while an overlay is open
+
+- On 68d07e4 a queued shoulder event from the old controller shifted before the first frame after closing settings. The focused regression failed at "The old pad cannot shift after closing settings".
+- Connection changes now refresh device ownership even while axis polling is blocked. The replacement pad can shift immediately after closing settings. Plugging in a controller during layout editing leaves the edit contact intact.
+- Linux, Godot 4.8 stable, headless. The focused test and bash tests/run_local_checks.sh passed (22 scripts, 360-frame launch, two Python checks). Synthetic connection signals and input only. No physical controller or Android run.

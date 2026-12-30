@@ -59,6 +59,7 @@ func _ready() -> void:
 	_load_layout()
 	_load_settings()
 	_build_settings_panel()
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	_publish_state()
 
 func _process(delta: float) -> void:
@@ -93,12 +94,22 @@ func _connected_pad() -> int:
 func _pad_axis(axis: JoyAxis) -> float:
 	return Input.get_joy_axis(_pad_id, axis)
 
-func _poll_controller() -> void:
+func _on_joy_connection_changed(_device: int, _connected: bool) -> void:
+	# A menu can block axis polling until after the next shoulder event.
+	if steering_mode == "controller":
+		_sync_controller_device()
+
+func _sync_controller_device() -> void:
 	var current := _connected_pad()
 	if current != _pad_id:
 		# Changing input sources must never replay an old pedal or wheel hold.
 		_pad_id = current
-		_clear_driving_input()
+		# Edit contacts move widgets only. Keep an in-progress drag intact.
+		if not layout_edit_mode:
+			_clear_driving_input()
+
+func _poll_controller() -> void:
+	_sync_controller_device()
 	if _pad_id == -1:
 		# Keep the saved controller preference but let touch events drive.
 		return
