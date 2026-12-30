@@ -277,6 +277,9 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and active_touches.has(-1):
 		_move_touch(-1, event.position)
 	elif event is InputEventJoypadButton and event.pressed and steering_mode == "controller" and not layout_edit_mode:
+		# The same device owns steering, pedals and shifting.
+		if _pad_id < 0 or event.device != _pad_id:
+			return
 		if event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
 			manual_gear_enabled = true
 			control_changed.emit({"action": "gear_up"})

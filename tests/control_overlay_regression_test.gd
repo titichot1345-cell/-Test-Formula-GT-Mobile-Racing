@@ -29,7 +29,10 @@ func _run() -> void:
 	assert(controls.settings_visible and is_zero_approx(game.throttle_input))
 	touch(1, pedal, false)
 	controls.steering_mode = "controller"
+	# Simulate the active device for these synchronous viewport events.
+	controls._pad_id = 4
 	var shift := InputEventJoypadButton.new()
+	shift.device = 4
 	shift.button_index = JOY_BUTTON_RIGHT_SHOULDER
 	shift.pressed = true
 	var initial_gear: int = game.gear

@@ -19,6 +19,13 @@ class TestControls extends "res://systems/input/touch_control.gd":
 	func _save_settings() -> void:
 		pass
 
+	func shoulder(device_id: int) -> void:
+		var event := InputEventJoypadButton.new()
+		event.device = device_id
+		event.button_index = JOY_BUTTON_RIGHT_SHOULDER
+		event.pressed = true
+		_input(event)
+
 	func press(id: int, target: String) -> void:
 		var event := InputEventScreenTouch.new()
 		event.index = id
@@ -54,6 +61,11 @@ func _initialize() -> void:
 	controls._process(0.016)
 	assert(controls.steering < 0.0 and is_zero_approx(controls.brake))
 	assert(is_equal_approx(controls.throttle, 0.5) and controls.active_touches.is_empty())
+	controls.shoulder(1)
+	assert(not controls.manual_gear_enabled, "An unselected pad must not shift the car")
+	controls.shoulder(0)
+	assert(controls.manual_gear_enabled, "The driving pad can still shift")
+	controls.manual_gear_enabled = false
 	controls.press(7, "brake")
 	assert(is_zero_approx(controls.brake))
 	controls.pad_id = -1
@@ -61,6 +73,8 @@ func _initialize() -> void:
 	assert(controls.steering_mode == "controller")
 	assert(is_zero_approx(controls.throttle) and is_zero_approx(controls.steering))
 	assert(is_zero_approx(controls.brake) and controls.active_touches.is_empty())
+	controls.shoulder(0)
+	assert(not controls.manual_gear_enabled, "A disconnected pad must not shift from a queued press")
 	controls.press(8, "brake")
 	assert(controls.brake > 0.0)
 	controls.press(5, "mode")
