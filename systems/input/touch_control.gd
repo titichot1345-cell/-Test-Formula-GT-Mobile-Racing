@@ -240,8 +240,9 @@ func _clear_driving_input() -> void:
 func _input(event: InputEvent) -> void:
 	if not _focused or overlay_blocked: return
 	if event.device == InputEvent.DEVICE_ID_EMULATION: return
-	if event is InputEventScreenTouch and not event.pressed:
+	if event is InputEventScreenTouch and (event.canceled or not event.pressed):
 		_end_touch(event.index)
+		return
 	if event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_end_touch(-1)
 	if settings_visible:
@@ -254,10 +255,8 @@ func _input(event: InputEvent) -> void:
 			_toggle_settings()
 			return
 	if event is InputEventScreenTouch:
-		if event.pressed:
-			_begin_touch(event.index, event.position, event.pressure)
-		else:
-			_end_touch(event.index)
+		# Only screen drags carry pressure. Use the default pedal value at contact.
+		_begin_touch(event.index, event.position)
 	elif event is InputEventScreenDrag:
 		_move_touch(event.index, event.position, event.pressure)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
