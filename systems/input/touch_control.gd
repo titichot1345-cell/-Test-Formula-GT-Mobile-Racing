@@ -321,6 +321,11 @@ func _begin_touch(index: int, position: Vector2, raw_pressure: float = 1.0) -> v
 	var action := _hit_test(position)
 	if action == "":
 		return
+	# Only the first finger may move the wheel until it lifts. Pedals remain independent.
+	if action == "steering":
+		for touch in active_touches.values():
+			if touch.get("action") == "steering":
+				return
 	active_touches[index] = {
 		"action": action,
 		"position": position,

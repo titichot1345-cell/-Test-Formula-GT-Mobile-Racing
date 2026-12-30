@@ -158,3 +158,9 @@ Updated: 2026-12-11
 - bash tests/run_local_checks.sh returned 0 for 19 Godot scripts including new runtime GLTFDocument import (101 meshes and 1188763 triangles), Spa integration at 12.7 m/s, fixed 60 launch over 360 frames and two Python checks. No skipped tests. Android hardware NOT TESTED. Cold load and memory remain high, including about 220 MB of base RGBA texture data before mipmaps.
 - GitHub Pages build and deployment run 50926235081 succeeded. Downloaded all 38 public files from https://titichot1345-cell.github.io/-Test-Formula-GT-Mobile-Racing/godot/ and verified SHA-256 against local release, including all 27 original Spa parts. Total 171,453,491 bytes. Public index also matched without a query string.
 - Cloud browser reached the public game shell but reported "WebGL2 - Check web browser configuration and hardware support". No browser driving or Android runtime pass claimed. Use a WebGL 2 capable device for the next verification.
+
+## 2026-12-30 — Virtual wheel touch ownership
+
+- Linux, Godot 4.8 stable, headless. With the new test on 731f35a, `godot --headless --path . --script tests/wheel_touch_regression_test.gd` reported "Assertion failed: A stray finger stole the wheel".
+- After the change, the wheel and touch-control scripts passed. `bash tests/run_local_checks.sh` exited 0 with 20 Godot scripts, a 360-frame fixed-60 launch and both Python database checks.
+- The test drives the touch handler directly, including an independent pedal and focus loss. No physical touchscreen or Android export tested.
