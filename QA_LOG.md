@@ -172,3 +172,9 @@ Updated: 2026-12-11
 - Loaded the main scene on Linux with Godot 4.8 stable in headless mode. On 16bfb2b the new viewport input test failed at "Settings must suppress gear shifts".
 - After the fix the scene released the held throttle, ignored a shoulder press in settings and during layout editing, and shifted normally after exiting. `bash tests/run_local_checks.sh` passed all 21 Godot scripts, a 360-frame launch and both Python checks.
 - Used synthetic touch and controller events. No physical gamepad, touchscreen or Android export tested.
+
+## 2026-12-31 — Controller disconnect and touch fallback
+
+- On d7d103c the new headless test failed at "Missing pad must not disable a fresh brake press". Controller polling had been zeroing the pedals every frame while no pad was connected.
+- In controller mode the touch wheel and pedals now remain usable without a pad. Device changes discard previous holds and keep the saved mode. Covered brake held across mode changes, dragging an old contact, steering and braking together, a simulated pad taking over and disconnecting, and fresh touch after release.
+- Godot 4.8 stable on Linux. The focused regression and bash tests/run_local_checks.sh passed (22 Godot scripts, 360-frame launch, two Python checks). Synthetic axis, touch and device states only. No hardware calibration or Android run.
