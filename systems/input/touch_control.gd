@@ -37,6 +37,7 @@ var anti_spin_level := 0.25
 var pedal_slide_sensitivity := 1.0
 var gyro_steering := 0.0
 var controller_steering := 0.0
+var _pad_id := -1
 var throttle := 0.0
 var brake := 0.0
 var steering := 0.0
@@ -58,6 +59,7 @@ func _ready() -> void:
 	_load_layout()
 	_load_settings()
 	_build_settings_panel()
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	_publish_state()
 
 func _process(delta: float) -> void:
@@ -82,25 +84,44 @@ func _process(delta: float) -> void:
 func _trigger_value(raw_value: float) -> float:
 	return clampf(raw_value, 0.0, 1.0)
 
+func _uses_touch_wheel() -> bool:
+	return steering_mode == "wheel" or (steering_mode == "controller" and _pad_id == -1)
+
+func _connected_pad() -> int:
+	var devices := Input.get_connected_joypads()
+	return -1 if devices.is_empty() else devices[0]
+
+func _pad_axis(axis: JoyAxis) -> float:
+	return Input.get_joy_axis(_pad_id, axis)
+
+func _on_joy_connection_changed(_device: int, _connected: bool) -> void:
+	# A menu can block axis polling until after the next shoulder event.
+	if steering_mode == "controller":
+		_sync_controller_device()
+
+func _sync_controller_device() -> void:
+	var current := _connected_pad()
+	if current != _pad_id:
+		# Changing input sources must never replay an old pedal or wheel hold.
+		_pad_id = current
+		# Edit contacts move widgets only. Keep an in-progress drag intact.
+		if not layout_edit_mode:
+			_clear_driving_input()
+
 func _poll_controller() -> void:
-	var devices: Array = Input.get_connected_joypads()
-	if devices.is_empty():
-		controller_steering = 0.0
-		steering = 0.0
-		throttle = 0.0
-		brake = 0.0
-		_publish_state()
+	_sync_controller_device()
+	if _pad_id == -1:
+		# Keep the saved controller preference but let touch events drive.
 		return
-	var device_id: int = int(devices[0])
-	var axis: float = Input.get_joy_axis(device_id, JOY_AXIS_LEFT_X)
+	var axis := _pad_axis(JOY_AXIS_LEFT_X)
 	var deadzone := 0.12
 	if absf(axis) <= deadzone:
 		controller_steering = 0.0
 	else:
 		controller_steering = signf(axis) * ((absf(axis) - deadzone) / (1.0 - deadzone))
 	steering = clampf(controller_steering, -1.0, 1.0)
-	var trigger_gas := _trigger_value(Input.get_joy_axis(device_id, JOY_AXIS_TRIGGER_RIGHT))
-	var trigger_brake := _trigger_value(Input.get_joy_axis(device_id, JOY_AXIS_TRIGGER_LEFT))
+	var trigger_gas := _trigger_value(_pad_axis(JOY_AXIS_TRIGGER_RIGHT))
+	var trigger_brake := _trigger_value(_pad_axis(JOY_AXIS_TRIGGER_LEFT))
 	throttle = pow(trigger_gas, pedal_slide_sensitivity) * throttle_pressure
 	brake = pow(trigger_brake, pedal_slide_sensitivity) * brake_pressure
 	_publish_state()
@@ -240,8 +261,9 @@ func _clear_driving_input() -> void:
 func _input(event: InputEvent) -> void:
 	if not _focused or overlay_blocked: return
 	if event.device == InputEvent.DEVICE_ID_EMULATION: return
-	if event is InputEventScreenTouch and not event.pressed:
+	if event is InputEventScreenTouch and (event.canceled or not event.pressed):
 		_end_touch(event.index)
+		return
 	if event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_end_touch(-1)
 	if settings_visible:
@@ -252,12 +274,10 @@ func _input(event: InputEvent) -> void:
 			return
 		if (event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.pressed):
 			_toggle_settings()
-			return
+		return
 	if event is InputEventScreenTouch:
-		if event.pressed:
-			_begin_touch(event.index, event.position, event.pressure)
-		else:
-			_end_touch(event.index)
+		# Only screen drags carry pressure. Use the default pedal value at contact.
+		_begin_touch(event.index, event.position)
 	elif event is InputEventScreenDrag:
 		_move_touch(event.index, event.position, event.pressure)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -267,7 +287,10 @@ func _input(event: InputEvent) -> void:
 			_end_touch(-1)
 	elif event is InputEventMouseMotion and active_touches.has(-1):
 		_move_touch(-1, event.position)
-	elif event is InputEventJoypadButton and event.pressed and steering_mode == "controller":
+	elif event is InputEventJoypadButton and event.pressed and steering_mode == "controller" and not layout_edit_mode:
+		# The same device owns steering, pedals and shifting.
+		if _pad_id < 0 or event.device != _pad_id:
+			return
 		if event.button_index == JOY_BUTTON_RIGHT_SHOULDER:
 			manual_gear_enabled = true
 			control_changed.emit({"action": "gear_up"})
@@ -292,7 +315,7 @@ func _hit_test(position: Vector2) -> String:
 		var action := String(action_variant)
 		if action == "edit":
 			continue
-		if steering_mode != "wheel" and action == "steering":
+		if action == "steering" and not _uses_touch_wheel():
 			continue
 		if steering_mode != "buttons" and (action == "left" or action == "right"):
 			continue
@@ -321,6 +344,11 @@ func _begin_touch(index: int, position: Vector2, raw_pressure: float = 1.0) -> v
 	var action := _hit_test(position)
 	if action == "":
 		return
+	# Only the first finger may move the wheel until it lifts. Pedals remain independent.
+	if action == "steering":
+		for touch in active_touches.values():
+			if touch.get("action") == "steering":
+				return
 	active_touches[index] = {
 		"action": action,
 		"position": position,
@@ -373,7 +401,7 @@ func _move_touch(index: int, position: Vector2, raw_pressure: float = 1.0) -> vo
 			)
 			queue_redraw()
 		return
-	if action == "steering" and steering_mode == "wheel":
+	if action == "steering" and _uses_touch_wheel():
 		var centre := _screen_position("steering")
 		steering = clampf((position.x - centre.x) / (ACTION_RADIUS * 1.5), -1.0, 1.0)
 		_publish_state()
@@ -399,7 +427,7 @@ func _normalize_pressure(raw_pressure: float) -> float:
 func _recalculate_hold_controls() -> void:
 	if settings_visible or layout_edit_mode or not _focused:
 		return
-	if steering_mode == "controller":
+	if steering_mode == "controller" and _pad_id != -1:
 		return
 	throttle = 0.0
 	brake = 0.0
@@ -422,24 +450,16 @@ func _recalculate_hold_controls() -> void:
 			wheel_down = true
 	if steering_mode == "buttons":
 		steering = (1.0 if right_down else 0.0) - (1.0 if left_down else 0.0)
-	elif steering_mode == "wheel" and not wheel_down:
+	elif _uses_touch_wheel() and not wheel_down:
 		steering = 0.0
 
 func set_control_mode(mode_name: String) -> void:
 	if not MODES.has(mode_name):
 		return
-	active_touches.clear()
-	throttle = 0.0
-	brake = 0.0
-	steering = 0.0
-	gyro_steering = 0.0
 	steering_mode = mode_name
-	if steering_mode != "gyro":
-		gyro_steering = 0.0
-	if steering_mode == "tilt" or steering_mode == "gyro" or steering_mode == "controller":
-		steering = 0.0
+	_pad_id = _connected_pad() if mode_name == "controller" else -1
+	_clear_driving_input()
 	_save_settings()
-	_publish_state()
 	queue_redraw()
 
 func set_steering_assist(value: float) -> void:
@@ -516,8 +536,9 @@ func _draw_control(action: String, label: String, active: bool, radius: float = 
 		draw_string(font, centre + Vector2(-radius + 5.0, 6.0), label, HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0 - 10.0, 15, Color.WHITE)
 
 func _draw() -> void:
-	if steering_mode == "wheel":
-		_draw_control("steering", "STEER", absf(steering) > 0.05, 62.0)
+	if _uses_touch_wheel():
+		var label := "TOUCH" if steering_mode == "controller" else "STEER"
+		_draw_control("steering", label, absf(steering) > 0.05, 62.0)
 		var centre := _screen_position("steering")
 		draw_line(centre, centre + Vector2(steering * 48.0, -12.0), Color(1.0, 0.82, 0.18), 5.0)
 	elif steering_mode == "buttons":

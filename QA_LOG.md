@@ -158,3 +158,30 @@ Updated: 2026-12-11
 - bash tests/run_local_checks.sh returned 0 for 19 Godot scripts including new runtime GLTFDocument import (101 meshes and 1188763 triangles), Spa integration at 12.7 m/s, fixed 60 launch over 360 frames and two Python checks. No skipped tests. Android hardware NOT TESTED. Cold load and memory remain high, including about 220 MB of base RGBA texture data before mipmaps.
 - GitHub Pages build and deployment run 50926235081 succeeded. Downloaded all 38 public files from https://titichot1345-cell.github.io/-Test-Formula-GT-Mobile-Racing/godot/ and verified SHA-256 against local release, including all 27 original Spa parts. Total 171,453,491 bytes. Public index also matched without a query string.
 - Cloud browser reached the public game shell but reported "WebGL2 - Check web browser configuration and hardware support". No browser driving or Android runtime pass claimed. Use a WebGL 2 capable device for the next verification.
+
+## 2026-12-30 — Virtual wheel touch ownership
+
+- Linux, Godot 4.8 stable, headless. With the new test on 731f35a, `godot --headless --path . --script tests/wheel_touch_regression_test.gd` reported "Assertion failed: A stray finger stole the wheel".
+- After the change, the wheel and touch-control scripts passed. `bash tests/run_local_checks.sh` exited 0 with 20 Godot scripts, a 360-frame fixed-60 launch and both Python database checks.
+- The test drives the touch handler directly, including an independent pedal and focus loss. No physical touchscreen or Android export tested.
+- Follow-up on f09a257 using synthetic Godot events through `_input` exposed "Invalid access to property or key 'pressure' on a base object of type 'InputEventScreenTouch'." The initial press registered no throttle. Defaulting to full pedal input on contact and reading pressure on drag produced 1.0, 0.45 and 0.0 for press, drag and release in a headless probe.
+- Updated the regression to exercise touch, drag, simultaneous contacts and cancellation through the event handler. Repeated `bash tests/run_local_checks.sh` with Godot 4.8 stable on Linux, all 20 scripts, the 360-frame launch and both Python checks passed.
+
+## 2026-12-30 — Controller shifts while editing touch controls
+
+- Loaded the main scene on Linux with Godot 4.8 stable in headless mode. On 16bfb2b the new viewport input test failed at "Settings must suppress gear shifts".
+- After the fix the scene released the held throttle, ignored a shoulder press in settings and during layout editing, and shifted normally after exiting. `bash tests/run_local_checks.sh` passed all 21 Godot scripts, a 360-frame launch and both Python checks.
+- Used synthetic touch and controller events. No physical gamepad, touchscreen or Android export tested.
+
+## 2026-12-31 — Controller disconnect and touch fallback
+
+- On d7d103c the new headless test failed at "Missing pad must not disable a fresh brake press". Controller polling had been zeroing the pedals every frame while no pad was connected.
+- In controller mode the touch wheel and pedals now remain usable without a pad. Device changes discard previous holds and keep the saved mode. Covered brake held across mode changes, dragging an old contact, steering and braking together, a simulated pad taking over and disconnecting, and fresh touch after release.
+- Godot 4.8 stable on Linux. The focused regression and bash tests/run_local_checks.sh passed (22 Godot scripts, 360-frame launch, two Python checks). Synthetic axis, touch and device states only. No hardware calibration or Android run.
+- Follow-up on 9893e72 exposed an unselected second pad enabling manual gear mode. Restricted shoulder events to the current driving device and checked that a stale press after disconnect is ignored. Both focused controller tests and all 22 Godot scripts, the 360-frame launch and the two Python checks passed again on Linux. Device IDs and inputs were simulated.
+
+## 2026-12-31 — Switching controllers while an overlay is open
+
+- On 68d07e4 a queued shoulder event from the old controller shifted before the first frame after closing settings. The focused regression failed at "The old pad cannot shift after closing settings".
+- Connection changes now refresh device ownership even while axis polling is blocked. The replacement pad can shift immediately after closing settings. Plugging in a controller during layout editing leaves the edit contact intact.
+- Linux, Godot 4.8 stable, headless. The focused test and bash tests/run_local_checks.sh passed (22 scripts, 360-frame launch, two Python checks). Synthetic connection signals and input only. No physical controller or Android run.
